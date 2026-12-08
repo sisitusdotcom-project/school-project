@@ -825,11 +825,17 @@ const hasEkstra = isUserEkstra(role, list);
 const hasAcademic = list.some(isAcademicTeachingAssignment);
 return hasEkstra && !hasAcademic && role !== ROLES.TENDIK && role !== ROLES.ADMIN && role !== ROLES.KEPSEK;
 }
-function isPureGuruUmmi(role, assignments = []) {
-const list = Array.isArray(assignments) ? assignments : [];
-const hasUmmi = isUserUmmi(role, list);
-const hasAcademic = list.some(isAcademicTeachingAssignment);
-return hasUmmi && !hasAcademic && role !== ROLES.TENDIK && role !== ROLES.ADMIN && role !== ROLES.KEPSEK;
+function isGeneralGtkAssignment(a) {
+if (!a) return false;
+return isAcademicTeachingAssignment(a) || a.startsWith('WAKA_') || a.startsWith('STAF_') || a === 'TIM_IT' || a === 'TIM_B_INGGRIS' || a === 'KEPSEK' || a === 'PENDAMPING';
+}
+function isPureGuruUmmi(userOrRole, maybeAssignments) {
+if (!userOrRole) return false;
+const role = typeof userOrRole === 'object' ? userOrRole.role : userOrRole;
+const assigns = typeof userOrRole === 'object' ? getRoleAssignments(userOrRole) : normalizeAssignments(maybeAssignments || []);
+if (!isUserUmmi(role, assigns)) return false;
+if (role !== ROLES.GURU_UMMI) return false;
+return !assigns.some(isGeneralGtkAssignment);
 }
 function getRoleAssignmentLabel(user = {}) {
 const assignments = getRoleAssignments(user);
@@ -1360,7 +1366,7 @@ warningText
 };
 }
 function resolveSalarySlipData(user, empProfile = {}, matchedSalary = null, attStats = {}, context = {}) {
-const isUmmi = isUserUmmi(user);
+const isUmmi = isPureGuruUmmi(user);
 const isEkstra = isUserEkstra(user);
 const isTendik = Boolean(user && user.role === ROLES.TENDIK);
 const name = (user && user.name) || empProfile.name || (user && user.displayName) || 'Pegawai';

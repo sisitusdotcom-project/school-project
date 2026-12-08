@@ -2034,7 +2034,7 @@ const maxRadius = geofence.radiusMeters;
 const maxAccuracy = 200;
 const hasLocalGeofence = Number.isFinite(schoolLat) && Number.isFinite(schoolLng) && Number.isFinite(maxRadius) && maxRadius > 0;
 const hostName = window.location.host;
-const isUmmi = AppConfig.isUserUmmi(Auth.userData || Auth.currentUser);
+const isUmmi = AppConfig.isPureGuruUmmi(Auth.userData || Auth.currentUser);
 const initSched = AppConfig.getAttendanceSchedule ? AppConfig.getAttendanceSchedule(null, isUmmi, new Date()) : null;
 let currentSchedule = initSched;
 let currentMyAtt = null;
@@ -2789,7 +2789,7 @@ const actionDate = new Date();
 const actionIso = actionDate.toISOString();
 const actionTimeStr = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit' }).format(actionDate).replace('.', ':');
 try {
-const isUmmi = AppConfig.isUserUmmi(Auth.userData || Auth.currentUser);
+const isUmmi = AppConfig.isPureGuruUmmi(Auth.userData || Auth.currentUser);
 const lateInput = document.getElementById('attendance-late-reason-input');
 const lateReasonVal = (type === 'in' && lateInput) ? lateInput.value.trim() : '';
 const result = await DB.submitTeacherAttendanceToWorker({
@@ -4116,7 +4116,7 @@ const empProfile = dirList.find(d => d.userId === uid || (d.name && d.name.toLow
 const salaryList = DB.toArray(salariesData);
 const matchedSalary = salaryList.find(s => (s.employeeId === uid || (empProfile.id && s.employeeId === empProfile.id)) && (!s.month || s.month === cutoff.startStr.slice(0, 7) || s.month === cutoff.endStr.slice(0, 7))) || null;
 let onTimeCount = 0, lateCount = 0;
-const isUmmi = AppConfig.isUserUmmi(user);
+const isUmmi = AppConfig.isPureGuruUmmi(user);
 Object.entries(rangeAttData || {}).forEach(([dk, byTeacher]) => {
 const att = byTeacher && byTeacher[uid];
 if (att && att.time_in) {
@@ -4245,7 +4245,7 @@ const empAmanah = profile?.structuralAmanah || (user.assignments || []).join(', 
 const liveKpi = AppConfig.calculateAttendanceGrade(attHistory, {
 academicYear: currYear,
 attendanceRules: settings.attendanceRules,
-isUmmi: AppConfig.isUserUmmi(user)
+isUmmi: AppConfig.isPureGuruUmmi(user)
 });
 const activeOfficialEval = evaluations.find(e => (e.period || '').includes(currYear.replace('/', '-')) || (e.period || '').includes(currYear));
 const archiveEvals = evaluations.filter(e => e !== activeOfficialEval);

@@ -1431,10 +1431,10 @@ const ModuleKit = {
             throw new Error('Validation failed');
           }
           const emp = refs.__rawRefs?.employee?.[payload.gtkId];
-          const isApplicantUmmi = Boolean(
-            (emp && (emp.role === 'guru_ummi' || emp.role === AppConfig.ROLES.GURU_UMMI || (emp.position && (String(emp.position).toLowerCase().includes('ummi') || String(emp.position).toLowerCase().includes('btq'))))) ||
-            (Auth.userData && AppConfig.isUserUmmi(Auth.currentRole, AppConfig.getRoleAssignments(Auth.userData)))
-          );
+          const activeUser = Auth.userData || Auth.currentUser;
+          const isApplicantUmmi = activeUser
+            ? AppConfig.isPureGuruUmmi(activeUser)
+            : Boolean(emp && (emp.role === 'guru_ummi' || emp.role === AppConfig.ROLES.GURU_UMMI));
           payload.isUmmi = isApplicantUmmi;
           payload.unit = isApplicantUmmi ? 'ummi' : 'gtk_umum';
           payload.verifikatorUnit = 'WAKA_HUMAS_PERSONALIA';

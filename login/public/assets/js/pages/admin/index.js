@@ -1652,7 +1652,7 @@ return (match && (match.nbm || match.nuptk)) || u.nbm || u.nuptk || u.nip || '-'
 const getEmployeePos = (u) => {
 const cleanName = (u.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const match = dirMap[u.id] || dirMap[cleanName];
-return (match && match.position) || u.position || (AppConfig.isUserUmmi(u) ? 'Guru Ummi' : (u.role === 'tendik' ? 'Tenaga Kependidikan' : 'Guru'));
+return (match && match.position) || u.position || (AppConfig.isPureGuruUmmi(u) ? 'Guru Ummi' : (u.role === 'tendik' ? 'Tenaga Kependidikan' : 'Guru'));
 };
 const calcCutoff = (refD) => AppConfig.getPayrollCutoffRange(refD);
 let activeTab = 'payroll';
@@ -1675,7 +1675,7 @@ let onTime = 0, late = 0;
 dateKeys.forEach(dk => {
 const dayAtt = rangeAttData[dk] && rangeAttData[dk][g.id];
 if (dayAtt && dayAtt.time_in) {
-const isUmmi = AppConfig.isUserUmmi(g);
+const isUmmi = AppConfig.isPureGuruUmmi(g);
 const sched = AppConfig.getAttendanceSchedule ? AppConfig.getAttendanceSchedule(settings.attendanceRules, isUmmi, dk) : null;
 const isLate = sched && AppConfig.isAttendanceLate ? AppConfig.isAttendanceLate(dayAtt.time_in, sched, dayAtt) : false;
 if (isLate) late++;
@@ -1705,7 +1705,7 @@ const att = dailyAttData[g.id] || {};
 const status = att.time_in ? (att.time_out ? 'Selesai' : 'Datang') : 'Belum hadir';
 const timeIn = att.time_in || '-';
 const timeOut = att.time_out || '-';
-const isUmmi = AppConfig.isUserUmmi(g);
+const isUmmi = AppConfig.isPureGuruUmmi(g);
 const sched = AppConfig.getAttendanceSchedule ? AppConfig.getAttendanceSchedule(settings.attendanceRules, isUmmi, selectedDailyDate) : null;
 let lateBadge = '';
 if (att.time_in && sched) {
