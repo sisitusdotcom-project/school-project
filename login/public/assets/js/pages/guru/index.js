@@ -766,16 +766,55 @@ subSelect.innerHTML = optHtml;
 subSelect.disabled = availableSubjects.length === 0;
 return availableSubjects;
 };
-document.getElementById('ac-class').addEventListener('change', (e) => {
-populateSubjectsForClass(e.target.value);
-});
-document.getElementById('filter-academic').onsubmit = async (e) => {
-e.preventDefault();
-const classId = document.getElementById('ac-class').value;
-const subjectId = document.getElementById('ac-subject').value;
-if (!classId || !subjectId) return;
 const acContainer = document.getElementById('academic-container');
-acContainer.innerHTML = '<div class="loader" style="margin: 20px auto"></div>';
+let loadedContext = null;
+let isDirty = false;
+let activeLoadToken = 0;
+const getFilterValues = () => ({
+classId: document.getElementById('ac-class')?.value || '',
+subjectId: document.getElementById('ac-subject')?.value || '',
+sem: parseInt(document.getElementById('ac-semester')?.value || settings?.currentSemester, 10) || settings?.currentSemester || 1
+});
+const renderEmptyState = (message = 'Pilih Kelas dan Mata Pelajaran di atas untuk menampilkan Capaian Pembelajaran (CP/TP) dan nilai siswa.') => {
+if (!acContainer) return;
+acContainer.innerHTML = `<div class="card academic-empty-state"><i class="ph ph-book-open-text"></i><p class="mb-0">${AppConfig.escapeHtml(message)}</p></div>`;
+};
+const markDirty = (dirty = true) => {
+isDirty = Boolean(dirty);
+const badge = document.getElementById('ac-dirty-badge');
+if (!badge || !loadedContext || loadedContext.isReadOnly) return;
+badge.className = `badge ${isDirty ? 'badge-warning' : 'badge-success'}`;
+badge.innerHTML = isDirty ? '<i class="ph ph-warning-circle"></i> Perubahan Belum Disimpan' : '<i class="ph ph-check-circle"></i> Tersimpan';
+};
+const syncFiltersToLoadedContext = () => {
+const clsSel = document.getElementById('ac-class');
+const subSel = document.getElementById('ac-subject');
+const semSel = document.getElementById('ac-semester');
+if (!loadedContext) return;
+if (clsSel && clsSel.value !== loadedContext.classId) {
+clsSel.value = loadedContext.classId;
+populateSubjectsForClass(loadedContext.classId);
+}
+if (subSel) subSel.value = loadedContext.subjectId;
+if (semSel) semSel.value = String(loadedContext.sem);
+};
+const confirmDiscardIfDirty = () => {
+if (!isDirty || !loadedContext) return true;
+return confirm(`Anda memiliki perubahan CP atau nilai pada ${loadedContext.subjectName} (${loadedContext.className}) yang belum disimpan. Pindah tanpa menyimpan?`);
+};
+const loadAcademicContext = async ({ force = false } = {}) => {
+const { classId, subjectId, sem } = getFilterValues();
+if (!classId || !subjectId) {
+loadedContext = null;
+isDirty = false;
+renderEmptyState(!classId ? 'Pilih Kelas dan Mata Pelajaran di atas untuk menampilkan Capaian Pembelajaran (CP/TP) dan nilai siswa.' : 'Silakan pilih Mata Pelajaran untuk memuat Capaian Pembelajaran (CP/TP) dan nilai siswa.');
+return;
+}
+if (!force && loadedContext && loadedContext.classId === classId && loadedContext.subjectId === subjectId && loadedContext.sem === sem) {
+return;
+}
+const myToken = ++activeLoadToken;
+acContainer.innerHTML = '<div class="loader academic-loader-center"></div>';
 try {
 const cls = classArr.find(c => c.id === classId);
 const isWali = cls && cls.teacherId === uid;
@@ -785,15 +824,16 @@ const isReadOnly = isWali && !isSubjectTeacher && Boolean(subjectTeacherUid);
 const subjectTeacherName = subjectTeacherUid && allUsers[subjectTeacherUid] ? allUsers[subjectTeacherUid].name : 'Guru Pengampu';
 const subObj = subArr.find(s => s.id === subjectId);
 const year = settings.currentAcademicYear;
-const acSemSelect = document.getElementById('ac-semester');
-const sem = parseInt(acSemSelect ? acSemSelect.value : settings.currentSemester, 10) || settings.currentSemester || 1;
 const [students, rawChapters, finalization] = await Promise.all([
 DB.getStudentsByClass(classId),
 DB.getSubjectChapters(year, sem, classId, subjectId),
 DB.getRaporFinalization(year, sem, classId)
 ]);
+if (myToken !== activeLoadToken) return;
 const studentArr = DB.toArray(students).sort((a, b) => a.name.localeCompare(b.name));
 if (!studentArr.length) {
+loadedContext = null;
+isDirty = false;
 acContainer.innerHTML = '<div class="card"><p class="text-muted">Belum ada siswa di kelas ini.</p></div>';
 return;
 }
@@ -804,8 +844,132 @@ let currentChapters = Array.isArray(rawChapters) && rawChapters.length ? rawChap
 const grades = {};
 for (const s of studentArr) {
 const studentGrades = await DB.getAcademicGrades(year, sem, s.id);
+if (myToken !== activeLoadToken) return;
 grades[s.id] = studentGrades[subjectId] || {};
 }
+loadedContext = {
+classId,
+subjectId,
+sem,
+year,
+isReadOnly,
+className: cls?.name || classId,
+subjectName: subObj?.name || subjectId
+};
+isDirty = false;
+const syncChaptersFromDom = () => {
+acContainer.querySelectorAll('.chapter-config-row').forEach(row => {
+const idx = Number(row.getAttribute('data-idx'));
+if (!currentChapters[idx]) return;
+const titleInp = row.querySelector('.ch-title-inp');
+const cpInp = row.querySelector('.ch-cp-inp');
+if (titleInp) currentChapters[idx].title = titleInp.value.trim();
+if (cpInp) currentChapters[idx].cp = cpInp.value.trim();
+});
+};
+const syncGradesFromDom = () => {
+studentArr.forEach(s => {
+const card = acContainer.querySelector(`.stu-grade-card[data-stu="${s.id}"]`);
+if (!card) return;
+const prev = grades[s.id] || {};
+const studentChapters = [];
+card.querySelectorAll('.ac-ch-score').forEach(inp => {
+const chNo = Number(inp.getAttribute('data-chno'));
+const val = Number(inp.value);
+const chObj = currentChapters.find(c => c.chapterNo === chNo);
+if (inp.value && Number.isFinite(val)) {
+studentChapters.push({
+chapterNo: chNo,
+title: chObj?.title || `Bab ${chNo}`,
+cp: chObj?.cp || '',
+score: val
+});
+}
+});
+const phVal = card.querySelector('.ac-ph-avg')?.value;
+const sts1Val = card.querySelector('.ac-sts1')?.value;
+const sasVal = card.querySelector('.ac-sas')?.value;
+const sts2Val = card.querySelector('.ac-sts2')?.value;
+const satVal = card.querySelector('.ac-sat')?.value;
+const scoreVal = card.querySelector('.ac-score')?.value;
+const compVal = card.querySelector('.ac-comp-text')?.value;
+grades[s.id] = {
+...prev,
+chapters: studentChapters,
+ph: phVal ? parseInt(phVal, 10) : '',
+sts1: sts1Val !== undefined ? (sts1Val ? parseInt(sts1Val, 10) : '') : prev.sts1,
+sas: sasVal !== undefined ? (sasVal ? parseInt(sasVal, 10) : '') : prev.sas,
+sts2: sts2Val !== undefined ? (sts2Val ? parseInt(sts2Val, 10) : '') : prev.sts2,
+sat: satVal !== undefined ? (satVal ? parseInt(satVal, 10) : '') : prev.sat,
+score: scoreVal ? parseInt(scoreVal, 10) : '',
+competency: compVal !== undefined ? compVal : prev.competency
+};
+});
+};
+const recalculateStudentCard = (card, { preserveFinalScore = false, preserveCompText = false } = {}) => {
+const chScoreInputs = card.querySelectorAll('.ac-ch-score');
+const sts1Inp = card.querySelector('.ac-sts1');
+const sasInp = card.querySelector('.ac-sas');
+const sts2Inp = card.querySelector('.ac-sts2');
+const satInp = card.querySelector('.ac-sat');
+const phAvgInp = card.querySelector('.ac-ph-avg');
+const scoreInp = card.querySelector('.ac-score');
+const compText = card.querySelector('.ac-comp-text');
+const bestBadge = card.querySelector('.ac-best-badge');
+const chScores = [];
+chScoreInputs.forEach(inp => {
+const chNo = Number(inp.getAttribute('data-chno'));
+const v = Number(inp.value);
+if (inp.value && Number.isFinite(v) && v >= 75) {
+chScores.push({ chapterNo: chNo, score: v });
+}
+});
+let phAvg = null;
+let bestCh = null;
+if (chScores.length) {
+phAvg = Math.round(chScores.reduce((acc, c) => acc + c.score, 0) / chScores.length);
+chScores.sort((a, b) => b.score - a.score);
+const foundCh = currentChapters.find(c => c.chapterNo === chScores[0].chapterNo);
+bestCh = {
+chapterNo: chScores[0].chapterNo,
+score: chScores[0].score,
+title: foundCh?.title || `Bab ${chScores[0].chapterNo}`,
+cp: foundCh?.cp || ''
+};
+}
+if (phAvgInp) phAvgInp.value = phAvg || '';
+if (bestBadge) {
+bestBadge.innerHTML = bestCh ? `<i class="ph ph-trend-up"></i> Terbaik: ${AppConfig.escapeHtml(bestCh.title)} (${bestCh.score})` : '<i class="ph ph-trend-up"></i> Belum diisi';
+}
+const sts1Val = Number(sts1Inp?.value);
+const sasVal = Number(sasInp?.value);
+const sts2Val = Number(sts2Inp?.value);
+const satVal = Number(satInp?.value);
+const examValues = sem === 1 ? [phAvg, sts1Val, sasVal] : [phAvg, sts2Val, satVal];
+const validExams = examValues.filter(v => Number.isFinite(v) && v >= 75);
+if (validExams.length && scoreInp && !scoreInp.disabled && !preserveFinalScore) {
+scoreInp.value = Math.round(validExams.reduce((a, b) => a + b, 0) / validExams.length);
+}
+if (bestCh && compText && !compText.disabled && !preserveCompText && (!compText.value.trim() || compText.value.startsWith('Menunjukkan penguasaan'))) {
+compText.value = bestCh.cp ? `Menunjukkan penguasaan materi yang sangat baik dalam ${bestCh.cp}.` : `Menunjukkan penguasaan materi yang sangat baik pada ${bestCh.title}.`;
+}
+};
+const contextBannerHtml = `
+<div class="academic-context-banner">
+<div class="academic-context-info">
+<div class="academic-context-icon"><i class="ph ph-book-bookmark"></i></div>
+<div>
+<h4 class="academic-context-title">${AppConfig.escapeHtml(subObj?.name || subjectId)} — ${AppConfig.escapeHtml(cls?.name || classId)}</h4>
+<div class="academic-context-meta">Tahun Ajaran ${AppConfig.escapeHtml(year)} · Semester ${sem} (${sem === 1 ? 'Ganjil' : 'Genap'})</div>
+</div>
+</div>
+<div class="academic-context-badges">
+<span id="ac-dirty-badge" class="badge ${isReadOnly ? 'badge-warning' : (isDirty ? 'badge-warning' : 'badge-success')}">
+<i class="ph ${isReadOnly ? 'ph-lock' : (isDirty ? 'ph-warning-circle' : 'ph-check-circle')}"></i> ${isReadOnly ? 'Read-Only Wali Kelas' : (isDirty ? 'Perubahan Belum Disimpan' : 'Tersimpan')}
+</span>
+</div>
+</div>
+`;
 const renderFullUi = () => {
 let chManageHtml = '';
 if (isReadOnly) {
@@ -989,6 +1153,7 @@ ${!isReadOnly ? `<button type="button" class="btn btn-primary btn-sm" id="btn-im
 </div>
 `;
 acContainer.innerHTML = `
+${contextBannerHtml}
 ${finalizationCard}
 ${chManageHtml}
 ${academicExcelBarHtml}
@@ -998,6 +1163,7 @@ ${studentCardsHtml}
 ${bottomActionHtml}
 `;
 bindEvents();
+markDirty(isDirty);
 };
 const bindEvents = () => {
 const handleRequestRevision = async () => {
@@ -1027,40 +1193,41 @@ if (btnRevBottom) btnRevBottom.onclick = handleRequestRevision;
 const btnAddCh = document.getElementById('btn-add-chapter');
 if (btnAddCh) {
 btnAddCh.onclick = () => {
+syncChaptersFromDom();
+syncGradesFromDom();
 const nextNo = currentChapters.length + 1;
 currentChapters.push({
 chapterNo: nextNo,
 title: `Bab ${nextNo}`,
 cp: `Mampu memahami dan menerapkan kompetensi pada materi bab ${nextNo}`
 });
+markDirty(true);
 renderFullUi();
 };
 }
 acContainer.querySelectorAll('.btn-remove-ch').forEach(btn => {
 btn.onclick = () => {
+syncChaptersFromDom();
+syncGradesFromDom();
 const idx = Number(btn.getAttribute('data-idx'));
 if (currentChapters.length > 1) {
 currentChapters.splice(idx, 1);
 currentChapters.forEach((c, i) => c.chapterNo = i + 1);
+markDirty(true);
 renderFullUi();
 }
 };
 });
-acContainer.querySelectorAll('.ch-title-inp').forEach(inp => {
-inp.onchange = (e) => {
-const idx = Number(e.target.getAttribute('data-idx'));
-if (currentChapters[idx]) currentChapters[idx].title = e.target.value.trim();
-};
-});
-acContainer.querySelectorAll('.ch-cp-inp').forEach(inp => {
-inp.onchange = (e) => {
-const idx = Number(e.target.getAttribute('data-idx'));
-if (currentChapters[idx]) currentChapters[idx].cp = e.target.value.trim();
+acContainer.querySelectorAll('.ch-title-inp, .ch-cp-inp').forEach(inp => {
+inp.oninput = () => {
+syncChaptersFromDom();
+markDirty(true);
 };
 });
 const btnToggleFinalize = document.getElementById('btn-toggle-finalize-rapor');
 if (btnToggleFinalize) {
 btnToggleFinalize.onclick = async () => {
+if (!confirmDiscardIfDirty()) return;
 const currentFin = finalization && finalization.finalized;
 const confirmMsg = currentFin ? 'Batalkan status finalisasi rapor kelas ini?' : 'Finalisasi rapor kelas ini? Wali murid akan dapat melihat dan mencetak lembar rapor.';
 if (!confirm(confirmMsg)) return;
@@ -1086,7 +1253,8 @@ type: 'success'
 }
 });
 }
-document.getElementById('filter-academic').dispatchEvent(new Event('submit', { cancelable: true }));
+isDirty = false;
+await loadAcademicContext({ force: true });
 } catch (err) {
 alert('Gagal memperbarui status finalisasi rapor.');
 btnToggleFinalize.disabled = false;
@@ -1094,64 +1262,29 @@ btnToggleFinalize.disabled = false;
 };
 }
 acContainer.querySelectorAll('.stu-grade-card').forEach(card => {
-const stuId = card.getAttribute('data-stu');
 const chScoreInputs = card.querySelectorAll('.ac-ch-score');
-const sts1Inp = card.querySelector('.ac-sts1');
-const sasInp = card.querySelector('.ac-sas');
-const sts2Inp = card.querySelector('.ac-sts2');
-const satInp = card.querySelector('.ac-sat');
-const phAvgInp = card.querySelector('.ac-ph-avg');
+const examInputs = ['.ac-sts1', '.ac-sas', '.ac-sts2', '.ac-sat'].map(sel => card.querySelector(sel)).filter(Boolean);
 const scoreInp = card.querySelector('.ac-score');
 const compText = card.querySelector('.ac-comp-text');
-const bestBadge = card.querySelector('.ac-best-badge');
-const recalculateStudent = () => {
-const chScores = [];
-chScoreInputs.forEach(inp => {
-const chNo = Number(inp.getAttribute('data-chno'));
-const v = Number(inp.value);
-if (inp.value && Number.isFinite(v) && v >= 75) {
-chScores.push({ chapterNo: chNo, score: v });
-}
-});
-let phAvg = null;
-let bestCh = null;
-if (chScores.length) {
-phAvg = Math.round(chScores.reduce((acc, c) => acc + c.score, 0) / chScores.length);
-chScores.sort((a, b) => b.score - a.score);
-const foundCh = currentChapters.find(c => c.chapterNo === chScores[0].chapterNo);
-bestCh = {
-chapterNo: chScores[0].chapterNo,
-score: chScores[0].score,
-title: foundCh?.title || `Bab ${chScores[0].chapterNo}`,
-cp: foundCh?.cp || ''
+const handleScoreInput = () => {
+recalculateStudentCard(card);
+markDirty(true);
 };
-}
-if (phAvgInp) phAvgInp.value = phAvg || '';
-if (bestBadge) {
-bestBadge.innerHTML = bestCh ? `<i class="ph ph-trend-up"></i> Terbaik: ${AppConfig.escapeHtml(bestCh.title)} (${bestCh.score})` : '<i class="ph ph-trend-up"></i> Belum diisi';
-}
-const sts1Val = Number(sts1Inp?.value);
-const sasVal = Number(sasInp?.value);
-const sts2Val = Number(sts2Inp?.value);
-const satVal = Number(satInp?.value);
-const examValues = sem === 1 ? [phAvg, sts1Val, sasVal] : [phAvg, sts2Val, satVal];
-const validExams = examValues.filter(v => Number.isFinite(v) && v >= 75);
-if (validExams.length && scoreInp && !scoreInp.disabled) {
-scoreInp.value = Math.round(validExams.reduce((a, b) => a + b, 0) / validExams.length);
-}
-if (bestCh && compText && !compText.disabled && (!compText.value.trim() || compText.value.startsWith('Menunjukkan penguasaan'))) {
-compText.value = bestCh.cp ? `Menunjukkan penguasaan materi yang sangat baik dalam ${bestCh.cp}.` : `Menunjukkan penguasaan materi yang sangat baik pada ${bestCh.title}.`;
-}
-};
-chScoreInputs.forEach(inp => inp.oninput = recalculateStudent);
-[sts1Inp, sasInp, sts2Inp, satInp].forEach(inp => {
-if (inp) inp.oninput = recalculateStudent;
-});
+chScoreInputs.forEach(inp => inp.oninput = handleScoreInput);
+examInputs.forEach(inp => inp.oninput = handleScoreInput);
+if (scoreInp) scoreInp.oninput = () => markDirty(true);
+if (compText) compText.oninput = () => markDirty(true);
 });
 const btnSave = document.getElementById('btn-save-academic');
 if (btnSave) {
-btnSave.onclick = async (e) => {
-const btn = e.target;
+btnSave.onclick = async () => {
+const curFilter = getFilterValues();
+if (curFilter.classId !== classId || curFilter.subjectId !== subjectId || curFilter.sem !== sem || !loadedContext || loadedContext.subjectId !== subjectId) {
+alert('Konteks kelas atau mata pelajaran telah berubah. Muat ulang tampilan sebelum menyimpan.');
+await loadAcademicContext({ force: true });
+return;
+}
+const btn = btnSave;
 for (const card of acContainer.querySelectorAll('.stu-grade-card')) {
 const inputs = card.querySelectorAll('input[type="number"]');
 for (const inp of inputs) {
@@ -1167,6 +1300,8 @@ return;
 btn.disabled = true;
 btn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Menyimpan...';
 try {
+syncChaptersFromDom();
+syncGradesFromDom();
 if (!isReadOnly) {
 await DB.saveSubjectChapters(year, sem, classId, subjectId, currentChapters);
 }
@@ -1218,6 +1353,7 @@ updatedByRole: isReadOnly ? 'WALI_KELAS' : 'GURU_MAPEL'
 }
 }
 await Promise.all(promises);
+markDirty(false);
 btn.innerHTML = '<i class="ph ph-check"></i> Tersimpan';
 if (typeof NotificationService !== 'undefined' && !isReadOnly && cls?.teacherId && cls.teacherId !== uid) {
 const subObj = subArr.find(s => s.id === subjectId);
@@ -1410,54 +1546,13 @@ if (cpKey && String(row[cpKey]).trim()) {
 const compInp = card.querySelector('.ac-comp-text');
 if (compInp) compInp.value = String(row[cpKey]).trim();
 }
-const chScoreInputs = card.querySelectorAll('.ac-ch-score');
-const sts1Inp = card.querySelector('.ac-sts1');
-const sasInp = card.querySelector('.ac-sas');
-const sts2Inp = card.querySelector('.ac-sts2');
-const satInp = card.querySelector('.ac-sat');
-const phAvgInp = card.querySelector('.ac-ph-avg');
-const scoreInp = card.querySelector('.ac-score');
-const compText = card.querySelector('.ac-comp-text');
-const bestBadge = card.querySelector('.ac-best-badge');
-const chScores = [];
-chScoreInputs.forEach((inp) => {
-const chNo = Number(inp.getAttribute('data-chno'));
-const v = Number(inp.value);
-if (inp.value && Number.isFinite(v) && v >= 75) {
-chScores.push({ chapterNo: chNo, score: v });
-}
+recalculateStudentCard(card, {
+preserveFinalScore: Number.isFinite(naVal),
+preserveCompText: Boolean(cpKey && String(row[cpKey]).trim())
 });
-let phAvg = null;
-let bestCh = null;
-if (chScores.length) {
-phAvg = Math.round(chScores.reduce((acc, c) => acc + c.score, 0) / chScores.length);
-chScores.sort((a, b) => b.score - a.score);
-const foundCh = currentChapters.find((c) => c.chapterNo === chScores[0].chapterNo);
-bestCh = {
-chapterNo: chScores[0].chapterNo,
-score: chScores[0].score,
-title: foundCh?.title || `Bab ${chScores[0].chapterNo}`,
-cp: foundCh?.cp || ''
-};
-}
-if (phAvgInp) phAvgInp.value = phAvg || '';
-if (bestBadge) {
-bestBadge.innerHTML = bestCh ? `<i class="ph ph-trend-up"></i> Terbaik: ${AppConfig.escapeHtml(bestCh.title)} (${bestCh.score})` : '<i class="ph ph-trend-up"></i> Belum diisi';
-}
-const s1Val = Number(sts1Inp?.value);
-const saVal = Number(sasInp?.value);
-const s2Val = Number(sts2Inp?.value);
-const stVal = Number(satInp?.value);
-const examValues = sem === 1 ? [phAvg, s1Val, saVal] : [phAvg, s2Val, stVal];
-const validExams = examValues.filter((v) => Number.isFinite(v) && v >= 75);
-if (validExams.length && scoreInp && !scoreInp.disabled && !Number.isFinite(naVal)) {
-scoreInp.value = Math.round(validExams.reduce((a, b) => a + b, 0) / validExams.length);
-}
-if (bestCh && compText && !compText.disabled && (!compText.value.trim() || compText.value.startsWith('Menunjukkan penguasaan')) && !(cpKey && String(row[cpKey]).trim())) {
-compText.value = bestCh.cp ? `Menunjukkan penguasaan materi yang sangat baik dalam ${bestCh.cp}.` : `Menunjukkan penguasaan materi yang sangat baik pada ${bestCh.title}.`;
-}
 successCount++;
 });
+if (successCount > 0) markDirty(true);
 let msg = `Berhasil mengimpor nilai untuk ${successCount} siswa dari file Excel.`;
 if (skippedCount > 0) msg += `\n(${skippedCount} baris diabaikan karena identitas siswa tidak cocok).`;
 if (invalidScores.length > 0) msg += `\n\nPerhatian: Ada ${invalidScores.length} nilai di luar rentang 75-100 yang diabaikan:\n- ${invalidScores.slice(0, 5).join('\n- ')}${invalidScores.length > 5 ? '\n...dan lainnya' : ''}`;
@@ -1476,25 +1571,61 @@ reader.readAsArrayBuffer(file);
 };
 renderFullUi();
 } catch (err) {
+if (myToken !== activeLoadToken) return;
+loadedContext = null;
+isDirty = false;
 acContainer.innerHTML = `
-<div class="card" style="border-left:4px solid var(--danger,#ef4444); padding:16px;">
-<h4 style="margin:0 0 8px 0; color:var(--danger,#ef4444);"><i class="ph ph-warning-circle"></i> Terjadi Kesalahan Memuat Nilai</h4>
-<p class="text-muted" style="margin:0 0 12px 0; font-size:13px;">${AppConfig.escapeHtml(err.message || 'Gagal memuat data dari database.')}</p>
-<button type="button" class="btn btn-sm btn-outline" onclick="document.getElementById('filter-academic').dispatchEvent(new Event('submit', { cancelable: true }))"><i class="ph ph-arrows-clockwise"></i> Coba Lagi</button>
+<div class="card academic-error-card">
+<h4 class="academic-error-title"><i class="ph ph-warning-circle"></i> Terjadi Kesalahan Memuat Nilai</h4>
+<p class="text-muted academic-error-desc">${AppConfig.escapeHtml(err.message || 'Gagal memuat data dari database.')}</p>
+<button type="button" class="btn btn-sm btn-outline" id="btn-retry-academic"><i class="ph ph-arrows-clockwise"></i> Coba Lagi</button>
 </div>
 `;
+const btnRetry = document.getElementById('btn-retry-academic');
+if (btnRetry) btnRetry.addEventListener('click', () => loadAcademicContext({ force: true }));
 }
+};
+document.getElementById('ac-class').addEventListener('change', (e) => {
+if (!confirmDiscardIfDirty()) {
+syncFiltersToLoadedContext();
+return;
+}
+loadedContext = null;
+isDirty = false;
+activeLoadToken++;
+populateSubjectsForClass(e.target.value);
+renderEmptyState(!e.target.value ? 'Pilih Kelas dan Mata Pelajaran di atas untuk menampilkan Capaian Pembelajaran (CP/TP) dan nilai siswa.' : 'Silakan pilih Mata Pelajaran untuk memuat Capaian Pembelajaran (CP/TP) dan nilai siswa.');
+});
+document.getElementById('ac-subject').addEventListener('change', () => {
+if (!confirmDiscardIfDirty()) {
+syncFiltersToLoadedContext();
+return;
+}
+loadAcademicContext();
+});
+document.getElementById('ac-semester').addEventListener('change', () => {
+if (!confirmDiscardIfDirty()) {
+syncFiltersToLoadedContext();
+return;
+}
+if (getFilterValues().subjectId) loadAcademicContext();
+});
+document.getElementById('filter-academic').onsubmit = async (e) => {
+e.preventDefault();
+if (!confirmDiscardIfDirty()) return;
+await loadAcademicContext({ force: true });
 };
 if (preClassId && classArr.some(c => c.id === preClassId)) {
 document.getElementById('ac-class').value = preClassId;
 const avail = populateSubjectsForClass(preClassId);
 if (preSubjectId && avail.some(s => s.id === preSubjectId)) {
 document.getElementById('ac-subject').value = preSubjectId;
-setTimeout(() => {
-const form = document.getElementById('filter-academic');
-if (form) form.dispatchEvent(new Event('submit', { cancelable: true }));
-}, 50);
+loadAcademicContext();
+} else {
+renderEmptyState('Silakan pilih Mata Pelajaran untuk memuat Capaian Pembelajaran (CP/TP) dan nilai siswa.');
 }
+} else {
+renderEmptyState();
 }
 },
 async renderAdditionalData(container) {

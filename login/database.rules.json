@@ -31,7 +31,7 @@
     },
     "extracurriculars": {
       ".read": "auth != null",
-      ".write": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'admin'"
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'kepsek' || root.child('users').child(auth.uid).child('role').val() === 'studentAffairs' || root.child('users').child(auth.uid).child('role').val() === 'personnel' || root.child('users').child(auth.uid).child('unitFlags').child('WAKA_KESISWAAN').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('STAF_KESISWAAN').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('WAKA_HUMAS_PERSONALIA').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('STAF_HUMAS_PERSONALIA').val() === true)"
     },
     "classes": {
       ".read": "auth != null",

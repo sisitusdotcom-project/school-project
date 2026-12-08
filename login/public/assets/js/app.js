@@ -117,6 +117,7 @@ const App = {
         '#/admin/students',
         '#/admin/subjects',
         '#/admin/characters',
+        '#/admin/extracurriculars',
         '#/admin/assignments',
         '#/admin/users',
         '#/kepsek',
@@ -138,11 +139,11 @@ const App = {
       if (path === '#/curriculum' || path.startsWith('#/curriculum/')) return true;
     }
     if (role === AppConfig.ROLES.STUDENT_AFFAIRS || assignments.includes('WAKA_KESISWAAN') || assignments.includes('STAF_KESISWAAN')) {
-      if (path === '#/guru/student-attendance') return true;
+      if (path === '#/guru/student-attendance' || path === '#/admin/extracurriculars') return true;
       if (path === '#/student-affairs' || path.startsWith('#/student-affairs/')) return true;
     }
     if (role === AppConfig.ROLES.PERSONNEL || assignments.includes('WAKA_HUMAS_PERSONALIA') || assignments.includes('STAF_HUMAS_PERSONALIA')) {
-      const persAllowed = ['#/guru/kpi', '#/guru/portfolio', '#/tendik/portfolio', '#/gtk/official-travel', '#/humas/official-travel'];
+      const persAllowed = ['#/admin/extracurriculars', '#/guru/kpi', '#/guru/portfolio', '#/tendik/portfolio', '#/gtk/official-travel', '#/humas/official-travel'];
       if (persAllowed.includes(path)) return true;
       if (path === '#/personnel' || path.startsWith('#/personnel/') || path.startsWith('#/humas/')) return true;
     }

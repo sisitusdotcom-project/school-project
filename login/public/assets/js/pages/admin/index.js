@@ -234,10 +234,11 @@ App.openModal('modal-char');
 },
 async renderUsers(container) {
 Router.setTitle('Kelola Pengguna', 'Tambah, edit, dan atur peran pengguna sistem.');
-const [users, classes, subjects] = await Promise.all([
+const [users, classes, subjects, ekskuls] = await Promise.all([
 DB.getAllUsers(),
 DB.getClasses(),
-DB.getSubjects()
+DB.getSubjects(),
+DB.getExtracurriculars()
 ]);
 let userArr = DB.toArray(users);
 const renderTable = () => {
@@ -387,18 +388,7 @@ ${Object.entries(AppConfig.PRIMARY_ROLES).map(([val, label]) => `<option value="
 </div>
 <div class="assignment-section-label">Guru Ekstrakurikuler</div>
 <div class="checkbox-grid">
-<label class="checkbox-card"><input type="checkbox" value="GURU_EKSTRA_HW"> <span>Pembina HW</span></label>
-<label class="checkbox-card"><input type="checkbox" value="GURU_EKSTRA_TS"> <span>Pembina Tapak Suci</span></label>
-<label class="checkbox-card"><input type="checkbox" value="GURU_EKSTRA_PANAHAN_PUTRA"> <span>Ekskul Panahan Putra</span></label>
-<label class="checkbox-card"><input type="checkbox" value="GURU_EKSTRA_PANAHAN_PUTRI"> <span>Ekskul Panahan Putri</span></label>
-<label class="checkbox-card"><input type="checkbox" value="GURU_EKSTRA_BADMINTON"> <span>Ekskul Badminton</span></label>
-<label class="checkbox-card"><input type="checkbox" value="GURU_EKSTRA_RENANG"> <span>Ekskul Renang</span></label>
-<label class="checkbox-card"><input type="checkbox" value="GURU_EKSTRA_COOKING"> <span>Ekskul Cooking</span></label>
-<label class="checkbox-card"><input type="checkbox" value="GURU_EKSTRA_TARI"> <span>Ekskul Tari</span></label>
-<label class="checkbox-card"><input type="checkbox" value="GURU_EKSTRA_LUKIS"> <span>Ekskul Lukis</span></label>
-<label class="checkbox-card"><input type="checkbox" value="GURU_EKSTRA_SEMPOA"> <span>Ekskul Sempoa</span></label>
-<label class="checkbox-card"><input type="checkbox" value="GURU_EKSTRA_STORY_TELLING"> <span>Ekskul Story Telling</span></label>
-<label class="checkbox-card"><input type="checkbox" value="GURU_EKSTRA_TAHFIDZ_CAMP"> <span>Pembina Tahfidz Camp</span></label>
+${AppConfig.renderAssignmentCheckboxGrid(AppConfig.getEkstraAssignmentOptions(ekskuls))}
 </div>
 <div class="assignment-section-label">Guru Mapel Spesifik</div>
 <div class="checkbox-grid">
@@ -1357,7 +1347,7 @@ DB.getAllUsers(),
 DB.getClasses(),
 DB.getAllStudents()
 ]);
-const pembinaArr = DB.toArray(users).filter(u => u.role === AppConfig.ROLES.GURU || u.role === AppConfig.ROLES.GURU_EKSKUL || u.role === AppConfig.ROLES.TENDIK || AppConfig.getRoleAssignments(u).some(a => a.startsWith('GURU_EKSTRA_')));
+const pembinaArr = AppConfig.getEkstraPembinaCandidates(users);
 const classArr = DB.toArray(classes);
 const studentArr = DB.toArray(allStudents);
 const eksArr = DB.toArray(ekskuls).sort((a, b) => (a.order || 0) - (b.order || 0));
@@ -1368,7 +1358,7 @@ return `
 <tr>
 <td>${e.order || '-'}</td>
 <td><strong>${AppConfig.escapeHtml(e.name)}</strong></td>
-<td>${guru ? guru.name : '<span class="text-muted">Belum ada pembina</span>'}</td>
+<td>${guru ? AppConfig.escapeHtml(guru.name) : '<span class="text-muted">Belum ada pembina</span>'}</td>
 <td><button class="btn btn-outline btn-sm" data-manage-students="${e.id}"><i class="ph ph-users-three"></i> ${studentCount} Murid</button></td>
 <td class="action-cell">
 <button class="btn btn-outline btn-sm" data-edit-eks="${e.id}"><i class="ph ph-pencil-simple"></i></button>
@@ -1377,13 +1367,19 @@ return `
 </tr>
 `}).join('') : '<tr><td colspan="5" class="text-center text-muted">Belum ada ekstrakurikuler.</td></tr>';
 container.innerHTML = `
+<div class="panel-callout panel-callout--primary section-spacer">
+<div>
+<h4 class="card-title info-banner"><i class="ph ph-info"></i> Alur Pengelolaan Ekstrakurikuler &amp; Pembina</h4>
+<p class="soft-note">Kesiswaan mengelola daftar cabang ekstrakurikuler, jadwal latihan, peserta murid, serta memilih <strong>Guru Pembina</strong> dari akun GTK/Pembina terdaftar. Jika terdapat pelatih/guru ekstra baru dari luar yang belum memiliki akun di pilihan pembina, pengajuan pembuatan akun (<em>Peran: Guru Ekstrakurikuler</em>) dilakukan melalui Admin Sistem atau Waka Humas &amp; Personalia pada menu <strong>Akun Pengguna</strong>.</p>
+</div>
+</div>
 <div class="card">
 <div class="card-header">
 <h3 class="card-title">Daftar Ekstrakurikuler</h3>
 <button class="btn btn-primary" id="btn-add-eks"><i class="ph ph-plus"></i> Tambah</button>
 </div>
 <div class="table-responsive">
-<table class="table"><thead><tr><th style="width:50px">No</th><th>Nama Ekstrakurikuler</th><th>Guru Pembina</th><th style="width:140px">Jumlah Peserta</th><th style="width:100px">Aksi</th></tr></thead>
+<table class="table"><thead><tr><th class="table-col-sm">No</th><th>Nama Ekstrakurikuler</th><th>Guru Pembina</th><th class="table-col-md">Jumlah Peserta</th><th class="table-col-md">Aksi</th></tr></thead>
 <tbody>${rows}</tbody></table>
 </div>
 </div>
@@ -1406,14 +1402,26 @@ if (e) AdminPages._openExtracurricularStudentsModal(e, studentArr, classArr, con
 container.querySelectorAll('[data-del-eks]').forEach(btn => {
 btn.onclick = async () => {
 if (!confirm('Yakin hapus ekstrakurikuler ini?')) return;
+btn.disabled = true;
+try {
 await DB.deleteExtracurricular(btn.dataset.delEks);
 AdminPages.renderExtracurriculars(container);
+} catch (err) {
+btn.disabled = false;
+alert('Gagal menghapus ekstrakurikuler: ' + (err.message || 'Periksa izin akses database.'));
+}
 };
 });
 document.getElementById('form-eks').onsubmit = async (e) => {
 e.preventDefault();
+const submitBtn = e.target.querySelector('button[type="submit"]');
 const id = document.getElementById('eks-id').value || null;
 const existing = id ? ekskuls[id] : null;
+if (submitBtn) {
+submitBtn.disabled = true;
+submitBtn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Menyimpan...';
+}
+try {
 await DB.saveExtracurricular(id, {
 name: document.getElementById('eks-name').value.trim(),
 order: parseInt(document.getElementById('eks-order').value) || 1,
@@ -1423,6 +1431,14 @@ students: existing ? (existing.students || null) : null
 });
 App.closeModal('modal-eks');
 AdminPages.renderExtracurriculars(container);
+} catch (err) {
+alert('Gagal menyimpan ekstrakurikuler: ' + (err.message || 'Pastikan aturan database (Firebase Rules) mengizinkan akses unit Kesiswaan.'));
+} finally {
+if (submitBtn) {
+submitBtn.disabled = false;
+submitBtn.innerHTML = 'Simpan';
+}
+}
 };
 },
 _extracurricularModal(guruArr) {
@@ -1446,6 +1462,7 @@ return `
 <option value="">-- Pilih Pembina (Opsional) --</option>
 ${guruArr.map(g => `<option value="${g.id}">${AppConfig.escapeHtml(g.name)}</option>`).join('')}
 </select>
+<small class="text-muted">Memuat akun GTK &amp; Guru Ekstrakurikuler terdaftar. Akun pelatih eksternal baru dibuat oleh Admin / Personalia di menu Akun Pengguna.</small>
 </div>
 <div class="form-group">
 <label>Jadwal Latihan</label>
@@ -1582,6 +1599,7 @@ document.getElementById('btn-save-eks-students').onclick = async () => {
 const btn = document.getElementById('btn-save-eks-students');
 btn.disabled = true;
 btn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Menyimpan...';
+try {
 const cleanStudents = Object.keys(selectedMap).length ? selectedMap : null;
 const prevStudents = ekskul.students || {};
 const allAffected = new Set([...Object.keys(prevStudents), ...Object.keys(selectedMap)]);
@@ -1595,10 +1613,14 @@ updates[`students/${sid}/extracurriculars/${ekskul.id}`] = null;
 }
 });
 await db.ref().update(updates);
-btn.disabled = false;
-btn.innerHTML = '<i class="ph ph-floppy-disk"></i> Simpan Daftar Peserta';
 App.closeModal('modal-eks-students');
 AdminPages.renderExtracurriculars(container);
+} catch (err) {
+alert('Gagal menyimpan daftar peserta: ' + (err.message || 'Periksa izin akses database.'));
+} finally {
+btn.disabled = false;
+btn.innerHTML = '<i class="ph ph-floppy-disk"></i> Simpan Daftar Peserta';
+}
 };
 updateCount();
 renderList();

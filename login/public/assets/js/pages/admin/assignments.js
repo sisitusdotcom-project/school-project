@@ -207,17 +207,7 @@ window.AdminAssignmentsModule = {
               <div class="assignment-unit-group">
                 <div class="assignment-unit-title"><i class="ph ph-trophy"></i> Pembina Ekstrakurikuler</div>
                 <div class="assignment-checkbox-grid">
-                  <label class="checkbox-card"><input type="checkbox" value="GURU_EKSTRA_BADMINTON"> <span>Ekskul Badminton</span></label>
-                  <label class="checkbox-card"><input type="checkbox" value="GURU_EKSTRA_FUTSAL"> <span>Ekskul Futsal</span></label>
-                  <label class="checkbox-card"><input type="checkbox" value="GURU_EKSTRA_COOKING"> <span>Ekskul Cooking</span></label>
-                  <label class="checkbox-card"><input type="checkbox" value="GURU_EKSTRA_RENANG"> <span>Ekskul Renang</span></label>
-                  <label class="checkbox-card"><input type="checkbox" value="GURU_EKSTRA_TS"> <span>Pembina Tapak Suci</span></label>
-                  <label class="checkbox-card"><input type="checkbox" value="GURU_EKSTRA_PANAHAN_PUTRA"> <span>Ekskul Panahan Putra</span></label>
-                  <label class="checkbox-card"><input type="checkbox" value="GURU_EKSTRA_PANAHAN_PUTRI"> <span>Ekskul Panahan Putri</span></label>
-                  <label class="checkbox-card"><input type="checkbox" value="GURU_EKSTRA_TARI"> <span>Ekskul Seni Tari</span></label>
-                  <label class="checkbox-card"><input type="checkbox" value="GURU_EKSTRA_KONTEN_KREATOR"> <span>Ekskul Konten Kreator</span></label>
-                  <label class="checkbox-card"><input type="checkbox" value="GURU_EKSTRA_ROBOTIK"> <span>Ekskul Robotika</span></label>
-                  <label class="checkbox-card"><input type="checkbox" value="GURU_EKSTRA_CODING"> <span>Ekskul Coding & Pemrograman</span></label>
+                  ${AppConfig.renderAssignmentCheckboxGrid(AppConfig.getEkstraAssignmentOptions(ekskulsData))}
                 </div>
               </div>
             </div>

@@ -3612,10 +3612,23 @@ body{background:#fff !important;color:#000 !important;}
 .academic-excel-info{display:flex;align-items:center;flex-wrap:wrap;gap:8px;}
 .academic-excel-title{font-size:13.5px;color:var(--text-main,#111827);}
 .academic-excel-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.academic-context-banner{margin-bottom:14px;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;background:linear-gradient(135deg,#eff6ff 0%,#f8fafc 100%);border:1px solid #bfdbfe;border-left:4px solid var(--primary,#2563eb);border-radius:var(--radius-md,8px);}
+.academic-context-info{display:flex;align-items:center;gap:10px;min-width:0;}
+.academic-context-icon{width:36px;height:36px;border-radius:8px;background:#dbeafe;color:var(--primary,#2563eb);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;}
+.academic-context-title{font-size:14px;font-weight:700;color:#0f172a;margin:0;line-height:1.25;}
+.academic-context-meta{font-size:12px;color:#475569;margin-top:2px;}
+.academic-context-badges{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.academic-empty-state{padding:24px 16px;text-align:center;color:var(--text-muted,#64748b);font-size:13px;}
+.academic-empty-state i{font-size:28px;display:block;margin:0 auto 8px auto;color:var(--primary,#2563eb);}
+.academic-error-card{border-left:4px solid var(--danger,#ef4444);padding:16px;}
+.academic-error-title{margin:0 0 8px 0;color:var(--danger,#ef4444);}
+.academic-error-desc{margin:0 0 12px 0;font-size:13px;}
+.academic-loader-center{margin:20px auto;}
 @media (max-width:768px){
 .academic-excel-bar{flex-direction:column;align-items:stretch;}
 .academic-excel-actions{justify-content:flex-end;width:100%;}
 .academic-excel-actions .btn{flex:1;}
+.academic-context-banner{padding:10px 12px;}
 }
 .pwa-update-banner{position:fixed;bottom:20px;right:20px;max-width:420px;width:calc(100% - 40px);background:#ffffff;border:1px solid #2563eb;border-left:5px solid #2563eb;border-radius:12px;box-shadow:0 12px 28px -6px rgba(0,0,0,0.18),0 4px 10px -2px rgba(0,0,0,0.08);padding:14px 16px;z-index:99999;display:flex;align-items:center;justify-content:space-between;gap:12px;animation:slideUpFade 0.3s cubic-bezier(0.16,1,0.3,1);}
 @keyframes slideUpFade{from{transform:translateY(30px);opacity:0;}to{transform:translateY(0);opacity:1;}}

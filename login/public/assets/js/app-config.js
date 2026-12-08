@@ -51,6 +51,11 @@ const UNIT_LABELS = Object.freeze({
 'GURU_EKSTRA_KONTEN_KREATOR': 'Ekskul Konten Kreator',
 'GURU_EKSTRA_ROBOTIK': 'Ekskul Robotika',
 'GURU_EKSTRA_CODING': 'Ekskul Coding & Pemrograman',
+'GURU_EKSTRA_HW': 'Pembina HW',
+'GURU_EKSTRA_LUKIS': 'Ekskul Lukis',
+'GURU_EKSTRA_SEMPOA': 'Ekskul Sempoa',
+'GURU_EKSTRA_STORY_TELLING': 'Ekskul Story Telling',
+'GURU_EKSTRA_TAHFIDZ_CAMP': 'Pembina Tahfidz Camp',
 'GURU_MAPEL_PAI': 'Guru Mapel PAI',
 'GURU_MAPEL_PJOK': 'Guru Mapel PJOK',
 'GURU_MAPEL_B_INGGRIS': 'Guru Mapel B. Inggris',
@@ -278,6 +283,7 @@ const NAV_ITEMS = Object.freeze({
 { hash: '#/personnel', icon: 'ph-briefcase', text: 'Dasbor Personalia', group: 'Personalia' },
 { hash: '#/admin/users', icon: 'ph-users', text: 'Akun Pengguna', group: 'Personalia' },
 { hash: '#/admin/assignments', icon: 'ph-sliders', text: 'Atur Penugasan', group: 'Personalia' },
+{ hash: '#/admin/extracurriculars', icon: 'ph-trophy', text: 'Ekstrakurikuler', group: 'Personalia' },
 { hash: '#/personnel/data', icon: 'ph-identification-card', text: 'Data GTK & Guru', group: 'Personalia' },
 { hash: '#/personnel/leaves', icon: 'ph-calendar-check', text: 'Verifikasi Izin & Cuti', group: 'Personalia' },
 { hash: '#/admin/attendance', icon: 'ph-clock-user', text: 'Presensi & Gaji', group: 'Kinerja GTK' },
@@ -296,6 +302,7 @@ const NAV_ITEMS = Object.freeze({
 ],
 'STAF_HUMAS_PERSONALIA': [
 { hash: '#/personnel', icon: 'ph-briefcase', text: 'Dasbor Personalia', group: 'Personalia' },
+{ hash: '#/admin/extracurriculars', icon: 'ph-trophy', text: 'Ekstrakurikuler', group: 'Personalia' },
 { hash: '#/personnel/data', icon: 'ph-identification-card', text: 'Data GTK & Guru', group: 'Personalia' },
 { hash: '#/personnel/leaves', icon: 'ph-calendar-check', text: 'Verifikasi Izin & Cuti', group: 'Personalia' },
 { hash: '#/personnel/portfolio', icon: 'ph-folder-user', text: 'Telaah Portofolio', group: 'Kinerja GTK' },
@@ -929,6 +936,42 @@ if (assignment.startsWith('STAF_')) return 'badge-outline';
 if (assignment.startsWith('GURU_KELAS_')) return 'badge-outline';
 if (assignment.startsWith('GURU_EKSTRA_')) return 'badge-outline';
 return 'badge-outline';
+}
+function getEkstraAssignmentCode(ekskul = {}) {
+const raw = String(ekskul.id || ekskul.name || '').replace(/^EKS_/i, '').trim();
+const slug = raw.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '').toUpperCase();
+return slug ? `GURU_EKSTRA_${slug}` : '';
+}
+function getEkstraAssignmentOptions(ekskuls = {}) {
+const byCode = new Map();
+const seenNames = new Set();
+const normalizeName = (txt) => String(txt || '').toLowerCase().replace(/^(pembina|ekskul)\s+/i, '').replace(/[^a-z0-9]/g, '');
+Object.entries(UNIT_LABELS).forEach(([code, label]) => {
+if (!code.startsWith('GURU_EKSTRA_')) return;
+byCode.set(code, label);
+seenNames.add(normalizeName(label));
+});
+toArray(ekskuls).forEach((eks) => {
+const code = getEkstraAssignmentCode(eks);
+const name = String(eks?.name || '').trim();
+const normName = normalizeName(name);
+if (!code || !name) return;
+if (!byCode.has(code) && !seenNames.has(normName)) {
+byCode.set(code, name.toLowerCase().startsWith('ekskul') || name.toLowerCase().startsWith('pembina') ? name : `Ekskul ${name}`);
+seenNames.add(normName);
+}
+});
+return Array.from(byCode.entries())
+.map(([code, label]) => ({ code, label }))
+.sort((a, b) => a.label.localeCompare(b.label, 'id'));
+}
+function renderAssignmentCheckboxGrid(options = []) {
+return (options || []).map((opt) => `<label class="checkbox-card"><input type="checkbox" value="${escapeHtml(opt.code)}"> <span>${escapeHtml(opt.label)}</span></label>`).join('');
+}
+function getEkstraPembinaCandidates(users = {}) {
+return toArray(users)
+.filter((u) => u && (u.role === ROLES.GURU || u.role === ROLES.GURU_EKSKUL || u.role === ROLES.TENDIK || u.role === ROLES.GURU_UMMI || isTeacher(u) || isUserEkstra(u)))
+.sort((a, b) => (a.name || a.displayName || '').localeCompare(b.name || b.displayName || '', 'id'));
 }
 function getStudentNis(student = {}) {
 if (!student) return '';
@@ -2148,6 +2191,10 @@ toArray,
 getRoleLabel,
 getRoleAssignments,
 getRoleAssignmentLabel,
+getEkstraAssignmentCode,
+getEkstraAssignmentOptions,
+renderAssignmentCheckboxGrid,
+getEkstraPembinaCandidates,
 getRoleNav,
 getRoleBadgeClass,
 getAssignmentBadgeClass,
