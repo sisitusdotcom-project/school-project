@@ -726,8 +726,11 @@ container.innerHTML = `<div class="card"><div class="obs-list">${items}</div></d
 async renderAcademicGrades(container) {
 Router.setTitle('Input Nilai Mapel', 'Input nilai akhir dan capaian kompetensi siswa per rombel.');
 const uid = Auth.currentUser.uid;
-const [classArr, subjects, settings, allUsers] = await Promise.all([DB.getClassesForTeacher(uid), DB.getSubjects(), DB.getSettings(), DB.getAllUsers()]);
-const subArr = DB.toArray(subjects).sort((a, b) => (a.order || 0) - (b.order || 0));
+const [rawClassArr, subjects, settings, allUsers] = await Promise.all([DB.getClassesForTeacher(uid), DB.getSubjects(), DB.getSettings(), DB.getAllUsers()]);
+const classArr = rawClassArr
+.filter(c => c && c.active !== false)
+.sort((a, b) => ((b.teacherId === uid ? 1 : 0) - (a.teacherId === uid ? 1 : 0)) || String(a.name || '').localeCompare(String(b.name || ''), 'id'));
+const subArr = DB.toArray(subjects).filter(s => s && s.active !== false).sort((a, b) => (a.order || 0) - (b.order || 0));
 if (!classArr.length || !subArr.length) {
 container.innerHTML = `<div class="card"><p class="text-muted">Data kelas atau mata pelajaran belum tersedia untuk Anda.</p></div>`;
 return;
@@ -739,12 +742,11 @@ const preClassId = urlParams.get('classId');
 const preSubjectId = urlParams.get('subjectId');
 const classOpts = classArr.map(c => `<option value="${c.id}">${AppConfig.escapeHtml(c.name)}</option>`).join('');
 container.innerHTML = `
-<div class="card" style="margin-bottom:20px">
-<form id="filter-academic" class="inline-form" style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
+<div class="card academic-filter-card">
+<form id="filter-academic" class="inline-form">
 <div class="form-group filter-group-wide">
 <label>Pilih Kelas</label>
 <select id="ac-class" required>
-<option value="">Pilih Kelas</option>
 ${classOpts}
 </select>
 </div>
@@ -761,12 +763,12 @@ ${classOpts}
 <option value="2" ${settings?.currentSemester === 2 ? 'selected' : ''}>Semester 2 (Genap)</option>
 </select>
 </div>
-<button type="submit" class="btn btn-primary"><i class="ph ph-magnifying-glass"></i> Tampilkan</button>
+<button type="submit" class="btn btn-primary"><i class="ph ph-arrows-clockwise"></i> Muat Ulang</button>
 </form>
 </div>
 <div id="academic-container"></div>
 `;
-const populateSubjectsForClass = (classId) => {
+const populateSubjectsForClass = (classId, preferredSubjectId = '') => {
 const subSelect = document.getElementById('ac-subject');
 if (!subSelect) return [];
 subSelect.innerHTML = '<option value="">Pilih Mata Pelajaran</option>';
@@ -779,6 +781,7 @@ const isWali = cls && cls.teacherId === uid;
 const classSubKeys = cls && cls.subjectTeachers ? Object.keys(cls.subjectTeachers) : [];
 const classSubjects = classSubKeys.length > 0 ? subArr.filter(s => classSubKeys.includes(s.id)) : subArr;
 let availableSubjects = [];
+let defaultSubjectId = '';
 if (isWali) {
 availableSubjects = classSubjects;
 const mine = [];
@@ -791,7 +794,7 @@ mine.push(s);
 others.push(s);
 }
 });
-let optHtml = '<option value="">— Pilih Mata Pelajaran —</option>';
+let optHtml = '';
 if (mine.length) {
 optHtml += '<optgroup label="Mata Pelajaran Anda (Input & Edit Nilai)">';
 mine.forEach(s => {
@@ -808,17 +811,24 @@ optHtml += `<option value="${s.id}">${AppConfig.escapeHtml(s.name)} — Pengampu
 });
 optHtml += '</optgroup>';
 }
-subSelect.innerHTML = optHtml;
+subSelect.innerHTML = optHtml || '<option value="">Tidak ada mata pelajaran aktif</option>';
+defaultSubjectId = (preferredSubjectId && availableSubjects.some(s => s.id === preferredSubjectId))
+? preferredSubjectId
+: ((mine[0] && mine[0].id) || (availableSubjects[0] && availableSubjects[0].id) || '');
 } else {
 const mySubjectIds = Object.keys(cls.subjectTeachers || {}).filter(subId => cls.subjectTeachers[subId] === uid);
 availableSubjects = classSubjects.filter(s => mySubjectIds.includes(s.id));
-let optHtml = '<option value="">— Pilih Mata Pelajaran —</option>';
+let optHtml = '';
 availableSubjects.forEach(s => {
 optHtml += `<option value="${s.id}">${AppConfig.escapeHtml(s.name)}</option>`;
 });
-subSelect.innerHTML = optHtml;
+subSelect.innerHTML = optHtml || '<option value="">Tidak ada mata pelajaran aktif</option>';
+defaultSubjectId = (preferredSubjectId && availableSubjects.some(s => s.id === preferredSubjectId))
+? preferredSubjectId
+: ((availableSubjects[0] && availableSubjects[0].id) || '');
 }
 subSelect.disabled = availableSubjects.length === 0;
+if (defaultSubjectId) subSelect.value = defaultSubjectId;
 return availableSubjects;
 };
 const acContainer = document.getElementById('academic-container');
@@ -1645,11 +1655,16 @@ if (!confirmDiscardIfDirty()) {
 syncFiltersToLoadedContext();
 return;
 }
+const prevSubjectId = loadedContext ? loadedContext.subjectId : '';
 loadedContext = null;
 isDirty = false;
 activeLoadToken++;
-populateSubjectsForClass(e.target.value);
-renderEmptyState(!e.target.value ? 'Pilih Kelas dan Mata Pelajaran di atas untuk menampilkan Capaian Pembelajaran (CP/TP) dan nilai siswa.' : 'Silakan pilih Mata Pelajaran untuk memuat Capaian Pembelajaran (CP/TP) dan nilai siswa.');
+const avail = populateSubjectsForClass(e.target.value, prevSubjectId);
+if (avail.length && getFilterValues().subjectId) {
+loadAcademicContext();
+} else {
+renderEmptyState('Belum ada mata pelajaran aktif pada kelas ini.');
+}
 });
 document.getElementById('ac-subject').addEventListener('change', () => {
 if (!confirmDiscardIfDirty()) {
@@ -1670,17 +1685,13 @@ e.preventDefault();
 if (!confirmDiscardIfDirty()) return;
 await loadAcademicContext({ force: true });
 };
-if (preClassId && classArr.some(c => c.id === preClassId)) {
-document.getElementById('ac-class').value = preClassId;
-const avail = populateSubjectsForClass(preClassId);
-if (preSubjectId && avail.some(s => s.id === preSubjectId)) {
-document.getElementById('ac-subject').value = preSubjectId;
+const initialClassId = (preClassId && classArr.some(c => c.id === preClassId)) ? preClassId : classArr[0].id;
+document.getElementById('ac-class').value = initialClassId;
+const initialAvail = populateSubjectsForClass(initialClassId, preSubjectId || '');
+if (initialAvail.length && getFilterValues().subjectId) {
 loadAcademicContext();
 } else {
-renderEmptyState('Silakan pilih Mata Pelajaran untuk memuat Capaian Pembelajaran (CP/TP) dan nilai siswa.');
-}
-} else {
-renderEmptyState();
+renderEmptyState('Belum ada mata pelajaran aktif yang tersedia untuk kelas ini.');
 }
 },
 async renderAdditionalData(container) {

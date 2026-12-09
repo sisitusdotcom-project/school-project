@@ -3459,8 +3459,10 @@ body{background:#fff !important;color:#000 !important;}
 .kpi-fill-warning{background:var(--warning,#f59e0b);}
 .kpi-fill-primary{background:var(--primary,#3b82f6);}
 .kpi-fill-danger{background:var(--danger,#ef4444);}
-.filter-group-wide{margin-bottom:0;flex:1;min-width:180px;}
-.filter-group-compact{margin-bottom:0;flex:1;min-width:140px;}
+.academic-filter-card{margin-bottom:20px;}
+.academic-filter-card .inline-form .btn{flex-shrink:0;white-space:nowrap;}
+.filter-group-wide{margin-bottom:0;flex:1 1 200px;min-width:0;}
+.filter-group-compact{margin-bottom:0;flex:0 1 180px;min-width:0;}
 .grade-final-label{font-size:11px;font-weight:700;color:var(--primary);}
 .grade-input-group{margin-bottom:0;}
 .mb-16{margin-bottom:16px;}
