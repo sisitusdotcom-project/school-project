@@ -2229,6 +2229,16 @@ if (clean(fallbackNbm)) return clean(fallbackNbm);
 if (uNbm && uNbm !== uNuptk) return uNbm;
 return dNbm || uNbm || dNuptk || uNuptk || '-';
 }
+function getReportPrintUrl({ studentId = '', classId = '', type = '', sem = '', year = '' } = {}) {
+const params = new URLSearchParams();
+const mode = type || (classId && !studentId ? 'batch' : 'report');
+if (mode && mode !== 'report') params.set('type', mode);
+if (studentId) params.set('id', studentId);
+if (classId && mode === 'batch') params.set('classId', classId);
+if (sem) params.set('sem', String(sem));
+if (year) params.set('year', String(year));
+return `print.html?${params.toString()}`;
+}
 const GTK_LEAVE_TYPES = Object.freeze([
 { key: 'izin_pribadi', label: 'Izin Kepentingan Pribadi (Maks 2 Hari/Bulan)', maxDays: 2, isPersonal: true },
 { key: 'izin_keluar', label: 'Izin Meninggalkan Sekolah Sebelum Waktu', maxDays: 1, isLeavingEarly: true },
@@ -2271,6 +2281,7 @@ SCHOOL_PROFILE,
 getOfficialKopHtml,
 getOfficialKopAoa,
 resolveEmployeeNbm,
+getReportPrintUrl,
 calculateClassRankings,
 getStudentClassRank,
 formatRupiah,

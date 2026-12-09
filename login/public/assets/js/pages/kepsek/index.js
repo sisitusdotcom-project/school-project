@@ -489,7 +489,7 @@ const KepsekPages = {
               <td class="text-center text-xs">${attStr}</td>
               <td class="text-xs text-muted">${sNote.note ? AppConfig.escapeHtml(sNote.note.slice(0, 40) + (sNote.note.length > 40 ? '...' : '')) : '-'}</td>
               <td class="action-cell">
-                <a href="print.html?id=${s.id}&sem=${sem}&year=${encodeURIComponent(year)}" target="_blank" class="btn btn-outline btn-sm"><i class="ph ph-file-text"></i> E-Rapor</a>
+                <a href="${AppConfig.getReportPrintUrl({ studentId: s.id, sem, year })}" target="_blank" class="btn btn-outline btn-sm"><i class="ph ph-file-text"></i> E-Rapor</a>
               </td>
             </tr>
           `;
@@ -612,6 +612,7 @@ const KepsekPages = {
       <div class="flex-between align-center mb-3">
         <a href="#/kepsek/reports" class="btn btn-outline"><i class="ph ph-arrow-left"></i> Kembali ke Laporan Rombel</a>
         <div class="quick-inline">
+          ${studentArr.length ? `<a href="${AppConfig.getReportPrintUrl({ classId: cls.id, sem, year })}" target="_blank" class="btn btn-outline"><i class="ph ph-printer"></i> Cetak Massal Rapor (${studentArr.length})</a>` : ''}
           <a href="#/kepsek/leger?classId=${cls.id}" class="btn btn-primary"><i class="ph ph-table"></i> Buku Leger Rapor</a>
           <span class="badge badge-primary">Tahun Ajaran ${AppConfig.escapeHtml(year)} · Semester ${AppConfig.escapeHtml(sem)}</span>
         </div>

@@ -357,7 +357,14 @@ container.innerHTML = `
 <input type="text" id="rapor-modal-year" class="form-control" value="${settings?.currentAcademicYear || '2026/2027'}" readonly>
 </div>
 </div>
-<p class="text-muted soft-note">Pilih murid untuk mencetak lembar rapor resmi format F4 atau lihat arsip riwayat pembelajaran sejak kelas awal.</p>
+<div class="rapor-batch-bar" id="rapor-batch-bar">
+<div class="rapor-batch-info">
+<div class="rapor-batch-title"><i class="ph ph-stack"></i> Cetak Massal Satu Rombel</div>
+<p class="rapor-batch-sub">Cetak seluruh rapor F4 &amp; lampiran karakter murid sekaligus dalam satu dokumen.</p>
+</div>
+<a id="btn-print-rapor-massal" href="print.html" target="_blank" class="btn btn-primary btn-sm"><i class="ph ph-printer"></i> Cetak Massal Rapor</a>
+</div>
+<p class="text-muted soft-note">Atau pilih murid di bawah ini untuk mencetak satuan dan melihat riwayat pembelajaran.</p>
 <div id="rapor-students-list" class="rapor-students-list"></div>
 </div>
 <div class="modal-footer">
@@ -388,9 +395,13 @@ if (!targetClass) return;
 const classStudents = studentArr.filter(s => s.classId === classId).sort((a, b) => a.name.localeCompare(b.name));
 document.getElementById('rapor-modal-title').textContent = `Cetak Rapor Kelas ${targetClass.name}`;
 const listContainer = document.getElementById('rapor-students-list');
+const batchBar = document.getElementById('rapor-batch-bar');
+const batchBtn = document.getElementById('btn-print-rapor-massal');
 if (!classStudents.length) {
+if (batchBar) batchBar.classList.add('hidden');
 listContainer.innerHTML = '<div class="card text-center text-muted p-3">Belum ada data murid terdaftar di kelas ini.</div>';
 } else {
+if (batchBar) batchBar.classList.remove('hidden');
 listContainer.innerHTML = '<div class="card text-center text-muted p-3"><i class="ph ph-spinner"></i> Memuat data murid & peringkat...</div>';
 document.getElementById('modal-rapor-print').classList.add('active');
 const year = settings?.currentAcademicYear || AppConfig.DEFAULT_SETTINGS.currentAcademicYear;
@@ -398,10 +409,15 @@ const semSelect = document.getElementById('rapor-modal-sem');
 let currentModalSem = parseInt(semSelect ? semSelect.value : settings?.currentSemester, 10) || settings?.currentSemester || 1;
 if (semSelect) semSelect.value = String(currentModalSem);
 const renderStudentPrintRows = async (chosenSem) => {
+if (batchBtn) {
+batchBtn.href = AppConfig.getReportPrintUrl({ classId, sem: chosenSem, year });
+batchBtn.innerHTML = `<i class="ph ph-printer"></i> Cetak Massal (${classStudents.length} Murid)`;
+}
 const rankMap = await DB.getClassRankings(year, chosenSem, classId);
 listContainer.innerHTML = classStudents.map((s, idx) => {
 const rankInfo = rankMap[s.id];
 const rankBadge = (rankInfo && rankInfo.isTop10 && rankInfo.text) ? `<span class="badge badge-primary"><i class="ph ph-medal"></i> ${AppConfig.escapeHtml(rankInfo.text)}</span>` : '';
+const studentPrintUrl = AppConfig.getReportPrintUrl({ studentId: s.id, sem: chosenSem, year });
 return `
 <div class="rapor-student-row">
 <div class="rapor-student-info">
@@ -416,7 +432,7 @@ ${rankBadge}
 </div>
 </div>
 <div class="rapor-student-actions">
-<a href="print.html?id=${s.id}&sem=${chosenSem}&year=${encodeURIComponent(year)}" target="_blank" class="btn btn-primary btn-sm"><i class="ph ph-printer"></i> Cetak Rapor</a>
+<a href="${studentPrintUrl}" target="_blank" class="btn btn-primary btn-sm"><i class="ph ph-printer"></i> Cetak Rapor</a>
 <button type="button" class="btn btn-outline btn-sm btn-student-history" data-student-id="${s.id}" data-student-name="${AppConfig.escapeHtml(s.name)}" data-student-nis="${AppConfig.escapeHtml(s.nis || '-')}"><i class="ph ph-clock-counter-clockwise"></i> Riwayat</button>
 </div>
 </div>
@@ -447,7 +463,7 @@ ${history.map(h => `
 Rata-rata Nilai: <strong>${h.avgScore}</strong> (${h.gradeCount} Mapel) · Sakit: ${h.attendance.sakit || 0}, Izin: ${h.attendance.izin || 0}, Alpa: ${h.attendance.alpa || 0}
 </div>
 </div>
-<a href="print.html?id=${stId}&sem=${h.sem}&year=${encodeURIComponent(h.year)}" target="_blank" class="btn btn-outline btn-sm">
+<a href="${AppConfig.getReportPrintUrl({ studentId: stId, sem: h.sem, year: h.year })}" target="_blank" class="btn btn-outline btn-sm">
 <i class="ph ph-printer"></i> Cetak Rapor Sem ${h.sem}
 </a>
 </div>
@@ -542,7 +558,7 @@ return `
 <div class="card-header">
 <h3 class="card-title assess-card-title">${AppConfig.escapeHtml(s.name)}</h3>
 <div class="assess-card-actions">
-<a href="print.html?id=${s.id}&sem=${sem}&year=${encodeURIComponent(year)}" target="_blank" class="btn btn-outline btn-sm">
+<a href="${AppConfig.getReportPrintUrl({ studentId: s.id, sem, year })}" target="_blank" class="btn btn-outline btn-sm">
 <i class="ph ph-printer"></i> Cetak
 </a>
 <button type="button" class="btn btn-outline btn-sm btn-open-obs" data-obs-id="${s.id}" data-obs-name="${AppConfig.escapeHtml(s.name)}">

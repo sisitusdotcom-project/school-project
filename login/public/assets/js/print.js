@@ -2,9 +2,11 @@ const urlParams = new URLSearchParams(window.location.search);
 document.addEventListener('DOMContentLoaded', () => {
   const type = urlParams.get('type') || 'report';
   const id = urlParams.get('id');
+  const classId = urlParams.get('classId');
   const container = document.getElementById('print-container');
   if (type === 'certificate') {
     document.title = 'Cetak Sertifikat | SD Muhammadiyah 1 Sedati';
+    document.documentElement.classList.add('certificate-mode');
     document.body.classList.add('certificate-mode');
     let pageStyle = document.getElementById('cert-page-style');
     if (!pageStyle) {
@@ -16,8 +18,18 @@ document.addEventListener('DOMContentLoaded', () => {
     if (container) {
       container.innerHTML = '<p class="print-loading-message">Memuat sertifikat resmi...</p>';
     }
+  } else if (type === 'batch') {
+    document.title = 'Cetak Massal Rapor | SD Muhammadiyah 1 Sedati';
+    if (container) {
+      container.innerHTML = '<p class="print-loading-message">Menyiapkan seluruh lembar rapor rombel...</p>';
+    }
   }
-  if (!id) {
+  if (type === 'batch') {
+    if (!classId) {
+      container.innerHTML = '<p class="print-error-text">Error: Parameter kelas (classId) tidak ditemukan.</p>';
+      return;
+    }
+  } else if (!id) {
     container.innerHTML = '<p class="print-error-text">Error: Parameter ID tidak ditemukan.</p>';
     return;
   }
@@ -28,6 +40,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (user) {
           if (type === 'certificate') {
             await generateCertificate(id, container);
+          } else if (type === 'batch') {
+            await generateBatchReport(classId, container);
           } else {
             await generateReport(id, container);
           }
@@ -38,121 +52,87 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }, 100);
 });
-async function generateReport(studentId, container) {
-  try {
-    const urlParams = new URLSearchParams(window.location.search);
-    const student = await DB.getStudent(studentId);
-    if (!student) throw new Error('Siswa tidak ditemukan');
-    const [settings, classes, subjectsObj, ekskulsObj, charactersObj] = await Promise.all([
-      DB.getSettings(),
-      DB.getClasses(),
-      DB.getSubjects(),
-      DB.getExtracurriculars(),
-      DB.getCharacters()
-    ]);
-    const cls = classes[student.classId] || {
-      name: '-',
-      phase: '-',
-      teacherId: null
-    };
-    const year = urlParams.get('year') || settings.currentAcademicYear;
-    const sem = parseInt(urlParams.get('sem'), 10) || settings.currentSemester || 1;
-    const [academic, cocu, stuEks, att, note, parentResp, chars, rankResult, allUsersObj, directoryObj] = await Promise.all([
-      DB.getAcademicGrades(year, sem, studentId),
-      DB.getCocurricular(year, sem, studentId),
-      DB.getStudentExtracurriculars(year, sem, studentId),
-      DB.getAttendance(year, sem, studentId),
-      DB.getTeacherNote(year, sem, studentId),
-      DB.getParentResponse(year, sem, studentId),
-      DB.getAssessments(year, sem, studentId),
-      DB.getStudentClassRank(year, sem, studentId, student.classId).catch(() => null),
-      (DB.getAllUsers ? DB.getAllUsers().catch(() => ({})) : Promise.resolve({})),
-      (DB._readCollection ? DB._readCollection('personnel/directory', {}).catch(() => ({})) : Promise.resolve({}))
-    ]);
-    const rankText = (rankResult && rankResult.isTop10 && rankResult.text) ? rankResult.text : '';
-    const normCategory = (cat) => {
-      const c = (cat || '').toLowerCase();
-      if (c === 'agama') return 'Agama';
-      if (c === 'standar' || c === 'umum') return 'Umum';
-      if (c === 'lokal' || c === 'muatan lokal') return 'Muatan Lokal';
-      if (c === 'kekhasan') return 'Kekhasan';
-      return 'Umum';
-    };
-    const classSubKeys = cls && cls.subjectTeachers ? Object.keys(cls.subjectTeachers) : [];
-    const allSubs = DB.toArray(subjectsObj);
-    const subjects = (classSubKeys.length > 0 ? allSubs.filter(s => classSubKeys.includes(s.id) || s.id === 'SUB_BTQ') : allSubs)
-      .sort((a, b) => (a.order || 0) - (b.order || 0));
-    const ekskuls = DB.toArray(ekskulsObj);
-    const characters = DB.toArray(charactersObj).sort((a, b) => (a.order || 0) - (b.order || 0));
-    const getGroupHtml = (groupName, startNo, groupLabel) => {
-      const groupSubjects = subjects.filter(s => normCategory(s.category) === groupName);
-      if (!groupSubjects.length) return '';
-      let html = `
-        <tr>
-            <td class="text-center" rowspan="${groupSubjects.length + 1}" style="vertical-align: top; padding-top: 6px;">${startNo}.</td>
-            <td><strong>${groupLabel}</strong></td>
-            <td class="text-center"></td>
-            <td class="capaian-box"></td>
+function _escPrint(val) {
+  return (window.AppConfig && AppConfig.escapeHtml) ? AppConfig.escapeHtml(val) : String(val || '');
+}
+function _normSubjectCategory(cat) {
+  const c = (cat || '').toLowerCase();
+  if (c === 'agama') return 'Agama';
+  if (c === 'standar' || c === 'umum') return 'Umum';
+  if (c === 'lokal' || c === 'muatan lokal') return 'Muatan Lokal';
+  if (c === 'kekhasan') return 'Kekhasan';
+  return 'Umum';
+}
+async function _resolveReportPrintContext(settings, cls, subjectsObj, ekskulsObj, charactersObj, allUsersObj, directoryObj) {
+  const classSubKeys = cls && cls.subjectTeachers ? Object.keys(cls.subjectTeachers) : [];
+  const allSubs = DB.toArray(subjectsObj);
+  const subjects = (classSubKeys.length > 0 ? allSubs.filter(s => classSubKeys.includes(s.id) || s.id === 'SUB_BTQ') : allSubs)
+    .sort((a, b) => (a.order || 0) - (b.order || 0));
+  const ekskuls = DB.toArray(ekskulsObj);
+  const characters = DB.toArray(charactersObj).filter(c => c && c.active !== false).sort((a, b) => (a.order || 0) - (b.order || 0));
+  const usersMap = allUsersObj || {};
+  const dirList = DB.toArray(directoryObj || {});
+  const normPersonName = (nm) => String(nm || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const findDirProfile = (uid, name) => dirList.find(d => d && ((uid && d.userId === uid) || (name && d.name && normPersonName(d.name) === normPersonName(name)))) || null;
+  const kepsekEntry = Object.entries(usersMap).find(([, u]) => u && (u.role === 'kepsek' || (Array.isArray(u.assignments) && u.assignments.includes('KEPSEK'))));
+  const kepsekUid = kepsekEntry ? kepsekEntry[0] : '';
+  const kepsekUser = kepsekEntry ? kepsekEntry[1] : null;
+  const kepsekName = settings.kepsekName || (kepsekUser && kepsekUser.name) || (window.AppConfig && AppConfig.SCHOOL_PROFILE ? AppConfig.SCHOOL_PROFILE.headmaster : 'Dhani Harsyahyadi, S.H.I.');
+  const kepsekDir = findDirProfile(kepsekUid, kepsekName);
+  const defaultHeadmasterNbm = (window.AppConfig && AppConfig.SCHOOL_PROFILE && AppConfig.SCHOOL_PROFILE.headmasterNbm) || '1314863';
+  const headmasterNBM = (window.AppConfig && AppConfig.resolveEmployeeNbm)
+    ? AppConfig.resolveEmployeeNbm(kepsekUser, kepsekDir, settings.kepsekNBM || settings.kepsekNbm || defaultHeadmasterNbm)
+    : (settings.kepsekNBM || settings.kepsekNbm || defaultHeadmasterNbm);
+  const waliKelasUser = cls.teacherId ? (usersMap[cls.teacherId] || await DB.getUser(cls.teacherId).catch(() => null)) : null;
+  const waliKelasName = (waliKelasUser && waliKelasUser.name) || cls.teacherName || '_______________';
+  const waliKelasDir = findDirProfile(cls.teacherId, waliKelasName);
+  const waliKelasNBM = (window.AppConfig && AppConfig.resolveEmployeeNbm)
+    ? AppConfig.resolveEmployeeNbm(waliKelasUser, waliKelasDir)
+    : ((waliKelasDir && waliKelasDir.nbm) || (waliKelasUser && (waliKelasUser.nbm || waliKelasUser.nuptk || waliKelasUser.nip)) || '-');
+  const scoreLegendHtml = (window.AppConfig && AppConfig.getCharacterScorePredicate)
+    ? (AppConfig.CHARACTER_GRADE_SCALE || ['A', 'B', 'C', 'D']).map(g => `${g} = ${_escPrint(AppConfig.getCharacterScorePredicate(g))}`).join('<br>')
+    : 'A = Sangat Baik<br>B = Baik<br>C = Mulai Berkembang<br>D = Perlu Bimbingan';
+  return { cls, subjects, ekskuls, characters, kepsekName, headmasterNBM, waliKelasName, waliKelasNBM, scoreLegendHtml };
+}
+function _buildStudentReportPagesHtml(ctx, { student, academic = {}, cocu = null, stuEks = {}, att = null, note = null, chars = {}, rankResult = null, year, sem, isFirst = true }) {
+  const { cls, subjects, ekskuls, characters, kepsekName, headmasterNBM, waliKelasName, waliKelasNBM, scoreLegendHtml } = ctx;
+  const rankText = (rankResult && rankResult.isTop10 && rankResult.text) ? rankResult.text : '';
+  const getGroupHtml = (groupName, startNo, groupLabel) => {
+    const groupSubjects = subjects.filter(s => _normSubjectCategory(s.category) === groupName);
+    if (!groupSubjects.length) return '';
+    let html = `
+      <tr>
+          <td class="text-center" rowspan="${groupSubjects.length + 1}" style="vertical-align: top; padding-top: 6px;">${startNo}.</td>
+          <td><strong>${groupLabel}</strong></td>
+          <td class="text-center"></td>
+          <td class="capaian-box"></td>
+      </tr>
+    `;
+    groupSubjects.forEach((sub, idx) => {
+      const grade = academic[sub.id] || {};
+      html += `
+        <tr class="sub-subject">
+            <td>${startNo}.${idx + 1} ${sub.name}</td>
+            <td class="text-center">${grade.score || ''}</td>
+            <td class="capaian-box">
+                ${grade.descPositive ? '<p>' + grade.descPositive + '</p>' : (grade.competency ? '<p>' + grade.competency + '</p>' : '')}
+                ${grade.descNegative ? '<p>' + grade.descNegative + '</p>' : ''}
+                ${!grade.descPositive && !grade.descNegative && !grade.competency ? '<p>-</p>' : ''}
+            </td>
         </tr>
       `;
-      groupSubjects.forEach((sub, idx) => {
-        const grade = academic[sub.id] || {};
-        html += `
-          <tr class="sub-subject">
-              <td>${startNo}.${idx + 1} ${sub.name}</td>
-              <td class="text-center">${grade.score || ''}</td>
-              <td class="capaian-box">
-                  ${grade.descPositive ? '<p>' + grade.descPositive + '</p>' : (grade.competency ? '<p>' + grade.competency + '</p>' : '')}
-                  ${grade.descNegative ? '<p>' + grade.descNegative + '</p>' : ''}
-                  ${!grade.descPositive && !grade.descNegative && !grade.competency ? '<p>-</p>' : ''}
-              </td>
-          </tr>
-        `;
-      });
-      return html;
-    };
-    const getGeneralHtml = (startNo) => {
-      const generalSubjects = subjects.filter(s => normCategory(s.category) === 'Umum');
-      if (!generalSubjects.length) return {
-        html: '',
-        count: 0
-      };
-      let html = '';
-      generalSubjects.forEach((sub, idx) => {
-        const grade = academic[sub.id] || {};
-        html += `
-          <tr>
-              <td class="text-center">${startNo + idx}.</td>
-              <td>${sub.name}</td>
-              <td class="text-center">${grade.score || ''}</td>
-              <td class="capaian-box">
-                  ${grade.descPositive ? '<p>' + grade.descPositive + '</p>' : (grade.competency ? '<p>' + grade.competency + '</p>' : '')}
-                  ${grade.descNegative ? '<p>' + grade.descNegative + '</p>' : ''}
-                  ${!grade.descPositive && !grade.descNegative && !grade.competency ? '<p>-</p>' : ''}
-              </td>
-          </tr>
-        `;
-      });
-      return {
-        html,
-        count: generalSubjects.length
-      };
-    };
-    let tableHtml = '';
-    let currentNo = 1;
-    tableHtml += getGroupHtml('Agama', currentNo, 'Pendidikan Agama');
-    if (subjects.some(s => normCategory(s.category) === 'Agama')) currentNo++;
-    const general = getGeneralHtml(currentNo);
-    tableHtml += general.html;
-    currentNo += general.count;
-    tableHtml += getGroupHtml('Muatan Lokal', currentNo, 'Muatan Lokal');
-    if (subjects.some(s => normCategory(s.category) === 'Muatan Lokal')) currentNo++;
-    const kekhasanSubjects = subjects.filter(s => normCategory(s.category) === 'Kekhasan');
-    kekhasanSubjects.forEach((sub, idx) => {
+    });
+    return html;
+  };
+  const getGeneralHtml = (startNo) => {
+    const generalSubjects = subjects.filter(s => _normSubjectCategory(s.category) === 'Umum');
+    if (!generalSubjects.length) return { html: '', count: 0 };
+    let html = '';
+    generalSubjects.forEach((sub, idx) => {
       const grade = academic[sub.id] || {};
-      tableHtml += `
+      html += `
         <tr>
-            <td class="text-center">${currentNo + idx}.</td>
+            <td class="text-center">${startNo + idx}.</td>
             <td>${sub.name}</td>
             <td class="text-center">${grade.score || ''}</td>
             <td class="capaian-box">
@@ -163,234 +143,330 @@ async function generateReport(studentId, container) {
         </tr>
       `;
     });
-    const stuEksMap = new Map();
-    Object.keys(student.extracurriculars || {}).forEach(eid => {
-      if (student.extracurriculars[eid]) stuEksMap.set(eid, { id: eid });
-    });
-    ekskuls.forEach(x => {
-      if (x.students && x.students[student.id]) stuEksMap.set(x.id, { id: x.id });
-    });
-    DB.toArray(stuEks).forEach(e => {
-      const eid = e.extraId || e.id;
-      if (eid) stuEksMap.set(eid, { ...(stuEksMap.get(eid) || {}), ...e, id: eid });
-    });
-    const combinedEks = Array.from(stuEksMap.values());
-    let eksHtml = '';
-    if (combinedEks.length) {
-      combinedEks.forEach((e, i) => {
-        const masterEks = ekskuls.find(x => x.id === e.id);
-        const eksName = masterEks ? masterEks.name : (e.name || e.id || '-');
-        const scoreVal = String(e.score || '').trim().toUpperCase();
-        const rawDesc = e.shortDescription || e.description || e.desc || '';
-        const formattedDesc = (window.AppConfig && AppConfig.formatEkstraDescription)
-          ? AppConfig.formatEkstraDescription(scoreVal, rawDesc, eksName)
-          : (rawDesc || `Aktif mengikuti kegiatan ekstrakurikuler ${eksName}.`);
-        eksHtml += `
-          <tr>
-              <td class="text-center">${i + 1}</td>
-              <td>${AppConfig ? AppConfig.escapeHtml(eksName) : eksName}</td>
-              <td class="text-center"><strong>${scoreVal || '-'}</strong></td>
-              <td>${AppConfig ? AppConfig.escapeHtml(formattedDesc || `Aktif mengikuti kegiatan ekstrakurikuler ${eksName}.`) : (formattedDesc || '-')}</td>
-          </tr>
-        `;
-      });
-    } else {
-      eksHtml = '<tr><td colspan="4" class="text-center text-muted">Belum ada data ekstrakurikuler</td></tr>';
-    }
-    const usersMap = allUsersObj || {};
-    const dirList = DB.toArray(directoryObj || {});
-    const normPersonName = (nm) => String(nm || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-    const findDirProfile = (uid, name) => dirList.find(d => d && ((uid && d.userId === uid) || (name && d.name && normPersonName(d.name) === normPersonName(name)))) || null;
-    const kepsekEntry = Object.entries(usersMap).find(([, u]) => u && (u.role === 'kepsek' || (Array.isArray(u.assignments) && u.assignments.includes('KEPSEK'))));
-    const kepsekUid = kepsekEntry ? kepsekEntry[0] : '';
-    const kepsekUser = kepsekEntry ? kepsekEntry[1] : null;
-    const kepsekName = settings.kepsekName || (kepsekUser && kepsekUser.name) || (window.AppConfig && AppConfig.SCHOOL_PROFILE ? AppConfig.SCHOOL_PROFILE.headmaster : 'Dhani Harsyahyadi, S.H.I.');
-    const kepsekDir = findDirProfile(kepsekUid, kepsekName);
-    const defaultHeadmasterNbm = (window.AppConfig && AppConfig.SCHOOL_PROFILE && AppConfig.SCHOOL_PROFILE.headmasterNbm) || '1314863';
-    const headmasterNBM = (window.AppConfig && AppConfig.resolveEmployeeNbm)
-      ? AppConfig.resolveEmployeeNbm(kepsekUser, kepsekDir, settings.kepsekNBM || settings.kepsekNbm || defaultHeadmasterNbm)
-      : (settings.kepsekNBM || settings.kepsekNbm || defaultHeadmasterNbm);
-    let waliKelasUser = cls.teacherId ? (usersMap[cls.teacherId] || await DB.getUser(cls.teacherId).catch(() => null)) : null;
-    let waliKelasName = (waliKelasUser && waliKelasUser.name) || cls.teacherName || '_______________';
-    const waliKelasDir = findDirProfile(cls.teacherId, waliKelasName);
-    const waliKelasNBM = (window.AppConfig && AppConfig.resolveEmployeeNbm)
-      ? AppConfig.resolveEmployeeNbm(waliKelasUser, waliKelasDir)
-      : ((waliKelasDir && waliKelasDir.nbm) || (waliKelasUser && (waliKelasUser.nbm || waliKelasUser.nuptk || waliKelasUser.nip)) || '-');
-    let characterRows = '';
-    const esc = (val) => (window.AppConfig && AppConfig.escapeHtml) ? AppConfig.escapeHtml(val) : String(val || '');
-    characters.forEach((c, idx) => {
-      const saved = chars[c.id] || {};
-      const grade = (window.AppConfig && AppConfig.normalizeCharacterGrade)
-        ? AppConfig.normalizeCharacterGrade(saved.score)
-        : String(saved.score || '').trim().toUpperCase();
-      const rawShort = saved.shortDescription || saved.description || c.shortDescription || '';
-      const formattedDesc = grade
-        ? ((window.AppConfig && AppConfig.formatCharacterDescription)
-          ? AppConfig.formatCharacterDescription(grade, rawShort, c.name)
-          : (saved.description || '-'))
-        : '-';
-      characterRows += `
+    return { html, count: generalSubjects.length };
+  };
+  let tableHtml = '';
+  let currentNo = 1;
+  tableHtml += getGroupHtml('Agama', currentNo, 'Pendidikan Agama');
+  if (subjects.some(s => _normSubjectCategory(s.category) === 'Agama')) currentNo++;
+  const general = getGeneralHtml(currentNo);
+  tableHtml += general.html;
+  currentNo += general.count;
+  tableHtml += getGroupHtml('Muatan Lokal', currentNo, 'Muatan Lokal');
+  if (subjects.some(s => _normSubjectCategory(s.category) === 'Muatan Lokal')) currentNo++;
+  const kekhasanSubjects = subjects.filter(s => _normSubjectCategory(s.category) === 'Kekhasan');
+  kekhasanSubjects.forEach((sub, idx) => {
+    const grade = academic[sub.id] || {};
+    tableHtml += `
+      <tr>
+          <td class="text-center">${currentNo + idx}.</td>
+          <td>${sub.name}</td>
+          <td class="text-center">${grade.score || ''}</td>
+          <td class="capaian-box">
+              ${grade.descPositive ? '<p>' + grade.descPositive + '</p>' : (grade.competency ? '<p>' + grade.competency + '</p>' : '')}
+              ${grade.descNegative ? '<p>' + grade.descNegative + '</p>' : ''}
+              ${!grade.descPositive && !grade.descNegative && !grade.competency ? '<p>-</p>' : ''}
+          </td>
+      </tr>
+    `;
+  });
+  const stuEksMap = new Map();
+  Object.keys(student.extracurriculars || {}).forEach(eid => {
+    if (student.extracurriculars[eid]) stuEksMap.set(eid, { id: eid });
+  });
+  ekskuls.forEach(x => {
+    if (x.students && x.students[student.id]) stuEksMap.set(x.id, { id: x.id });
+  });
+  DB.toArray(stuEks).forEach(e => {
+    const eid = e.extraId || e.id;
+    if (eid) stuEksMap.set(eid, { ...(stuEksMap.get(eid) || {}), ...e, id: eid });
+  });
+  const combinedEks = Array.from(stuEksMap.values());
+  let eksHtml = '';
+  if (combinedEks.length) {
+    combinedEks.forEach((e, i) => {
+      const masterEks = ekskuls.find(x => x.id === e.id);
+      const eksName = masterEks ? masterEks.name : (e.name || e.id || '-');
+      const scoreVal = String(e.score || '').trim().toUpperCase();
+      const rawDesc = e.shortDescription || e.description || e.desc || '';
+      const formattedDesc = (window.AppConfig && AppConfig.formatEkstraDescription)
+        ? AppConfig.formatEkstraDescription(scoreVal, rawDesc, eksName)
+        : (rawDesc || `Aktif mengikuti kegiatan ekstrakurikuler ${eksName}.`);
+      eksHtml += `
         <tr>
-          <td class="text-center">${idx + 1}</td>
-          <td>${esc(c.name)}</td>
-          <td class="text-center"><strong>${esc(grade || '-')}</strong></td>
-          <td>${esc(formattedDesc)}</td>
+            <td class="text-center">${i + 1}</td>
+            <td>${_escPrint(eksName)}</td>
+            <td class="text-center"><strong>${_escPrint(scoreVal || '-')}</strong></td>
+            <td>${_escPrint(formattedDesc || `Aktif mengikuti kegiatan ekstrakurikuler ${eksName}.`)}</td>
         </tr>
       `;
     });
-    const scoreLegendHtml = (window.AppConfig && AppConfig.getCharacterScorePredicate)
-      ? (AppConfig.CHARACTER_GRADE_SCALE || ['A', 'B', 'C', 'D']).map(g => `${g} = ${esc(AppConfig.getCharacterScorePredicate(g))}`).join('<br>')
-      : 'A = Sangat Baik<br>B = Baik<br>C = Mulai Berkembang<br>D = Perlu Bimbingan';
-    const lampiranHtml = `
-      <div class="page" style="page-break-before: always; margin-top: 20px;">
-        <h2 class="text-center" style="margin-bottom:20px;">LAMPIRAN PERKEMBANGAN KARAKTER</h2>
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th style="width: 6%;">No.</th>
-              <th style="width: 32%;">Aspek Karakter / Akhlak</th>
-              <th style="width: 12%;">Predikat</th>
-              <th style="width: 50%;">Keterangan</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${characterRows || '<tr><td colspan="4" class="text-center text-muted">Belum ada data karakter</td></tr>'}
-          </tbody>
-        </table>
-        <p style="font-size: 12px; color: #555; margin-top: 10px;">Keterangan Predikat:<br>${scoreLegendHtml}</p>
-      </div>
+  } else {
+    eksHtml = '<tr><td colspan="4" class="text-center text-muted">Belum ada data ekstrakurikuler</td></tr>';
+  }
+  let characterRows = '';
+  characters.forEach((c, idx) => {
+    const saved = chars[c.id] || {};
+    const grade = (window.AppConfig && AppConfig.normalizeCharacterGrade)
+      ? AppConfig.normalizeCharacterGrade(saved.score)
+      : String(saved.score || '').trim().toUpperCase();
+    const rawShort = saved.shortDescription || saved.description || c.shortDescription || '';
+    const formattedDesc = grade
+      ? ((window.AppConfig && AppConfig.formatCharacterDescription)
+        ? AppConfig.formatCharacterDescription(grade, rawShort, c.name)
+        : (saved.description || '-'))
+      : '-';
+    characterRows += `
+      <tr>
+        <td class="text-center">${idx + 1}</td>
+        <td>${_escPrint(c.name)}</td>
+        <td class="text-center"><strong>${_escPrint(grade || '-')}</strong></td>
+        <td>${_escPrint(formattedDesc)}</td>
+      </tr>
     `;
+  });
+  const lampiranHtml = `
+    <div class="page page-break">
+      <h2 class="text-center lampiran-heading">LAMPIRAN PERKEMBANGAN KARAKTER</h2>
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th style="width: 6%;">No.</th>
+            <th style="width: 32%;">Aspek Karakter / Akhlak</th>
+            <th style="width: 12%;">Predikat</th>
+            <th style="width: 50%;">Keterangan</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${characterRows || '<tr><td colspan="4" class="text-center text-muted">Belum ada data karakter</td></tr>'}
+        </tbody>
+      </table>
+      <p class="char-legend-note">Keterangan Predikat:<br>${scoreLegendHtml}</p>
+    </div>
+  `;
+  return `
+    <div class="page ${isFirst ? '' : 'page-break'}">
+        <div class="report-title-header">
+            <h1>LAPORAN HASIL BELAJAR MURID</h1>
+            <div class="report-title-sub">(RAPOR)</div>
+        </div>
+        <table class="identity-table">
+            <tr>
+                <td style="width: 15%;">Nama Murid</td>
+                <td style="width: 35%;">: <span>${_escPrint(student.name || '-')}</span></td>
+                <td style="width: 15%;">Kelas</td>
+                <td style="width: 35%;">: <span>${_escPrint(cls.name)}</span></td>
+            </tr>
+            <tr>
+                <td>NIS / NISN</td>
+                <td>: <span>${(window.AppConfig && AppConfig.formatStudentIdentity) ? AppConfig.formatStudentIdentity(student, 'slash') : [student.nis, student.nisn].filter(Boolean).join(' / ') || '-'}</span></td>
+                <td>Fase</td>
+                <td>: <span>${(window.AppConfig && AppConfig.getClassPhase) ? AppConfig.getClassPhase(cls) : (cls.phase || '-')}</span></td>
+            </tr>
+            <tr>
+                <td>Sekolah</td>
+                <td>: <span>SD Muhammadiyah 1 Sedati</span></td>
+                <td>Semester</td>
+                <td>: <span>${sem}</span></td>
+            </tr>
+            <tr>
+                <td>Alamat</td>
+                <td>: <span>Jl. H. Syukur No. 65, Sedati</span></td>
+                <td>Tahun Ajaran</td>
+                <td>: <span>${_escPrint(year)}</span></td>
+            </tr>
+        </table>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th style="width: 6%;">No.</th>
+                    <th style="width: 28%;">Mata Pelajaran</th>
+                    <th style="width: 10%;">Nilai Akhir</th>
+                    <th style="width: 56%;">Capaian Kompetensi</th>
+                </tr>
+            </thead>
+            <tbody>
+                ${tableHtml || '<tr><td colspan="4" class="text-center text-muted">Belum ada nilai akademik</td></tr>'}
+                ${rankText ? `<tr class="rank-row"><td colspan="2" class="text-center"><strong>Peringkat Kelas</strong></td><td colspan="2"><strong>${rankText}</strong></td></tr>` : ''}
+            </tbody>
+        </table>
+        <div class="section-header">Kokurikuler</div>
+        <div class="content-box">
+          ${cocu && cocu.description ? cocu.description.replace(/\\n/g, '<br>') : '-'}
+        </div>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th style="width: 6%;">No.</th>
+                    <th style="width: 28%;">Ekstrakurikuler</th>
+                    <th style="width: 12%;">Predikat</th>
+                    <th style="width: 54%;">Keterangan</th>
+                </tr>
+            </thead>
+            <tbody>
+                ${eksHtml}
+            </tbody>
+        </table>
+        <div class="flex-row">
+            <div class="flex-col-left">
+                <table class="attendance-table">
+                    <thead>
+                        <tr>
+                            <th colspan="2">Ketidakhadiran</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td style="width: 60%;">Sakit</td>
+                            <td>: <span>${att ? (att.sakit || 0) : 0}</span> hari</td>
+                        </tr>
+                        <tr>
+                            <td>Izin</td>
+                            <td>: <span>${att ? (att.izin || 0) : 0}</span> hari</td>
+                        </tr>
+                        <tr>
+                            <td>Tanpa Keterangan</td>
+                            <td>: <span>${att ? (att.alpa || 0) : 0}</span> hari</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="flex-col-right">
+                <div class="section-header">Catatan Wali Kelas</div>
+                <div class="content-box catatan-wali-box">
+                  ${note && note.note ? note.note.replace(/\\n/g, '<br>') : '-'}
+                </div>
+            </div>
+        </div>
+        <table class="signature-table-dual">
+            <tr>
+                <td class="sig-left">
+                    Orang Tua / Wali Murid
+                    <div class="signature-space"></div>
+                    ( <u>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</u> )
+                </td>
+                <td class="sig-right">
+                    <span>Sedati</span>, <span>___ ________ ${new Date().getFullYear()}</span><br>
+                    Wali Kelas
+                    <div class="signature-space"></div>
+                    ( <u>${_escPrint(waliKelasName)}</u> )<br>
+                    <span class="signature-nbm">NBM: ${_escPrint(waliKelasNBM)}</span>
+                </td>
+            </tr>
+            <tr>
+                <td colspan="2" class="sig-center">
+                    Mengetahui,<br>Kepala Sekolah
+                    <div class="signature-space"></div>
+                    ( <u>${_escPrint(kepsekName)}</u> )<br>
+                    <span class="signature-nbm">NBM: ${_escPrint(headmasterNBM)}</span>
+                </td>
+            </tr>
+        </table>
+    </div>
+    ${lampiranHtml}
+  `;
+}
+function _bindReportPrintBar() {
+  const btnClose = document.getElementById('btn-close-print');
+  if (btnClose) btnClose.addEventListener('click', () => window.close());
+  const btnPrint = document.getElementById('btn-do-print');
+  if (btnPrint) btnPrint.addEventListener('click', () => window.print());
+}
+async function generateReport(studentId, container) {
+  try {
+    const student = await DB.getStudent(studentId);
+    if (!student) throw new Error('Siswa tidak ditemukan');
+    const [settings, classes, subjectsObj, ekskulsObj, charactersObj, allUsersObj, directoryObj] = await Promise.all([
+      DB.getSettings(),
+      DB.getClasses(),
+      DB.getSubjects(),
+      DB.getExtracurriculars(),
+      DB.getCharacters(),
+      (DB.getAllUsers ? DB.getAllUsers().catch(() => ({})) : Promise.resolve({})),
+      (DB._readCollection ? DB._readCollection('personnel/directory', {}).catch(() => ({})) : Promise.resolve({}))
+    ]);
+    const cls = classes[student.classId] || { name: '-', phase: '-', teacherId: null };
+    const year = urlParams.get('year') || settings.currentAcademicYear;
+    const sem = parseInt(urlParams.get('sem'), 10) || settings.currentSemester || 1;
+    const bundle = await DB.getPeriodReportBundle(year, sem, { studentId, rankClassId: student.classId });
+    const ctx = await _resolveReportPrintContext(settings, cls, subjectsObj, ekskulsObj, charactersObj, allUsersObj, directoryObj);
+    document.title = `Rapor ${student.name || ''} - ${cls.name || ''} - ${year} Sem ${sem}`;
+    const pagesHtml = _buildStudentReportPagesHtml(ctx, { ...bundle, student, year, sem, isFirst: true });
     container.innerHTML = `
       <div class="print-actions">
         <button type="button" class="btn-action btn-close" id="btn-close-print"><i class="ph ph-x"></i> Tutup</button>
         <button type="button" class="btn-action btn-print" id="btn-do-print"><i class="ph ph-printer"></i> Cetak Rapor (F4)</button>
       </div>
-      <div class="page">
-          <div class="report-title-header">
-              <h1>LAPORAN HASIL BELAJAR MURID</h1>
-              <div class="report-title-sub">(RAPOR)</div>
-          </div>
-          <table class="identity-table">
-              <tr>
-                  <td style="width: 15%;">Nama Murid</td>
-                  <td style="width: 35%;">: <span>${student.name || '-'}</span></td>
-                  <td style="width: 15%;">Kelas</td>
-                  <td style="width: 35%;">: <span>${cls.name}</span></td>
-              </tr>
-              <tr>
-                  <td>NIS / NISN</td>
-                  <td>: <span>${(window.AppConfig && AppConfig.formatStudentIdentity) ? AppConfig.formatStudentIdentity(student, 'slash') : [student.nis, student.nisn].filter(Boolean).join(' / ') || '-'}</span></td>
-                  <td>Fase</td>
-                  <td>: <span>${(window.AppConfig && AppConfig.getClassPhase) ? AppConfig.getClassPhase(cls) : (cls.phase || '-')}</span></td>
-              </tr>
-              <tr>
-                  <td>Sekolah</td>
-                  <td>: <span>SD Muhammadiyah 1 Sedati</span></td>
-                  <td>Semester</td>
-                  <td>: <span>${sem}</span></td>
-              </tr>
-              <tr>
-                  <td>Alamat</td>
-                  <td>: <span>Jl. H. Syukur No. 65, Sedati</span></td>
-                  <td>Tahun Ajaran</td>
-                  <td>: <span>${year}</span></td>
-              </tr>
-          </table>
-          <table class="data-table">
-              <thead>
-                  <tr>
-                      <th style="width: 6%;">No.</th>
-                      <th style="width: 28%;">Mata Pelajaran</th>
-                      <th style="width: 10%;">Nilai Akhir</th>
-                      <th style="width: 56%;">Capaian Kompetensi</th>
-                  </tr>
-              </thead>
-              <tbody>
-                  ${tableHtml || '<tr><td colspan="4" class="text-center text-muted">Belum ada nilai akademik</td></tr>'}
-                  ${rankText ? `<tr class="rank-row"><td colspan="2" class="text-center"><strong>Peringkat Kelas</strong></td><td colspan="2"><strong>${rankText}</strong></td></tr>` : ''}
-              </tbody>
-          </table>
-          <div class="section-header">Kokurikuler</div>
-          <div class="content-box">
-            ${cocu && cocu.description ? cocu.description.replace(/\\n/g, '<br>') : '-'}
-          </div>
-          <table class="data-table">
-              <thead>
-                  <tr>
-                      <th style="width: 6%;">No.</th>
-                      <th style="width: 28%;">Ekstrakurikuler</th>
-                      <th style="width: 12%;">Predikat</th>
-                      <th style="width: 54%;">Keterangan</th>
-                  </tr>
-              </thead>
-              <tbody>
-                  ${eksHtml}
-              </tbody>
-          </table>
-          <div class="flex-row">
-              <div class="flex-col-left">
-                  <table class="attendance-table">
-                      <thead>
-                          <tr>
-                              <th colspan="2">Ketidakhadiran</th>
-                          </tr>
-                      </thead>
-                      <tbody>
-                          <tr>
-                              <td style="width: 60%;">Sakit</td>
-                              <td>: <span>${att ? (att.sakit || 0) : 0}</span> hari</td>
-                          </tr>
-                          <tr>
-                              <td>Izin</td>
-                              <td>: <span>${att ? (att.izin || 0) : 0}</span> hari</td>
-                          </tr>
-                          <tr>
-                              <td>Tanpa Keterangan</td>
-                              <td>: <span>${att ? (att.alpa || 0) : 0}</span> hari</td>
-                          </tr>
-                      </tbody>
-                  </table>
-              </div>
-              <div class="flex-col-right">
-                  <div class="section-header">Catatan Wali Kelas</div>
-                  <div class="content-box catatan-wali-box">
-                    ${note && note.note ? note.note.replace(/\\n/g, '<br>') : '-'}
-                  </div>
-              </div>
-          </div>
-          <table class="signature-table-dual">
-              <tr>
-                  <td class="sig-left">
-                      Orang Tua / Wali Murid
-                      <div class="signature-space"></div>
-                      ( <u>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</u> )
-                  </td>
-                  <td class="sig-right">
-                      <span>Sedati</span>, <span>___ ________ ${new Date().getFullYear()}</span><br>
-                      Wali Kelas
-                      <div class="signature-space"></div>
-                      ( <u>${esc(waliKelasName)}</u> )<br>
-                      <span class="signature-nbm">NBM: ${esc(waliKelasNBM)}</span>
-                  </td>
-              </tr>
-              <tr>
-                  <td colspan="2" class="sig-center">
-                      Mengetahui,<br>Kepala Sekolah
-                      <div class="signature-space"></div>
-                      ( <u>${esc(kepsekName)}</u> )<br>
-                      <span class="signature-nbm">NBM: ${esc(headmasterNBM)}</span>
-                  </td>
-              </tr>
-          </table>
-      </div>
-      ${lampiranHtml}
+      ${pagesHtml}
     `;
-      const btnClose = document.getElementById('btn-close-print');
-      if (btnClose) btnClose.addEventListener('click', () => window.close());
-      const btnPrint = document.getElementById('btn-do-print');
-      if (btnPrint) btnPrint.addEventListener('click', () => window.print());
-    } catch (err) {
-    container.innerHTML = '<p class="print-error-text">Terjadi kesalahan: ' + err.message + '</p>';
+    _bindReportPrintBar();
+  } catch (err) {
+    container.innerHTML = '<p class="print-error-text">Terjadi kesalahan: ' + _escPrint(err.message) + '</p>';
+  }
+}
+async function generateBatchReport(classId, container) {
+  try {
+    const [settings, classes, subjectsObj, ekskulsObj, charactersObj, allUsersObj, directoryObj, studentsObj] = await Promise.all([
+      DB.getSettings(),
+      DB.getClasses(),
+      DB.getSubjects(),
+      DB.getExtracurriculars(),
+      DB.getCharacters(),
+      (DB.getAllUsers ? DB.getAllUsers().catch(() => ({})) : Promise.resolve({})),
+      (DB._readCollection ? DB._readCollection('personnel/directory', {}).catch(() => ({})) : Promise.resolve({})),
+      DB.getStudentsByClass(classId)
+    ]);
+    const currentUid = firebase.auth().currentUser ? firebase.auth().currentUser.uid : '';
+    const currentUserProfile = (allUsersObj && currentUid) ? allUsersObj[currentUid] : null;
+    if (currentUserProfile && currentUserProfile.role === 'ortu') {
+      throw new Error('Fitur cetak massal hanya tersedia untuk GTK / Wali Kelas / Admin.');
+    }
+    const cls = classes[classId];
+    if (!cls) throw new Error('Rombel tidak ditemukan.');
+    const year = urlParams.get('year') || settings.currentAcademicYear;
+    const sem = parseInt(urlParams.get('sem'), 10) || settings.currentSemester || 1;
+    const classStudents = DB.toArray(studentsObj)
+      .filter(s => s && s.isActive !== false)
+      .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'id'));
+    if (!classStudents.length) {
+      container.innerHTML = `
+        <div class="print-actions">
+          <button type="button" class="btn-action btn-close" id="btn-close-print"><i class="ph ph-x"></i> Tutup</button>
+        </div>
+        <p class="print-error-text">Belum ada murid aktif terdaftar di kelas ${_escPrint(cls.name)}.</p>
+      `;
+      _bindReportPrintBar();
+      return;
+    }
+    const [bundle, ctx] = await Promise.all([
+      DB.getPeriodReportBundle(year, sem, { classId }),
+      _resolveReportPrintContext(settings, cls, subjectsObj, ekskulsObj, charactersObj, allUsersObj, directoryObj)
+    ]);
+    const pagesHtml = classStudents.map((st, idx) => _buildStudentReportPagesHtml(ctx, {
+      student: st,
+      academic: (bundle.allAcademic && bundle.allAcademic[st.id]) || {},
+      cocu: (bundle.allCocu && bundle.allCocu[st.id]) || null,
+      stuEks: (bundle.allEks && bundle.allEks[st.id]) || {},
+      att: (bundle.allAtt && bundle.allAtt[st.id]) || null,
+      note: (bundle.allNotes && bundle.allNotes[st.id]) || null,
+      chars: (bundle.allAssess && bundle.allAssess[st.id]) || {},
+      rankResult: (bundle.rankMap && bundle.rankMap[st.id]) || null,
+      year,
+      sem,
+      isFirst: idx === 0
+    })).join('');
+    document.title = `Cetak Massal Rapor ${cls.name} (${classStudents.length} Murid) - ${year} Sem ${sem}`;
+    container.innerHTML = `
+      <div class="print-actions">
+        <span class="print-batch-meta">${_escPrint(cls.name)} · ${classStudents.length} Murid · Sem ${sem}</span>
+        <button type="button" class="btn-action btn-close" id="btn-close-print"><i class="ph ph-x"></i> Tutup</button>
+        <button type="button" class="btn-action btn-print" id="btn-do-print"><i class="ph ph-printer"></i> Cetak Semua Rapor (F4)</button>
+      </div>
+      ${pagesHtml}
+    `;
+    _bindReportPrintBar();
+  } catch (err) {
+    container.innerHTML = '<p class="print-error-text">Terjadi kesalahan: ' + _escPrint(err.message) + '</p>';
   }
 }
 async function generateCertificate(achieveId, container) {

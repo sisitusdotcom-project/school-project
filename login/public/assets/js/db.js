@@ -1260,6 +1260,35 @@ const DB = {
       return null;
     }
   },
+  async getPeriodReportBundle(year, sem, { studentId = '', classId = '', rankClassId = '' } = {}) {
+    if (!year || !sem) return {};
+    if (studentId && !classId) {
+      const targetRankClass = rankClassId || classId;
+      const [academic, cocu, stuEks, att, note, parentResp, chars, rankResult] = await Promise.all([
+        this.getAcademicGrades(year, sem, studentId),
+        this.getCocurricular(year, sem, studentId),
+        this.getStudentExtracurriculars(year, sem, studentId),
+        this.getAttendance(year, sem, studentId),
+        this.getTeacherNote(year, sem, studentId),
+        this.getParentResponse(year, sem, studentId),
+        this.getAssessments(year, sem, studentId),
+        targetRankClass ? this.getStudentClassRank(year, sem, studentId, targetRankClass).catch(() => null) : Promise.resolve(null)
+      ]);
+      return { academic, cocu, stuEks, att, note, parentResp, chars, rankResult };
+    }
+    const safeCol = (path) => this._readCollection(path, {}).catch(() => ({}));
+    const [allAcademic, allCocu, allEks, allAtt, allNotes, allParentResp, allAssess, rankMap] = await Promise.all([
+      safeCol(this._raporPath('academic_grades', year, sem)),
+      safeCol(this._raporPath('cocurriculars', year, sem)),
+      safeCol(this._raporPath('student_extracurriculars', year, sem)),
+      safeCol(this._raporPath('attendances', year, sem)),
+      safeCol(this._raporPath('teacher_notes', year, sem)),
+      safeCol(this._raporPath('parent_responses', year, sem)),
+      this.getAllAssessmentsForPeriod(year, sem).catch(() => ({})),
+      classId ? this.getClassRankings(year, sem, classId).catch(() => ({})) : Promise.resolve({})
+    ]);
+    return { allAcademic, allCocu, allEks, allAtt, allNotes, allParentResp, allAssess, rankMap };
+  },
   async getStudentLearningHistory(studentId) {
     if (!studentId) return [];
     try {
