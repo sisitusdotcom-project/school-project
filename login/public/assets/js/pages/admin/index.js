@@ -145,7 +145,10 @@ const charArr = DB.toArray(chars).sort((a, b) => (a.order || 0) - (b.order || 0)
 const rows = charArr.length ? charArr.map(c => `
 <tr>
 <td>${c.order || '-'}</td>
-<td><strong>${AppConfig.escapeHtml(c.name)}</strong></td>
+<td>
+<strong>${AppConfig.escapeHtml(c.name)}</strong>
+<div class="text-muted text-xs">${AppConfig.escapeHtml(c.shortDescription ? `Otomatis: Ananda [Predikat] dalam ${AppConfig.extractCharacterShortDesc(c.shortDescription)}.` : `Otomatis: Ananda [Predikat] dalam aspek ${c.name}.`)}</div>
+</td>
 <td><span class="badge ${c.active !== false ? 'badge-success' : 'badge-danger'}">${c.active !== false ? 'Aktif' : 'Nonaktif'}</span></td>
 <td class="action-cell">
 <button class="btn btn-outline btn-sm" data-edit-char="${c.id}"><i class="ph ph-pencil-simple"></i></button>
@@ -185,6 +188,7 @@ e.preventDefault();
 const id = document.getElementById('char-id').value || null;
 await DB.saveCharacter(id, {
 name: document.getElementById('char-name').value.trim(),
+shortDescription: AppConfig.extractCharacterShortDesc(document.getElementById('char-short-desc').value),
 order: parseInt(document.getElementById('char-order').value) || 1,
 active: document.getElementById('char-active').value === 'true'
 });
@@ -205,7 +209,12 @@ return `
 <input type="hidden" id="char-id">
 <div class="form-group">
 <label>Nama karakter</label>
-<input id="char-name" required placeholder="Contoh: Disiplin">
+<input id="char-name" required placeholder="Contoh: Disiplin / Budaya Tertib Di Sekolah">
+</div>
+<div class="form-group">
+<label>Keterangan Singkat Bawaan (Opsional)</label>
+<input id="char-short-desc" placeholder="Contoh: menunjukkan sikap disiplin dan tertib aturan sekolah">
+<small class="text-muted">Otomatis membentuk kalimat rapor: &quot;Ananda [Predikat] dalam ...&quot;. Jika kosong, otomatis memakai nama karakter.</small>
 </div>
 <div class="form-group">
 <label>Urutan tampil</label>
@@ -228,6 +237,7 @@ _openCharModal(existing, nextOrder) {
 document.getElementById('char-modal-title').innerText = existing ? 'Edit indikator' : 'Tambah indikator';
 document.getElementById('char-id').value = existing ? existing.id : '';
 document.getElementById('char-name').value = existing ? existing.name : '';
+document.getElementById('char-short-desc').value = existing ? (existing.shortDescription || '') : '';
 document.getElementById('char-order').value = existing ? existing.order : (nextOrder || 1);
 document.getElementById('char-active').value = existing ? String(existing.active !== false) : 'true';
 App.openModal('modal-char');

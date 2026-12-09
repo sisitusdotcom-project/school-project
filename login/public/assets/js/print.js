@@ -161,33 +161,39 @@ async function generateReport(studentId, container) {
         </tr>
       `;
     });
-    const myEks = DB.toArray(stuEks);
+    const stuEksMap = new Map();
+    Object.keys(student.extracurriculars || {}).forEach(eid => {
+      if (student.extracurriculars[eid]) stuEksMap.set(eid, { id: eid });
+    });
+    ekskuls.forEach(x => {
+      if (x.students && x.students[student.id]) stuEksMap.set(x.id, { id: x.id });
+    });
+    DB.toArray(stuEks).forEach(e => {
+      const eid = e.extraId || e.id;
+      if (eid) stuEksMap.set(eid, { ...(stuEksMap.get(eid) || {}), ...e, id: eid });
+    });
+    const combinedEks = Array.from(stuEksMap.values());
     let eksHtml = '';
-    if (myEks.length) {
-      myEks.forEach((e, i) => {
+    if (combinedEks.length) {
+      combinedEks.forEach((e, i) => {
         const masterEks = ekskuls.find(x => x.id === e.id);
+        const eksName = masterEks ? masterEks.name : (e.name || e.id || '-');
+        const scoreVal = String(e.score || '').trim().toUpperCase();
+        const rawDesc = e.shortDescription || e.description || e.desc || '';
+        const formattedDesc = (window.AppConfig && AppConfig.formatEkstraDescription)
+          ? AppConfig.formatEkstraDescription(scoreVal, rawDesc, eksName)
+          : (rawDesc || `Aktif mengikuti kegiatan ekstrakurikuler ${eksName}.`);
         eksHtml += `
           <tr>
               <td class="text-center">${i + 1}</td>
-              <td>${masterEks ? masterEks.name : '-'}</td>
-              <td>${e.description || '-'}</td>
-          </tr>
-        `;
-      });
-    } else if (student.extracurriculars && Object.keys(student.extracurriculars).length) {
-      Object.keys(student.extracurriculars).forEach((eid, i) => {
-        const masterEks = ekskuls.find(x => x.id === eid);
-        const eksName = masterEks ? masterEks.name : eid;
-        eksHtml += `
-          <tr>
-              <td class="text-center">${i + 1}</td>
-              <td>${eksName}</td>
-              <td>Aktif mengikuti kegiatan ekstrakurikuler ${eksName}.</td>
+              <td>${AppConfig ? AppConfig.escapeHtml(eksName) : eksName}</td>
+              <td class="text-center"><strong>${scoreVal || '-'}</strong></td>
+              <td>${AppConfig ? AppConfig.escapeHtml(formattedDesc || `Aktif mengikuti kegiatan ekstrakurikuler ${eksName}.`) : (formattedDesc || '-')}</td>
           </tr>
         `;
       });
     } else {
-      eksHtml = '<tr><td colspan="3" class="text-center text-muted">Belum ada data ekstrakurikuler</td></tr>';
+      eksHtml = '<tr><td colspan="4" class="text-center text-muted">Belum ada data ekstrakurikuler</td></tr>';
     }
     const kepsekName = settings.kepsekName || 'Dhani Harsyahyadi, S.H.I.';
     const headmasterNBM = settings.kepsekNBM || '';
@@ -197,40 +203,45 @@ async function generateReport(studentId, container) {
       if (teacher && teacher.name) waliKelasName = teacher.name;
     }
     let characterRows = '';
-    const scoreLabel = {
-      4: 'Sangat Baik',
-      3: 'Baik',
-      2: 'Mulai Berkembang',
-      1: 'Perlu Bimbingan'
-    };
+    const esc = (val) => (window.AppConfig && AppConfig.escapeHtml) ? AppConfig.escapeHtml(val) : String(val || '');
     characters.forEach((c, idx) => {
-      const sc = chars[c.id]?.score;
+      const saved = chars[c.id] || {};
+      const sc = parseInt(saved.score, 10) || 0;
+      const rawShort = saved.shortDescription || saved.description || c.shortDescription || '';
+      const formattedDesc = sc
+        ? ((window.AppConfig && AppConfig.formatCharacterDescription)
+          ? AppConfig.formatCharacterDescription(sc, rawShort, c.name)
+          : (saved.description || '-'))
+        : '-';
       characterRows += `
         <tr>
           <td class="text-center">${idx + 1}</td>
-          <td>${c.name}</td>
+          <td>${esc(c.name)}</td>
           <td class="text-center">${sc ? sc : '-'}</td>
-          <td>${sc ? scoreLabel[sc] : '-'}</td>
+          <td>${esc(formattedDesc)}</td>
         </tr>
       `;
     });
+    const scoreLegendHtml = (window.AppConfig && AppConfig.getCharacterScorePredicate)
+      ? [4, 3, 2, 1].map(n => `${n} = ${esc(AppConfig.getCharacterScorePredicate(n))}`).join('<br>')
+      : '4 = Sangat Baik<br>3 = Baik<br>2 = Mulai Berkembang<br>1 = Perlu Bimbingan';
     const lampiranHtml = `
       <div class="page" style="page-break-before: always; margin-top: 20px;">
         <h2 class="text-center" style="margin-bottom:20px;">LAMPIRAN PERKEMBANGAN KARAKTER</h2>
         <table class="data-table">
           <thead>
             <tr>
-              <th style="width: 8%;">No.</th>
-              <th style="width: 52%;">Aspek Karakter / Akhlak</th>
-              <th style="width: 15%;">Skor (1-4)</th>
-              <th style="width: 25%;">Keterangan</th>
+              <th style="width: 6%;">No.</th>
+              <th style="width: 32%;">Aspek Karakter / Akhlak</th>
+              <th style="width: 12%;">Skor (1-4)</th>
+              <th style="width: 50%;">Keterangan</th>
             </tr>
           </thead>
           <tbody>
             ${characterRows || '<tr><td colspan="4" class="text-center text-muted">Belum ada data karakter</td></tr>'}
           </tbody>
         </table>
-        <p style="font-size: 12px; color: #555; margin-top: 10px;">Keterangan Skor:<br>4 = Sangat Baik<br>3 = Baik<br>2 = Mulai Berkembang<br>1 = Perlu Bimbingan</p>
+        <p style="font-size: 12px; color: #555; margin-top: 10px;">Keterangan Skor:<br>${scoreLegendHtml}</p>
       </div>
     `;
     container.innerHTML = `
@@ -287,8 +298,9 @@ async function generateReport(studentId, container) {
               <thead>
                   <tr>
                       <th style="width: 6%;">No.</th>
-                      <th style="width: 44%;">Ekstrakurikuler</th>
-                      <th style="width: 50%;">Keterangan</th>
+                      <th style="width: 28%;">Ekstrakurikuler</th>
+                      <th style="width: 10%;">Nilai Akhir</th>
+                      <th style="width: 56%;">Keterangan</th>
                   </tr>
               </thead>
               <tbody>

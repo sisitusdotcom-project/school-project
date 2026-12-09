@@ -499,34 +499,48 @@ return;
 const year = settings.currentAcademicYear;
 const sem = settings.currentSemester;
 const allScores = {};
-for (const s of studentArr) {
+await Promise.all(studentArr.map(async s => {
 allScores[s.id] = await DB.getAssessments(year, sem, s.id);
-}
-const scoreLabel = {
-1: 'Perlu Bimbingan',
-2: 'Mulai Berkembang',
-3: 'Baik',
-4: 'Sangat Baik'
+}));
+const charById = {};
+charArr.forEach(c => { charById[c.id] = c; });
+const getRowPreview = (scoreNum, customShort, ch) => {
+const effectiveShort = String(customShort || '').trim() || (ch && ch.shortDescription) || '';
+return scoreNum ? AppConfig.formatCharacterDescription(scoreNum, effectiveShort, ch ? ch.name : '') : '';
 };
 const studentCards = studentArr.map(s => {
 const ratingRows = charArr.map(ch => {
-const existing = allScores[s.id]?.[ch.id]?.score || 0;
+const saved = allScores[s.id]?.[ch.id] || {};
+const existing = parseInt(saved.score, 10) || 0;
+const defaultFallbackClause = `dalam aspek ${ch.name}`.toLowerCase();
+const savedDescFallbackOnly = !saved.shortDescription && saved.description && saved.description.toLowerCase().includes(defaultFallbackClause);
+const teacherShort = AppConfig.extractCharacterShortDesc(saved.shortDescription || (savedDescFallbackOnly ? '' : (saved.description || '')));
+const placeholderText = ch.shortDescription
+? `Singkat: ${ch.shortDescription} (opsional ubah)`
+: `Keterangan singkat opsional (kosongkan untuk otomatis aspek ${ch.name})`;
+const previewText = getRowPreview(existing, teacherShort, ch);
 const btns = [1, 2, 3, 4].map(n => `
-<button class="rating-btn ${existing === n ? 'active' : ''}"
+<button type="button" class="rating-btn ${existing === n ? 'active' : ''}"
 data-score="${n}" data-stu="${s.id}" data-char="${ch.id}"
-title="${scoreLabel[n]}">${n}</button>
+title="${AppConfig.escapeHtml(AppConfig.getCharacterScorePredicate(n))}">${n}</button>
 `).join('');
 return `
-<div class="rating-row">
+<div class="rating-row" data-stu="${s.id}" data-char="${ch.id}" data-score="${existing}">
+<div class="rating-row-main">
 <div class="rating-label">${AppConfig.escapeHtml(ch.name)}</div>
 <div class="rating-options">${btns}</div>
+</div>
+<div class="rating-detail-box">
+<input type="text" class="rating-short-input" data-stu="${s.id}" data-char="${ch.id}" value="${AppConfig.escapeHtml(teacherShort)}" placeholder="${AppConfig.escapeHtml(placeholderText)}">
+<div class="rating-auto-desc ${previewText ? '' : 'is-empty'}">${previewText ? AppConfig.escapeHtml(previewText) : 'Pilih skor 1–4 untuk membuat deskripsi otomatis.'}</div>
+</div>
 </div>`;
 }).join('');
 return `
 <div class="card assess-card">
 <div class="card-header">
-<h3 class="card-title" style="font-size:15px">${AppConfig.escapeHtml(s.name)}</h3>
-<div style="display:flex; gap:6px;">
+<h3 class="card-title assess-card-title">${AppConfig.escapeHtml(s.name)}</h3>
+<div class="assess-card-actions">
 <a href="print.html?id=${s.id}&sem=${sem}&year=${encodeURIComponent(year)}" target="_blank" class="btn btn-outline btn-sm">
 <i class="ph ph-printer"></i> Cetak
 </a>
@@ -539,13 +553,32 @@ ${ratingRows}
 </div>`;
 }).join('');
 container.innerHTML = `
-<div class="card" style="margin-bottom:16px">
-<p class="text-muted" style="font-size:13px">Ketuk angka untuk memberi nilai: <strong>1</strong> (Perlu Bimbingan) — <strong>4</strong> (Sangat Baik). Nilai langsung tersimpan otomatis.</p>
+<div class="card assess-guide-card">
+<p class="text-muted assess-guide-text">Ketuk angka untuk memberi nilai: <strong>1</strong> (Perlu Bimbingan) — <strong>4</strong> (Sangat Baik). Deskripsi rapor otomatis terbentuk dari predikat dan aspek karakter atau keterangan singkat opsional, dan tersimpan otomatis.</p>
 </div>
 <div class="card-grid">${studentCards}</div>
 ${GuruPages._obsModal(charArr)}
 `;
-container.addEventListener('click', async (e) => {
+const persistRow = async (row, scoreNum) => {
+const stuId = row.dataset.stu;
+const charId = row.dataset.char;
+const ch = charById[charId];
+const inp = row.querySelector('.rating-short-input');
+const customShort = inp ? AppConfig.extractCharacterShortDesc(inp.value) : '';
+if (inp && customShort !== inp.value.trim()) inp.value = customShort;
+const descEl = row.querySelector('.rating-auto-desc');
+const preview = getRowPreview(scoreNum, customShort, ch);
+if (descEl) {
+descEl.textContent = preview || 'Pilih skor 1–4 untuk membuat deskripsi otomatis.';
+descEl.classList.toggle('is-empty', !preview);
+}
+if (!scoreNum) return;
+await DB.saveAssessment(year, sem, stuId, charId, scoreNum, Auth.currentUser.uid, {
+shortDescription: customShort,
+description: preview
+});
+};
+container.onclick = async (e) => {
 const obsBtn = e.target.closest('.btn-open-obs');
 if (obsBtn) {
 GuruPages._openObsModal(obsBtn.dataset.obsId, obsBtn.dataset.obsName);
@@ -553,19 +586,39 @@ return;
 }
 const btn = e.target.closest('.rating-btn');
 if (!btn) return;
-const {
-stu,
-char,
-score
-} = btn.dataset;
-const siblings = btn.parentElement.querySelectorAll('.rating-btn');
-siblings.forEach(b => b.classList.remove('active'));
+const row = btn.closest('.rating-row');
+const scoreNum = parseInt(btn.dataset.score, 10) || 0;
+row.dataset.score = String(scoreNum);
+btn.parentElement.querySelectorAll('.rating-btn').forEach(b => b.classList.remove('active'));
 btn.classList.add('active');
 try {
-await DB.saveAssessment(year, sem, stu, char, score, Auth.currentUser.uid);
+await persistRow(row, scoreNum);
 } catch (err) {
 }
-});
+};
+container.oninput = (e) => {
+const inp = e.target.closest('.rating-short-input');
+if (!inp) return;
+const row = inp.closest('.rating-row');
+const scoreNum = parseInt(row.dataset.score, 10) || 0;
+const ch = charById[row.dataset.char];
+const descEl = row.querySelector('.rating-auto-desc');
+const preview = getRowPreview(scoreNum, AppConfig.extractCharacterShortDesc(inp.value), ch);
+if (descEl) {
+descEl.textContent = preview || 'Pilih skor 1–4 untuk membuat deskripsi otomatis.';
+descEl.classList.toggle('is-empty', !preview);
+}
+};
+container.onchange = async (e) => {
+const inp = e.target.closest('.rating-short-input');
+if (!inp) return;
+const row = inp.closest('.rating-row');
+const scoreNum = parseInt(row.dataset.score, 10) || 0;
+try {
+await persistRow(row, scoreNum);
+} catch (err) {
+}
+};
 },
 async renderObserveClass(container, classId) {
 const [classes, charData, studentData] = await Promise.all([
@@ -1712,15 +1765,32 @@ const phaseTarget = `FASE_${phase}`;
 const p5Arr = Object.values(p5Projects || {});
 const activeP5 = p5Arr.find(p => (p.target === phaseTarget || p.target === classId || p.target === 'ALL') && (p.semester == sem || !p.semester) && (p.academicYear == year || !p.academicYear)) || p5Arr.find(p => p.target === phaseTarget || p.target === classId || p.target === 'ALL');
 const eksList = eksArr.map(e => {
-const isEnrolled = (e.students && e.students[studentId]) || (stuEks && stuEks[e.id]);
-const selected = isEnrolled;
+const saved = (stuEks && stuEks[e.id]) || null;
+const isEnrolled = (e.students && e.students[studentId]) || saved;
+const selected = Boolean(isEnrolled);
+const curScore = saved?.score || '';
+const curShort = saved?.shortDescription || AppConfig.extractEkstraShortDesc(saved?.description || saved?.desc || '');
+const previewTxt = AppConfig.formatEkstraDescription(curScore, curShort, e.name);
 return `
-<div style="border: 1px solid #ddd; padding: 12px; border-radius: 8px; margin-bottom: 8px;">
-<label style="display:flex; align-items:center; gap:8px; margin-bottom:8px; font-weight:bold; cursor:pointer">
+<div class="eks-wali-row" data-eks-id="${e.id}" data-eks-name="${AppConfig.escapeHtml(e.name)}">
+<label class="checkbox-label">
 <input type="checkbox" class="chk-eks" data-id="${e.id}" ${selected ? 'checked' : ''}>
-${AppConfig.escapeHtml(e.name)}${e.students && e.students[studentId] ? ' <span class="badge badge-success" style="font-size:10px;font-weight:600;">Terdaftar Resmi</span>' : ''}
+<span>${AppConfig.escapeHtml(e.name)}</span>${e.students && e.students[studentId] ? ' <span class="badge badge-success badge-xs">Terdaftar Resmi</span>' : ''}
 </label>
-<textarea id="desc-eks-${e.id}" rows="2" placeholder="Keterangan untuk ekstrakurikuler ini..." style="display: ${selected ? 'block' : 'none'}; width:100%">${selected ? (selected.description || '') : ''}</textarea>
+<div id="eks-fields-${e.id}" class="eks-wali-fields ${selected ? '' : 'hidden'}">
+<div class="form-group eks-grade-score-group">
+<label>Nilai Akhir (A/B/C/D)</label>
+<select id="score-eks-${e.id}" class="wali-eks-score">${GuruPages._renderEkstraGradeOptions(curScore)}</select>
+</div>
+<div class="form-group eks-grade-desc-group">
+<label>Keterangan Singkat</label>
+<input type="text" id="short-eks-${e.id}" class="wali-eks-short" value="${AppConfig.escapeHtml(curShort)}" placeholder="Contoh: memperagakan jurus tunggal IPSI">
+</div>
+<div class="eks-desc-preview">
+<span class="eks-desc-preview-label"><i class="ph ph-sparkle"></i> Kalimat Deskripsi Rapor (Otomatis):</span>
+<span class="eks-desc-preview-text ${previewTxt ? '' : 'eks-desc-preview-text--empty'}">${AppConfig.escapeHtml(previewTxt || 'Pilih nilai A/B/C/D dan isi keterangan singkat untuk menghasilkan kalimat rapor otomatis.')}</span>
+</div>
+</div>
 </div>
 `;
 }).join('');
@@ -1785,9 +1855,16 @@ ${achList.map(a => `<li><strong>${AppConfig.escapeHtml(a.title || a.competition 
 `;
 document.querySelectorAll('.chk-eks').forEach(chk => {
 chk.onchange = (e) => {
-const txt = document.getElementById(`desc-eks-${e.target.dataset.id}`);
-if (txt) txt.style.display = e.target.checked ? 'block' : 'none';
+const box = document.getElementById(`eks-fields-${e.target.dataset.id}`);
+if (box) box.classList.toggle('hidden', !e.target.checked);
 };
+});
+GuruPages._bindEkstraCardAutoDesc(formContainer, {
+cardSel: '.eks-wali-row',
+scoreSel: '.wali-eks-score',
+shortSel: '.wali-eks-short',
+previewSel: '.eks-desc-preview-text',
+getEksName: (card) => card.dataset.eksName || ''
 });
 const btnCopy = document.getElementById('btn-copy-ach');
 if (btnCopy) {
@@ -1840,9 +1917,14 @@ updatedBy: Auth.currentUser.uid
 const pEks = [];
 document.querySelectorAll('.chk-eks').forEach(chk => {
 const id = chk.dataset.id;
+const eksObj = eksArr.find(x => x.id === id);
 if (chk.checked) {
-const desc = document.getElementById(`desc-eks-${id}`).value.trim();
+const score = (document.getElementById(`score-eks-${id}`)?.value || '').trim();
+const shortDesc = (document.getElementById(`short-eks-${id}`)?.value || '').trim();
+const desc = AppConfig.formatEkstraDescription(score, shortDesc, eksObj?.name || '');
 pEks.push(DB.saveStudentExtracurricular(year, sem, studentId, id, {
+score,
+shortDescription: shortDesc,
 description: desc,
 updatedBy: Auth.currentUser.uid
 }));
@@ -1919,6 +2001,38 @@ btn.disabled = false;
 App.closeModal('modal-obs');
 };
 },
+_renderEkstraGradeOptions(selectedScore = '') {
+const labels = AppConfig.EKSTRA_SCORE_PREDICATES || { A: 'Sangat Baik', B: 'Baik', C: 'Cukup', D: 'Perlu Bimbingan' };
+const opts = ['<option value="">— Belum Dinilai —</option>'];
+['A', 'B', 'C', 'D'].forEach((k) => {
+opts.push(`<option value="${k}" ${selectedScore === k ? 'selected' : ''}>${k} (${labels[k]})</option>`);
+});
+return opts.join('');
+},
+_bindEkstraCardAutoDesc(rootEl, { cardSel, scoreSel, shortSel, previewSel, getEksName }) {
+if (!rootEl) return;
+const updatePreview = (card) => {
+const scoreVal = card.querySelector(scoreSel)?.value || '';
+const shortVal = card.querySelector(shortSel)?.value || '';
+const previewEl = card.querySelector(previewSel);
+if (!previewEl) return;
+const eksName = typeof getEksName === 'function' ? getEksName(card) : (getEksName || '');
+const formatted = AppConfig.formatEkstraDescription(scoreVal, shortVal, eksName);
+if (formatted) {
+previewEl.textContent = formatted;
+previewEl.classList.remove('eks-desc-preview-text--empty');
+} else {
+previewEl.textContent = 'Pilih nilai A/B/C/D dan isi keterangan singkat untuk menghasilkan kalimat rapor otomatis.';
+previewEl.classList.add('eks-desc-preview-text--empty');
+}
+};
+rootEl.querySelectorAll(cardSel).forEach((card) => {
+const scEl = card.querySelector(scoreSel);
+const shEl = card.querySelector(shortSel);
+if (scEl) scEl.addEventListener('change', () => updatePreview(card));
+if (shEl) shEl.addEventListener('input', () => updatePreview(card));
+});
+},
 async renderEkskulInput(container, eksId) {
 const [ekskuls, classes, settings] = await Promise.all([
 DB.getExtracurriculars(),
@@ -1968,35 +2082,46 @@ for (const s of studentArr) {
 const dt = await DB.getStudentExtracurriculars(year, sem, s.id);
 sEksData[s.id] = dt[eks.id] || { score: '', description: '' };
 }
-const rows = studentArr.map((s, idx) => `
-<div class="card" style="margin-bottom: 12px; padding: 12px;">
-<h4 style="margin-top:0; margin-bottom:12px; font-size:15px">${idx + 1}. ${AppConfig.escapeHtml(s.name)}</h4>
-<div style="display:flex; gap:16px; flex-wrap:wrap">
-<div class="form-group" style="flex: 0 0 120px; margin-bottom:0">
-<label>Nilai (A/B/C/D)</label>
-<select class="input-score" data-stu="${s.id}">
-<option value="">—</option>
-<option value="A" ${sEksData[s.id].score === 'A' ? 'selected' : ''}>A (Sangat Baik)</option>
-<option value="B" ${sEksData[s.id].score === 'B' ? 'selected' : ''}>B (Baik)</option>
-<option value="C" ${sEksData[s.id].score === 'C' ? 'selected' : ''}>C (Cukup)</option>
-<option value="D" ${sEksData[s.id].score === 'D' ? 'selected' : ''}>D (Kurang)</option>
-</select>
+const rows = studentArr.map((s, idx) => {
+const g = sEksData[s.id] || {};
+const curScore = g.score || '';
+const curShort = g.shortDescription || AppConfig.extractEkstraShortDesc(g.description || '');
+const previewTxt = AppConfig.formatEkstraDescription(curScore, curShort, eks.name);
+return `
+<div class="card eks-grade-card">
+<h4 class="eks-grade-student-title">${idx + 1}. ${AppConfig.escapeHtml(s.name)}</h4>
+<div class="eks-grade-inputs-row">
+<div class="form-group eks-grade-score-group">
+<label>Nilai Akhir (A/B/C/D)</label>
+<select class="input-score" data-stu="${s.id}">${GuruPages._renderEkstraGradeOptions(curScore)}</select>
 </div>
-<div class="form-group" style="flex: 1; margin-bottom:0">
-<label>Keterangan</label>
-<textarea rows="2" class="input-desc" data-stu="${s.id}">${sEksData[s.id].description || ''}</textarea>
-</div>
+<div class="form-group eks-grade-desc-group">
+<label>Keterangan Singkat Materi / Kompetensi</label>
+<input type="text" class="input-desc" data-stu="${s.id}" value="${AppConfig.escapeHtml(curShort)}" placeholder="Contoh: memperagakan jurus tunggal IPSI">
 </div>
 </div>
-`).join('');
+<div class="eks-desc-preview">
+<span class="eks-desc-preview-label"><i class="ph ph-sparkle"></i> Kalimat Deskripsi Rapor (Otomatis):</span>
+<span class="eks-desc-preview-text ${previewTxt ? '' : 'eks-desc-preview-text--empty'}">${AppConfig.escapeHtml(previewTxt || 'Pilih nilai A/B/C/D dan isi keterangan singkat untuk menghasilkan kalimat rapor otomatis.')}</span>
+</div>
+</div>
+`;
+}).join('');
 eksCont.innerHTML = `
 <form id="form-save-eks">
 ${rows}
-<div style="text-align:right; margin-top:20px; position:sticky; bottom:20px; z-index:100;">
-<button type="submit" class="btn btn-primary" style="box-shadow: 0 4px 12px rgba(0,0,0,0.15)"><i class="ph ph-floppy-disk"></i> Simpan Semua Nilai</button>
+<div class="eks-save-sticky">
+<button type="submit" class="btn btn-primary eks-save-btn"><i class="ph ph-floppy-disk"></i> Simpan Semua Nilai</button>
 </div>
 </form>
 `;
+GuruPages._bindEkstraCardAutoDesc(eksCont, {
+cardSel: '.eks-grade-card',
+scoreSel: '.input-score',
+shortSel: '.input-desc',
+previewSel: '.eks-desc-preview-text',
+getEksName: eks.name
+});
 document.getElementById('form-save-eks').onsubmit = async (ev) => {
 ev.preventDefault();
 const btn = ev.target.querySelector('button[type="submit"]');
@@ -2008,9 +2133,10 @@ const descs = document.querySelectorAll('.input-desc');
 for (let i = 0; i < scores.length; i++) {
 const stu = scores[i].dataset.stu;
 const score = scores[i].value;
-const desc = descs[i].value;
-if (score || desc) {
-await DB.saveStudentExtracurricular(year, sem, stu, eks.id, { score, description: desc });
+const shortDesc = descs[i].value.trim();
+const desc = AppConfig.formatEkstraDescription(score, shortDesc, eks.name);
+if (score || shortDesc) {
+await DB.saveStudentExtracurricular(year, sem, stu, eks.id, { score, shortDescription: shortDesc, description: desc, updatedBy: Auth.currentUser.uid });
 } else {
 await DB.deleteStudentExtracurricular(year, sem, stu, eks.id);
 }
@@ -4023,67 +4149,113 @@ gradesData[s.id] = dt[activeEks.id] || { score: '', description: '' };
 }));
 const rows = enrolledStudents.map((s, idx) => {
 const g = gradesData[s.id] || { score: '', description: '' };
+const curScore = g.score || '';
+const curShort = g.shortDescription || AppConfig.extractEkstraShortDesc(g.description || g.desc || '');
+const previewTxt = AppConfig.formatEkstraDescription(curScore, curShort, activeEks.name);
 return `
-<div class="card" style="margin-bottom:12px;padding:14px;">
-<h4 style="margin:0 0 10px 0;font-size:15px;">${idx + 1}. ${AppConfig.escapeHtml(s.name)}</h4>
-<div style="display:flex;gap:14px;flex-wrap:wrap;">
-<div class="form-group" style="flex:0 0 140px;margin-bottom:0;">
-<label>Nilai (Predikat)</label>
-<select class="eks-input-score" data-sid="${s.id}">
-<option value="">— Belum Dinilai —</option>
-<option value="A" ${g.score === 'A' ? 'selected' : ''}>A (Sangat Baik)</option>
-<option value="B" ${g.score === 'B' ? 'selected' : ''}>B (Baik)</option>
-<option value="C" ${g.score === 'C' ? 'selected' : ''}>C (Cukup)</option>
-<option value="D" ${g.score === 'D' ? 'selected' : ''}>D (Kurang)</option>
-</select>
+<div class="card eks-grade-card">
+<h4 class="eks-grade-student-title">${idx + 1}. ${AppConfig.escapeHtml(s.name)}</h4>
+<div class="eks-grade-inputs-row">
+<div class="form-group eks-grade-score-group">
+<label>Nilai Akhir (A/B/C/D)</label>
+<select class="eks-input-score" data-sid="${s.id}">${GuruPages._renderEkstraGradeOptions(curScore)}</select>
 </div>
-<div class="form-group" style="flex:1;min-width:220px;margin-bottom:0;">
-<label>Deskripsi Capaian Rapor</label>
-<input type="text" class="eks-input-desc" data-sid="${s.id}" value="${AppConfig.escapeHtml(g.description || '')}" placeholder="Contoh: Sangat aktif dan menguasai materi dengan sangat baik.">
+<div class="form-group eks-grade-desc-group">
+<label>Keterangan Singkat (Materi / Kompetensi)</label>
+<input type="text" class="eks-input-desc" data-sid="${s.id}" value="${AppConfig.escapeHtml(curShort)}" placeholder="Contoh: memperagakan jurus tunggal IPSI">
 </div>
 </div>
+<div class="eks-desc-preview">
+<span class="eks-desc-preview-label"><i class="ph ph-sparkle"></i> Kalimat Deskripsi Rapor (Otomatis):</span>
+<span class="eks-desc-preview-text ${previewTxt ? '' : 'eks-desc-preview-text--empty'}">${AppConfig.escapeHtml(previewTxt || 'Pilih nilai A/B/C/D dan isi keterangan singkat untuk menghasilkan kalimat rapor otomatis.')}</span>
 </div>
-`}).join('');
-container.innerHTML = `
-<div class="card" style="margin-bottom:16px;">
-<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
-<div style="display:flex;gap:12px;align-items:center;">
-<label style="font-weight:600;margin:0;">Ekstrakurikuler:</label>
+</div>
+`;
+}).join('');
+viewContainer.innerHTML = `
+<div class="card eks-filter-card">
+<div class="eks-filter-row">
+<div class="eks-filter-select-wrap">
+<label class="eks-filter-label">Ekstrakurikuler:</label>
 <select id="sel-grade-eks">${eksOpts}</select>
 </div>
-<span class="badge badge-primary">Tahun Ajaran ${year} (Sem. ${sem})</span>
+<span class="badge badge-primary">Tahun Ajaran ${AppConfig.escapeHtml(year)} (Sem. ${sem})</span>
+</div>
+</div>
+<div class="card eks-batch-card">
+<h4 class="eks-batch-title"><i class="ph ph-magic-wand"></i> Isi Cepat Keterangan Singkat (Otomatis Kalimat Rapor)</h4>
+<p class="eks-batch-hint">Cukup tuliskan inti materi/kompetensi (misal: <em>memperagakan jurus tunggal IPSI</em>). Sistem otomatis melengkapi sesuai nilai A/B/C/D (contoh nilai A: <em>"Ananda Sangat Baik dalam memperagakan jurus tunggal IPSI."</em>).</p>
+<div class="eks-batch-row">
+<input type="text" id="batch-eks-short-desc" class="form-input" placeholder="Misal: memperagakan jurus tunggal IPSI">
+<button type="button" id="btn-apply-batch-eks-desc" class="btn btn-outline"><i class="ph ph-check-square-offset"></i> Terapkan ke Semua Peserta</button>
 </div>
 </div>
 <form id="form-save-all-grades">
 ${rows}
-<div style="position:sticky;bottom:16px;margin-top:20px;z-index:100;">
-<button type="submit" class="btn btn-primary" style="width:100%;padding:14px;font-size:15px;box-shadow:0 4px 12px rgba(0,0,0,0.15);"><i class="ph ph-floppy-disk"></i> Simpan Semua Nilai E-Rapor Ekskul</button>
+<div class="eks-save-sticky">
+<button type="submit" class="btn btn-primary eks-save-btn"><i class="ph ph-floppy-disk"></i> Simpan Semua Nilai E-Rapor Ekskul</button>
 </div>
 </form>
 `;
 document.getElementById('sel-grade-eks').onchange = (e) => renderGradeForm(e.target.value);
+GuruPages._bindEkstraCardAutoDesc(viewContainer, {
+cardSel: '.eks-grade-card',
+scoreSel: '.eks-input-score',
+shortSel: '.eks-input-desc',
+previewSel: '.eks-desc-preview-text',
+getEksName: activeEks.name
+});
+const btnApplyBatch = document.getElementById('btn-apply-batch-eks-desc');
+if (btnApplyBatch) {
+btnApplyBatch.onclick = () => {
+const batchVal = (document.getElementById('batch-eks-short-desc')?.value || '').trim();
+if (!batchVal) {
+alert('Tuliskan keterangan singkat materi terlebih dahulu.');
+document.getElementById('batch-eks-short-desc')?.focus();
+return;
+}
+const inputs = Array.from(viewContainer.querySelectorAll('.eks-input-desc'));
+const hasFilled = inputs.some((inp) => inp.value.trim() !== '' && inp.value.trim() !== batchVal);
+const overwriteAll = hasFilled ? confirm('Beberapa siswa sudah memiliki keterangan. Klik OK untuk mengganti semua, atau Cancel untuk hanya mengisi yang masih kosong.') : true;
+inputs.forEach((inp) => {
+if (overwriteAll || !inp.value.trim()) {
+inp.value = batchVal;
+inp.dispatchEvent(new Event('input', { bubbles: true }));
+}
+});
+};
+}
 document.getElementById('form-save-all-grades').onsubmit = async (ev) => {
 ev.preventDefault();
 const btn = ev.target.querySelector('button[type="submit"]');
 btn.disabled = true;
 btn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Menyimpan Nilai...';
-const scores = document.querySelectorAll('.eks-input-score');
-const descs = document.querySelectorAll('.eks-input-desc');
+try {
+const scores = viewContainer.querySelectorAll('.eks-input-score');
+const descs = viewContainer.querySelectorAll('.eks-input-desc');
+const tasks = [];
 for (let i = 0; i < scores.length; i++) {
 const sid = scores[i].dataset.sid;
 const score = scores[i].value;
-const description = descs[i].value.trim();
-if (score || description) {
-await DB.saveStudentExtracurricular(year, sem, sid, activeEks.id, { score, description, updatedBy: uid });
+const shortDescription = descs[i].value.trim();
+const description = AppConfig.formatEkstraDescription(score, shortDescription, activeEks.name);
+if (score || shortDescription) {
+tasks.push(DB.saveStudentExtracurricular(year, sem, sid, activeEks.id, { score, shortDescription, description, updatedBy: uid }));
 } else {
-await DB.deleteStudentExtracurricular(year, sem, sid, activeEks.id);
+tasks.push(DB.deleteStudentExtracurricular(year, sem, sid, activeEks.id));
 }
 }
-btn.disabled = false;
+await Promise.all(tasks);
 btn.innerHTML = '<i class="ph ph-check"></i> Tersimpan Berhasil!';
 setTimeout(() => {
+btn.disabled = false;
 btn.innerHTML = '<i class="ph ph-floppy-disk"></i> Simpan Semua Nilai E-Rapor Ekskul';
 }, 2000);
+} catch (err) {
+btn.disabled = false;
+btn.innerHTML = '<i class="ph ph-floppy-disk"></i> Simpan Semua Nilai E-Rapor Ekskul';
+alert('Gagal menyimpan nilai ekstrakurikuler: ' + (err.message || 'Terjadi kesalahan.'));
+}
 };
 if (typeof FeatureGuides !== 'undefined') {
 FeatureGuides.attach(container, '#/guru/extracurriculars');

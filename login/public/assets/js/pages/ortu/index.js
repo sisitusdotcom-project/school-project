@@ -34,12 +34,6 @@ const ummiClsArr = DB.toArray(allUmmiClasses || {});
 const achList = DB.toArray(allAchievements || {});
 const year = (settings && settings.currentAcademicYear) || AppConfig.DEFAULT_SETTINGS.currentAcademicYear;
 const sem = (settings && settings.currentSemester) || AppConfig.DEFAULT_SETTINGS.currentSemester;
-const scoreLabel = {
-4: 'Sangat Baik',
-3: 'Baik',
-2: 'Mulai Berkembang',
-1: 'Perlu Bimbingan'
-};
 const scoresByStudent = {};
 const stuAchievementsMap = {};
 await Promise.all(studentArr.map(async (s) => {
@@ -306,8 +300,12 @@ const rankBadge = (rankResult && rankResult.isTop10 && rankResult.text) ? ` · <
 scoresByStudent[student.id] = scores || {};
 const obsArr = DB.toArray(obsData).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0)).slice(0, 15);
 const charCards = charArr.map(c => {
-const sc = (scores && scores[c.id]) ? scores[c.id].score : 0;
-return `<div class="char-progress-item"><div class="char-progress-header"><span class="char-name">${AppConfig.escapeHtml(c.name)}</span><span class="char-score char-score--${sc}">${sc ? scoreLabel[sc] : 'Belum dinilai'}</span></div><div class="progress-bar"><div class="progress-fill progress-fill--${sc}"></div></div></div>`;
+const saved = (scores && scores[c.id]) ? scores[c.id] : null;
+const sc = saved ? (parseInt(saved.score, 10) || 0) : 0;
+const pred = sc ? AppConfig.getCharacterScorePredicate(sc) : '';
+const rawShort = (saved && (saved.shortDescription || saved.description)) || c.shortDescription || '';
+const desc = sc ? AppConfig.formatCharacterDescription(sc, rawShort, c.name) : '';
+return `<div class="char-progress-item"><div class="char-progress-header"><span class="char-name">${AppConfig.escapeHtml(c.name)}</span><span class="char-score char-score--${sc}">${pred ? `${sc} (${AppConfig.escapeHtml(pred)})` : 'Belum dinilai'}</span></div><div class="progress-bar"><div class="progress-fill progress-fill--${sc}"></div></div>${desc ? `<p class="char-progress-desc">${AppConfig.escapeHtml(desc)}</p>` : ''}</div>`;
 }).join('');
 const vals = charArr.map(c => (scores && scores[c.id]) ? scores[c.id].score : 0).filter(Boolean);
 const avg = vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1) : '-';
@@ -356,23 +354,33 @@ if (e.extraId) assessedMap.set(e.extraId, e);
 else if (e.id) assessedMap.set(e.id, e);
 });
 const combinedExtra = [];
+const formatOrtuEkstraDesc = (score, rawDesc, name) => {
+if (!rawDesc && !score) return '<span class="text-muted">Proses pembinaan semester berjalan (nilai rapor diterbitkan di akhir semester)</span>';
+const formatted = AppConfig.formatEkstraDescription ? AppConfig.formatEkstraDescription(score, rawDesc, name) : rawDesc;
+return formatted ? AppConfig.escapeHtml(formatted) : '<span class="text-muted">Proses pembinaan semester berjalan (nilai rapor diterbitkan di akhir semester)</span>';
+};
 stuEksIds.forEach(eid => {
 const baseEx = exArr.find(x => x.id === eid) || { id: eid, name: eid };
 const ass = assessedMap.get(eid);
+const scoreCode = String(ass?.score || '').trim().toUpperCase();
+const rawDesc = ass?.shortDescription || ass?.desc || ass?.description || '';
 combinedExtra.push({
 name: baseEx.name,
-score: ass?.score || '<span class="badge badge-success"><i class="ph ph-check-circle"></i> Terdaftar Aktif</span>',
-desc: ass?.desc || ass?.description || '<span class="text-muted">Proses pembinaan semester berjalan (nilai rapor diterbitkan di akhir semester)</span>'
+score: scoreCode ? `<span class="badge badge-primary">${AppConfig.escapeHtml(scoreCode)}</span>` : '<span class="badge badge-success"><i class="ph ph-check-circle"></i> Terdaftar Aktif</span>',
+desc: formatOrtuEkstraDesc(scoreCode, rawDesc, baseEx.name)
 });
 });
 assessedExtra.forEach(e => {
 const eid = e.extraId || e.id;
 if (!stuEksIds.has(eid)) {
 const baseEx = exArr.find(x => x.id === eid);
+const exName = baseEx ? baseEx.name : (e.name || 'Ekstrakurikuler');
+const scoreCode = String(e.score || '').trim().toUpperCase();
+const rawDesc = e.shortDescription || e.desc || e.description || '';
 combinedExtra.push({
-name: baseEx ? baseEx.name : (e.name || 'Ekstrakurikuler'),
-score: e.score || '-',
-desc: e.desc || e.description || '-'
+name: exName,
+score: scoreCode ? `<span class="badge badge-primary">${AppConfig.escapeHtml(scoreCode)}</span>` : '-',
+desc: formatOrtuEkstraDesc(scoreCode, rawDesc, exName)
 });
 }
 });
@@ -540,7 +548,7 @@ ${achieveListHtml}
 <div class="card-grid ortu-grid">
 <div class="card ortu-inner-card"><h3 class="card-title ortu-inner-title">Ketidakhadiran</h3>${attHtml}</div>
 <div class="card ortu-inner-card"><h3 class="card-title ortu-inner-title">Catatan Wali Kelas</h3><p class="ortu-teacher-note">${teacherNote ? AppConfig.escapeHtml(teacherNote.note || '-') : '-'}</p></div>
-<div class="card ortu-inner-card"><h3 class="card-title ortu-inner-title">Ekstrakurikuler</h3><div class="table-responsive"><table class="table"><thead><tr><th>Kegiatan</th><th>Predikat</th><th>Keterangan</th></tr></thead><tbody>${extraHtml}</tbody></table></div></div>
+<div class="card ortu-inner-card"><h3 class="card-title ortu-inner-title">Ekstrakurikuler</h3><div class="table-responsive"><table class="table"><thead><tr><th>Kegiatan</th><th>Nilai Akhir</th><th>Keterangan</th></tr></thead><tbody>${extraHtml}</tbody></table></div></div>
 <div class="card ortu-inner-card"><h3 class="card-title ortu-inner-title">Kokurikuler (Proyek P5)</h3>${cocurrHtml}</div>
 </div>
 </div>

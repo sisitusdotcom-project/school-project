@@ -864,13 +864,18 @@ const DB = {
   async getAllAssessmentsForPeriod(year, sem) {
     return this._readCollection(this._assessPath(year, sem), {});
   },
-  async saveAssessment(year, sem, studentId, charId, score, teacherId) {
+  async saveAssessment(year, sem, studentId, charId, score, teacherId, extraPayload = {}) {
     if (!isDBReady()) return;
-    await db.ref(`${this._assessPath(year, sem)}/${studentId}/${charId}`).set({
-      score: parseInt(score),
+    const payload = {
+      score: parseInt(score, 10) || 0,
       updatedAt: firebase.database.ServerValue.TIMESTAMP,
       updatedBy: teacherId
-    });
+    };
+    if (extraPayload && typeof extraPayload === 'object') {
+      if (typeof extraPayload.shortDescription === 'string') payload.shortDescription = extraPayload.shortDescription.trim();
+      if (typeof extraPayload.description === 'string') payload.description = extraPayload.description.trim();
+    }
+    await db.ref(`${this._assessPath(year, sem)}/${studentId}/${charId}`).set(payload);
   },
   async getObservationsByStudent(studentId) {
     if (!isDBReady()) return {};

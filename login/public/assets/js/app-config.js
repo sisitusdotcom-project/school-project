@@ -764,6 +764,61 @@ finalScore,
 defaultCp
 };
 }
+const EKSTRA_SCORE_PREDICATES = Object.freeze({
+A: 'Sangat Baik',
+B: 'Baik',
+C: 'Cukup',
+D: 'Perlu Bimbingan'
+});
+const CHARACTER_SCORE_PREDICATES = Object.freeze({
+1: 'Perlu Bimbingan',
+2: 'Mulai Berkembang',
+3: 'Baik',
+4: 'Sangat Baik'
+});
+function _extractNarrativeShortDesc(rawText = '') {
+let text = String(rawText || '').trim();
+if (!text) return '';
+text = text.replace(/^Ananda\s+(?:Sangat\s+Baik|Baik|Mulai\s+Berkembang|Cukup\s+Baik|Cukup|Perlu\s+Bimbingan|Kurang)\s+dalam\s+/i, '').trim();
+return text.replace(/\.+$/, '').trim();
+}
+function _formatPredicateNarrative(predicate = '', rawText = '', fallbackClause = '') {
+const cleanRaw = String(rawText || '').trim();
+const core = _extractNarrativeShortDesc(cleanRaw);
+if (!predicate) return cleanRaw;
+const fallback = String(fallbackClause || '').trim().replace(/\.+$/, '').trim();
+if (!core || (fallback && core.toLowerCase() === fallback.toLowerCase())) {
+return fallback ? `Ananda ${predicate} dalam ${fallback}.` : '';
+}
+const firstWord = core.split(/\s+/)[0] || '';
+const isAcronym = firstWord.length > 1 && firstWord === firstWord.toUpperCase() && /[A-Z]/.test(firstWord);
+const normalizedCore = isAcronym ? core : (core.charAt(0).toLowerCase() + core.slice(1));
+return `Ananda ${predicate} dalam ${normalizedCore}.`;
+}
+function getEkstraScorePredicate(score = '') {
+const key = String(score || '').trim().toUpperCase();
+return EKSTRA_SCORE_PREDICATES[key] || '';
+}
+function extractEkstraShortDesc(rawText = '') {
+return _extractNarrativeShortDesc(rawText);
+}
+function formatEkstraDescription(score = '', rawText = '', eksName = '') {
+const predicate = getEkstraScorePredicate(score);
+const nameText = String(eksName || '').trim();
+return _formatPredicateNarrative(predicate, rawText, nameText ? `mengikuti kegiatan ekstrakurikuler ${nameText}` : '');
+}
+function getCharacterScorePredicate(score) {
+const key = parseInt(score, 10);
+return CHARACTER_SCORE_PREDICATES[key] || '';
+}
+function extractCharacterShortDesc(rawText = '') {
+return _extractNarrativeShortDesc(rawText);
+}
+function formatCharacterDescription(score, rawText = '', indicatorName = '') {
+const predicate = getCharacterScorePredicate(score);
+const aspectText = String(indicatorName || '').trim();
+return _formatPredicateNarrative(predicate, rawText, aspectText ? `aspek ${aspectText}` : '');
+}
 function isAcademicTeachingAssignment(a) {
 if (!a) return false;
 return a.startsWith('GURU_KELAS_') || a.startsWith('GURU_MAPEL_');
@@ -2234,6 +2289,14 @@ formatTasmiTargetShort,
 TASMI_EXAM_CATEGORIES,
 timeToMinutes,
 calculateGradeSummary,
+EKSTRA_SCORE_PREDICATES,
+getEkstraScorePredicate,
+extractEkstraShortDesc,
+formatEkstraDescription,
+CHARACTER_SCORE_PREDICATES,
+getCharacterScorePredicate,
+extractCharacterShortDesc,
+formatCharacterDescription,
 PAYROLL_CUTOFF_START,
 PAYROLL_CUTOFF_END,
 getPayrollCutoffRange,
