@@ -866,8 +866,11 @@ const DB = {
   },
   async saveAssessment(year, sem, studentId, charId, score, teacherId, extraPayload = {}) {
     if (!isDBReady()) return;
+    const normalizedGrade = (window.AppConfig && AppConfig.normalizeCharacterGrade)
+      ? AppConfig.normalizeCharacterGrade(score)
+      : String(score || '').trim().toUpperCase();
     const payload = {
-      score: parseInt(score, 10) || 0,
+      score: normalizedGrade || '',
       updatedAt: firebase.database.ServerValue.TIMESTAMP,
       updatedBy: teacherId
     };

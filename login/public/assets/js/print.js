@@ -57,7 +57,7 @@ async function generateReport(studentId, container) {
     };
     const year = urlParams.get('year') || settings.currentAcademicYear;
     const sem = parseInt(urlParams.get('sem'), 10) || settings.currentSemester || 1;
-    const [academic, cocu, stuEks, att, note, parentResp, chars, rankResult] = await Promise.all([
+    const [academic, cocu, stuEks, att, note, parentResp, chars, rankResult, allUsersObj, directoryObj] = await Promise.all([
       DB.getAcademicGrades(year, sem, studentId),
       DB.getCocurricular(year, sem, studentId),
       DB.getStudentExtracurriculars(year, sem, studentId),
@@ -65,7 +65,9 @@ async function generateReport(studentId, container) {
       DB.getTeacherNote(year, sem, studentId),
       DB.getParentResponse(year, sem, studentId),
       DB.getAssessments(year, sem, studentId),
-      DB.getStudentClassRank(year, sem, studentId, student.classId).catch(() => null)
+      DB.getStudentClassRank(year, sem, studentId, student.classId).catch(() => null),
+      (DB.getAllUsers ? DB.getAllUsers().catch(() => ({})) : Promise.resolve({})),
+      (DB._readCollection ? DB._readCollection('personnel/directory', {}).catch(() => ({})) : Promise.resolve({}))
     ]);
     const rankText = (rankResult && rankResult.isTop10 && rankResult.text) ? rankResult.text : '';
     const normCategory = (cat) => {
@@ -195,36 +197,50 @@ async function generateReport(studentId, container) {
     } else {
       eksHtml = '<tr><td colspan="4" class="text-center text-muted">Belum ada data ekstrakurikuler</td></tr>';
     }
-    const kepsekName = settings.kepsekName || 'Dhani Harsyahyadi, S.H.I.';
-    const headmasterNBM = settings.kepsekNBM || '';
-    let waliKelasName = '_______________';
-    if (cls.teacherId) {
-      const teacher = await DB.getUser(cls.teacherId);
-      if (teacher && teacher.name) waliKelasName = teacher.name;
-    }
+    const usersMap = allUsersObj || {};
+    const dirList = DB.toArray(directoryObj || {});
+    const normPersonName = (nm) => String(nm || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const findDirProfile = (uid, name) => dirList.find(d => d && ((uid && d.userId === uid) || (name && d.name && normPersonName(d.name) === normPersonName(name)))) || null;
+    const kepsekEntry = Object.entries(usersMap).find(([, u]) => u && (u.role === 'kepsek' || (Array.isArray(u.assignments) && u.assignments.includes('KEPSEK'))));
+    const kepsekUid = kepsekEntry ? kepsekEntry[0] : '';
+    const kepsekUser = kepsekEntry ? kepsekEntry[1] : null;
+    const kepsekName = settings.kepsekName || (kepsekUser && kepsekUser.name) || (window.AppConfig && AppConfig.SCHOOL_PROFILE ? AppConfig.SCHOOL_PROFILE.headmaster : 'Dhani Harsyahyadi, S.H.I.');
+    const kepsekDir = findDirProfile(kepsekUid, kepsekName);
+    const defaultHeadmasterNbm = (window.AppConfig && AppConfig.SCHOOL_PROFILE && AppConfig.SCHOOL_PROFILE.headmasterNbm) || '1314863';
+    const headmasterNBM = (window.AppConfig && AppConfig.resolveEmployeeNbm)
+      ? AppConfig.resolveEmployeeNbm(kepsekUser, kepsekDir, settings.kepsekNBM || settings.kepsekNbm || defaultHeadmasterNbm)
+      : (settings.kepsekNBM || settings.kepsekNbm || defaultHeadmasterNbm);
+    let waliKelasUser = cls.teacherId ? (usersMap[cls.teacherId] || await DB.getUser(cls.teacherId).catch(() => null)) : null;
+    let waliKelasName = (waliKelasUser && waliKelasUser.name) || cls.teacherName || '_______________';
+    const waliKelasDir = findDirProfile(cls.teacherId, waliKelasName);
+    const waliKelasNBM = (window.AppConfig && AppConfig.resolveEmployeeNbm)
+      ? AppConfig.resolveEmployeeNbm(waliKelasUser, waliKelasDir)
+      : ((waliKelasDir && waliKelasDir.nbm) || (waliKelasUser && (waliKelasUser.nbm || waliKelasUser.nuptk || waliKelasUser.nip)) || '-');
     let characterRows = '';
     const esc = (val) => (window.AppConfig && AppConfig.escapeHtml) ? AppConfig.escapeHtml(val) : String(val || '');
     characters.forEach((c, idx) => {
       const saved = chars[c.id] || {};
-      const sc = parseInt(saved.score, 10) || 0;
+      const grade = (window.AppConfig && AppConfig.normalizeCharacterGrade)
+        ? AppConfig.normalizeCharacterGrade(saved.score)
+        : String(saved.score || '').trim().toUpperCase();
       const rawShort = saved.shortDescription || saved.description || c.shortDescription || '';
-      const formattedDesc = sc
+      const formattedDesc = grade
         ? ((window.AppConfig && AppConfig.formatCharacterDescription)
-          ? AppConfig.formatCharacterDescription(sc, rawShort, c.name)
+          ? AppConfig.formatCharacterDescription(grade, rawShort, c.name)
           : (saved.description || '-'))
         : '-';
       characterRows += `
         <tr>
           <td class="text-center">${idx + 1}</td>
           <td>${esc(c.name)}</td>
-          <td class="text-center">${sc ? sc : '-'}</td>
+          <td class="text-center"><strong>${esc(grade || '-')}</strong></td>
           <td>${esc(formattedDesc)}</td>
         </tr>
       `;
     });
     const scoreLegendHtml = (window.AppConfig && AppConfig.getCharacterScorePredicate)
-      ? [4, 3, 2, 1].map(n => `${n} = ${esc(AppConfig.getCharacterScorePredicate(n))}`).join('<br>')
-      : '4 = Sangat Baik<br>3 = Baik<br>2 = Mulai Berkembang<br>1 = Perlu Bimbingan';
+      ? (AppConfig.CHARACTER_GRADE_SCALE || ['A', 'B', 'C', 'D']).map(g => `${g} = ${esc(AppConfig.getCharacterScorePredicate(g))}`).join('<br>')
+      : 'A = Sangat Baik<br>B = Baik<br>C = Mulai Berkembang<br>D = Perlu Bimbingan';
     const lampiranHtml = `
       <div class="page" style="page-break-before: always; margin-top: 20px;">
         <h2 class="text-center" style="margin-bottom:20px;">LAMPIRAN PERKEMBANGAN KARAKTER</h2>
@@ -233,7 +249,7 @@ async function generateReport(studentId, container) {
             <tr>
               <th style="width: 6%;">No.</th>
               <th style="width: 32%;">Aspek Karakter / Akhlak</th>
-              <th style="width: 12%;">Skor (1-4)</th>
+              <th style="width: 12%;">Predikat</th>
               <th style="width: 50%;">Keterangan</th>
             </tr>
           </thead>
@@ -241,7 +257,7 @@ async function generateReport(studentId, container) {
             ${characterRows || '<tr><td colspan="4" class="text-center text-muted">Belum ada data karakter</td></tr>'}
           </tbody>
         </table>
-        <p style="font-size: 12px; color: #555; margin-top: 10px;">Keterangan Skor:<br>${scoreLegendHtml}</p>
+        <p style="font-size: 12px; color: #555; margin-top: 10px;">Keterangan Predikat:<br>${scoreLegendHtml}</p>
       </div>
     `;
     container.innerHTML = `
@@ -250,6 +266,10 @@ async function generateReport(studentId, container) {
         <button type="button" class="btn-action btn-print" id="btn-do-print"><i class="ph ph-printer"></i> Cetak Rapor (F4)</button>
       </div>
       <div class="page">
+          <div class="report-title-header">
+              <h1>LAPORAN HASIL BELAJAR MURID</h1>
+              <div class="report-title-sub">(RAPOR)</div>
+          </div>
           <table class="identity-table">
               <tr>
                   <td style="width: 15%;">Nama Murid</td>
@@ -299,8 +319,8 @@ async function generateReport(studentId, container) {
                   <tr>
                       <th style="width: 6%;">No.</th>
                       <th style="width: 28%;">Ekstrakurikuler</th>
-                      <th style="width: 10%;">Nilai Akhir</th>
-                      <th style="width: 56%;">Keterangan</th>
+                      <th style="width: 12%;">Predikat</th>
+                      <th style="width: 54%;">Keterangan</th>
                   </tr>
               </thead>
               <tbody>
@@ -349,15 +369,16 @@ async function generateReport(studentId, container) {
                       <span>Sedati</span>, <span>___ ________ ${new Date().getFullYear()}</span><br>
                       Wali Kelas
                       <div class="signature-space"></div>
-                      ( <u>${waliKelasName}</u> )
+                      ( <u>${esc(waliKelasName)}</u> )<br>
+                      <span class="signature-nbm">NBM: ${esc(waliKelasNBM)}</span>
                   </td>
               </tr>
               <tr>
                   <td colspan="2" class="sig-center">
                       Mengetahui,<br>Kepala Sekolah
                       <div class="signature-space"></div>
-                      ( <u>${kepsekName}</u> )
-                      ${headmasterNBM ? '<br><span class="signature-nbm">NBM: ' + headmasterNBM + '</span>' : ''}
+                      ( <u>${esc(kepsekName)}</u> )<br>
+                      <span class="signature-nbm">NBM: ${esc(headmasterNBM)}</span>
                   </td>
               </tr>
           </table>

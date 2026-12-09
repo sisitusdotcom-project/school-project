@@ -771,11 +771,41 @@ C: 'Cukup',
 D: 'Perlu Bimbingan'
 });
 const CHARACTER_SCORE_PREDICATES = Object.freeze({
-1: 'Perlu Bimbingan',
-2: 'Mulai Berkembang',
-3: 'Baik',
-4: 'Sangat Baik'
+A: 'Sangat Baik',
+B: 'Baik',
+C: 'Mulai Berkembang',
+D: 'Perlu Bimbingan'
 });
+const CHARACTER_GRADE_SCALE = Object.freeze(['A', 'B', 'C', 'D']);
+const CHARACTER_GRADE_NUMERIC = Object.freeze({
+A: 4,
+B: 3,
+C: 2,
+D: 1
+});
+const NUMERIC_TO_CHARACTER_GRADE = Object.freeze({
+4: 'A',
+3: 'B',
+2: 'C',
+1: 'D'
+});
+function normalizeCharacterGrade(score) {
+const raw = String(score ?? '').trim().toUpperCase();
+if (!raw) return '';
+if (CHARACTER_SCORE_PREDICATES[raw]) return raw;
+const num = parseInt(raw, 10);
+return NUMERIC_TO_CHARACTER_GRADE[num] || '';
+}
+function characterGradeToNumeric(score) {
+const grade = normalizeCharacterGrade(score);
+return grade ? (CHARACTER_GRADE_NUMERIC[grade] || 0) : 0;
+}
+function numericToCharacterGrade(avgNumeric) {
+const num = Number(avgNumeric);
+if (!num || isNaN(num) || num <= 0) return '';
+const rounded = Math.min(4, Math.max(1, Math.round(num)));
+return NUMERIC_TO_CHARACTER_GRADE[rounded] || '';
+}
 function _extractNarrativeShortDesc(rawText = '') {
 let text = String(rawText || '').trim();
 if (!text) return '';
@@ -808,8 +838,8 @@ const nameText = String(eksName || '').trim();
 return _formatPredicateNarrative(predicate, rawText, nameText ? `mengikuti kegiatan ekstrakurikuler ${nameText}` : '');
 }
 function getCharacterScorePredicate(score) {
-const key = parseInt(score, 10);
-return CHARACTER_SCORE_PREDICATES[key] || '';
+const grade = normalizeCharacterGrade(score);
+return CHARACTER_SCORE_PREDICATES[grade] || '';
 }
 function extractCharacterShortDesc(rawText = '') {
 return _extractNarrativeShortDesc(rawText);
@@ -2185,6 +2215,20 @@ const rows = [
 if (title) rows.push([title]);
 return rows;
 }
+function resolveEmployeeNbm(user = null, empProfile = null, fallbackNbm = '') {
+const clean = (v) => {
+const s = String(v || '').trim();
+return (!s || s === '-') ? '' : s;
+};
+const dNbm = clean(empProfile && empProfile.nbm);
+const dNuptk = clean(empProfile && empProfile.nuptk);
+const uNbm = clean(user && user.nbm);
+const uNuptk = clean(user && (user.nuptk || user.nip));
+if (dNbm && dNbm !== dNuptk) return dNbm;
+if (clean(fallbackNbm)) return clean(fallbackNbm);
+if (uNbm && uNbm !== uNuptk) return uNbm;
+return dNbm || uNbm || dNuptk || uNuptk || '-';
+}
 const GTK_LEAVE_TYPES = Object.freeze([
 { key: 'izin_pribadi', label: 'Izin Kepentingan Pribadi (Maks 2 Hari/Bulan)', maxDays: 2, isPersonal: true },
 { key: 'izin_keluar', label: 'Izin Meninggalkan Sekolah Sebelum Waktu', maxDays: 1, isLeavingEarly: true },
@@ -2226,6 +2270,7 @@ window.AppConfig = Object.freeze({
 SCHOOL_PROFILE,
 getOfficialKopHtml,
 getOfficialKopAoa,
+resolveEmployeeNbm,
 calculateClassRankings,
 getStudentClassRank,
 formatRupiah,
@@ -2294,6 +2339,11 @@ getEkstraScorePredicate,
 extractEkstraShortDesc,
 formatEkstraDescription,
 CHARACTER_SCORE_PREDICATES,
+CHARACTER_GRADE_SCALE,
+CHARACTER_GRADE_NUMERIC,
+normalizeCharacterGrade,
+characterGradeToNumeric,
+numericToCharacterGrade,
 getCharacterScorePredicate,
 extractCharacterShortDesc,
 formatCharacterDescription,

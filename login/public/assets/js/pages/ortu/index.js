@@ -301,14 +301,17 @@ scoresByStudent[student.id] = scores || {};
 const obsArr = DB.toArray(obsData).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0)).slice(0, 15);
 const charCards = charArr.map(c => {
 const saved = (scores && scores[c.id]) ? scores[c.id] : null;
-const sc = saved ? (parseInt(saved.score, 10) || 0) : 0;
-const pred = sc ? AppConfig.getCharacterScorePredicate(sc) : '';
+const grade = saved ? AppConfig.normalizeCharacterGrade(saved.score) : '';
+const numSc = AppConfig.characterGradeToNumeric(grade);
+const pred = grade ? AppConfig.getCharacterScorePredicate(grade) : '';
 const rawShort = (saved && (saved.shortDescription || saved.description)) || c.shortDescription || '';
-const desc = sc ? AppConfig.formatCharacterDescription(sc, rawShort, c.name) : '';
-return `<div class="char-progress-item"><div class="char-progress-header"><span class="char-name">${AppConfig.escapeHtml(c.name)}</span><span class="char-score char-score--${sc}">${pred ? `${sc} (${AppConfig.escapeHtml(pred)})` : 'Belum dinilai'}</span></div><div class="progress-bar"><div class="progress-fill progress-fill--${sc}"></div></div>${desc ? `<p class="char-progress-desc">${AppConfig.escapeHtml(desc)}</p>` : ''}</div>`;
+const desc = grade ? AppConfig.formatCharacterDescription(grade, rawShort, c.name) : '';
+return `<div class="char-progress-item"><div class="char-progress-header"><span class="char-name">${AppConfig.escapeHtml(c.name)}</span><span class="char-score char-score--${numSc}">${grade ? `${AppConfig.escapeHtml(grade)} (${AppConfig.escapeHtml(pred)})` : 'Belum dinilai'}</span></div><div class="progress-bar"><div class="progress-fill progress-fill--${numSc}"></div></div>${desc ? `<p class="char-progress-desc">${AppConfig.escapeHtml(desc)}</p>` : ''}</div>`;
 }).join('');
-const vals = charArr.map(c => (scores && scores[c.id]) ? scores[c.id].score : 0).filter(Boolean);
-const avg = vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1) : '-';
+const vals = charArr.map(c => AppConfig.characterGradeToNumeric(scores && scores[c.id] ? scores[c.id].score : '')).filter(Boolean);
+const avgNum = vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length) : 0;
+const avgGrade = avgNum ? AppConfig.numericToCharacterGrade(avgNum) : '-';
+const avgPred = avgNum ? AppConfig.getCharacterScorePredicate(avgGrade) : '';
 const obsHtml = obsArr.length ? obsArr.map(o => {
 const ch = charArr.find(c => c.id === o.characterId);
 return `<div class="obs-item ${o.type === 'positive' ? 'obs-positive' : 'obs-warning'}"><div class="obs-meta"><span class="badge ${o.type === 'positive' ? 'badge-success' : 'badge-warning'}">${o.type === 'positive' ? 'Positif' : 'Perlu Bimbingan'}</span><span class="obs-date text-muted">${AppConfig.escapeHtml(o.date || '')}</span></div><p class="obs-note">${AppConfig.escapeHtml(o.note || '-')}</p><p class="obs-char-meta text-muted">${ch ? AppConfig.escapeHtml(ch.name) : ''}</p></div>`;
@@ -442,8 +445,9 @@ html += `
 <p class="student-report-profile__meta text-muted">${cls ? AppConfig.escapeHtml(cls.name) : '-'} · Fase ${AppConfig.escapeHtml(phase)} · NIS: ${AppConfig.escapeHtml(student.nis || '-')} · NISN: ${AppConfig.escapeHtml(student.nisn || '-')} · TP ${AppConfig.escapeHtml(year)} Sem ${AppConfig.escapeHtml(String(sem))} · <span class="badge badge-success"><i class="ph ph-book-open"></i> Ummi: ${AppConfig.escapeHtml(currentUmmiLvl)}</span>${rankBadge}</p>
 </div>
 <div class="avg-score-header">
-<div class="avg-score-label">Skor Karakter</div>
-<div class="avg-score">${avg}<span class="avg-max">/4</span></div>
+<div class="avg-score-label">Predikat Karakter</div>
+<div class="avg-score">${AppConfig.escapeHtml(avgGrade)}</div>
+${avgPred ? `<div class="text-xs text-muted">${AppConfig.escapeHtml(avgPred)}</div>` : ''}
 </div>
 </div>
 <div class="tabs student-report-tabs">
@@ -548,7 +552,7 @@ ${achieveListHtml}
 <div class="card-grid ortu-grid">
 <div class="card ortu-inner-card"><h3 class="card-title ortu-inner-title">Ketidakhadiran</h3>${attHtml}</div>
 <div class="card ortu-inner-card"><h3 class="card-title ortu-inner-title">Catatan Wali Kelas</h3><p class="ortu-teacher-note">${teacherNote ? AppConfig.escapeHtml(teacherNote.note || '-') : '-'}</p></div>
-<div class="card ortu-inner-card"><h3 class="card-title ortu-inner-title">Ekstrakurikuler</h3><div class="table-responsive"><table class="table"><thead><tr><th>Kegiatan</th><th>Nilai Akhir</th><th>Keterangan</th></tr></thead><tbody>${extraHtml}</tbody></table></div></div>
+<div class="card ortu-inner-card"><h3 class="card-title ortu-inner-title">Ekstrakurikuler</h3><div class="table-responsive"><table class="table"><thead><tr><th>Kegiatan</th><th>Predikat</th><th>Keterangan</th></tr></thead><tbody>${extraHtml}</tbody></table></div></div>
 <div class="card ortu-inner-card"><h3 class="card-title ortu-inner-title">Kokurikuler (Proyek P5)</h3>${cocurrHtml}</div>
 </div>
 </div>
@@ -640,7 +644,7 @@ const isAlumni = Boolean(student.status === 'Alumni' || student.isAlumni || (stu
 if (isPraSd || isAlumni) continue;
 const scores = scoresByStudent[student.id] || {};
 const labels = charArr.map(c => c.name);
-const values = charArr.map(c => (scores[c.id] && scores[c.id].score) || 0);
+const values = charArr.map(c => AppConfig.characterGradeToNumeric(scores[c.id] && scores[c.id].score));
 const canvas = document.getElementById(`chart-${student.id}`);
 if (typeof Chart !== 'undefined' && canvas) {
 if (OrtuPages.charts[student.id]) {
@@ -651,7 +655,7 @@ type: 'bar',
 data: {
 labels,
 datasets: [{
-label: 'Skor Karakter',
+label: 'Predikat Karakter',
 data: values,
 backgroundColor: values.map(v => v >= 4 ? 'rgba(59,130,246,0.75)' : v >= 3 ? 'rgba(16,185,129,0.75)' : v >= 2 ? 'rgba(245,158,11,0.75)' : 'rgba(239,68,68,0.75)'),
 borderRadius: 6,
@@ -665,7 +669,8 @@ y: {
 beginAtZero: true,
 max: 4,
 ticks: {
-stepSize: 1
+stepSize: 1,
+callback: (v) => AppConfig.numericToCharacterGrade(v) || ''
 }
 },
 x: {

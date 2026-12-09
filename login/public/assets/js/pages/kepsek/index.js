@@ -47,7 +47,7 @@ const KepsekPages = {
       if (scores) {
         let total = 0, count = 0;
         Object.keys(scores).forEach(charId => {
-          const sc = scores[charId].score;
+          const sc = AppConfig.characterGradeToNumeric(scores[charId].score);
           if (sc && charAverages[charId]) {
             charAverages[charId].total += sc;
             charAverages[charId].count++;
@@ -325,8 +325,9 @@ const KepsekPages = {
           }
           if (sChar) {
             Object.values(sChar).forEach(ch => {
-              if (ch.score) {
-                charTotal += ch.score;
+              const sc = AppConfig.characterGradeToNumeric(ch.score);
+              if (sc) {
+                charTotal += sc;
                 charCount++;
                 hasAny = true;
               }
@@ -335,7 +336,8 @@ const KepsekPages = {
           if (hasAny) evaluatedCount++;
         });
         const acadAvg = acadCount > 0 ? Math.round(acadTotal / acadCount) : '-';
-        const charAvg = charCount > 0 ? (charTotal / charCount).toFixed(1) : '-';
+        const charAvgNum = charCount > 0 ? (charTotal / charCount) : 0;
+        const charAvg = charCount > 0 ? AppConfig.numericToCharacterGrade(charAvgNum) : '-';
         const progressPct = count > 0 ? Math.round((evaluatedCount / count) * 100) : 0;
         return `
           <div class="card class-card report-class-card" data-href="#/kepsek/class/${c.id}">
@@ -360,7 +362,7 @@ const KepsekPages = {
               </div>
               <div class="report-stat-pill">
                 <div class="report-stat-label">Karakter</div>
-                <div class="report-stat-value ${charAvg !== '-' && charAvg < 2.5 ? 'text-danger' : 'text-success'}">${charAvg}</div>
+                <div class="report-stat-value ${charCount > 0 && charAvgNum < 2.5 ? 'text-danger' : 'text-success'}">${charAvg}</div>
               </div>
             </div>
             <div class="card-actions-row">
@@ -466,9 +468,11 @@ const KepsekPages = {
           const acadAvg = acadCnt > 0 ? Math.round(acadTot / acadCnt) : '-';
           let charTot = 0, charCnt = 0;
           Object.values(sChar).forEach(ch => {
-            if (ch.score) { charTot += ch.score; charCnt++; }
+            const sc = AppConfig.characterGradeToNumeric(ch.score);
+            if (sc) { charTot += sc; charCnt++; }
           });
-          const charAvg = charCnt > 0 ? (charTot / charCnt).toFixed(1) : '-';
+          const charAvgNum = charCnt > 0 ? (charTot / charCnt) : 0;
+          const charAvg = charCnt > 0 ? AppConfig.numericToCharacterGrade(charAvgNum) : '-';
           const sakit = sAtt.sakit || 0;
           const izin = sAtt.izin || 0;
           const alpa = sAtt.alpa || 0;
@@ -481,7 +485,7 @@ const KepsekPages = {
                 <div class="user-cell-sub text-muted text-xs">NIS: ${AppConfig.escapeHtml(s.nis || s.nisn || '-')}</div>
               </td>
               <td class="text-center font-bold ${acadAvg !== '-' && acadAvg < 75 ? 'text-danger' : 'text-primary'}">${acadAvg}</td>
-              <td class="text-center font-bold ${charAvg !== '-' && charAvg < 2.5 ? 'text-danger' : 'text-success'}">${charAvg}</td>
+              <td class="text-center font-bold ${charCnt > 0 && charAvgNum < 2.5 ? 'text-danger' : 'text-success'}">${charAvg}</td>
               <td class="text-center text-xs">${attStr}</td>
               <td class="text-xs text-muted">${sNote.note ? AppConfig.escapeHtml(sNote.note.slice(0, 40) + (sNote.note.length > 40 ? '...' : '')) : '-'}</td>
               <td class="action-cell">
@@ -545,17 +549,18 @@ const KepsekPages = {
           </div>
         `;
       } else if (activeTab === 'characters') {
-        const scoreBadge = { 4: 'badge-primary', 3: 'badge-success', 2: 'badge-warning', 1: 'badge-danger' };
+        const scoreBadge = { A: 'badge-primary', B: 'badge-success', C: 'badge-warning', D: 'badge-danger' };
         const thChars = charArr.map(c => `<th class="text-center text-xs">${AppConfig.escapeHtml(c.name)}</th>`).join('');
         const rows = filteredStudents.length ? filteredStudents.map((s, idx) => {
           const sChar = allAssess?.[s.id] || {};
           let tot = 0, cnt = 0;
           const tds = charArr.map(c => {
-            const sc = sChar[c.id]?.score;
-            if (sc) { tot += sc; cnt++; }
-            return `<td class="text-center">${sc ? `<span class="badge ${scoreBadge[sc] || ''}">${sc}</span>` : '<span class="text-muted">—</span>'}</td>`;
+            const grade = AppConfig.normalizeCharacterGrade(sChar[c.id]?.score);
+            const numSc = AppConfig.characterGradeToNumeric(grade);
+            if (numSc) { tot += numSc; cnt++; }
+            return `<td class="text-center">${grade ? `<span class="badge ${scoreBadge[grade] || ''}">${grade}</span>` : '<span class="text-muted">—</span>'}</td>`;
           }).join('');
-          const avg = cnt > 0 ? (tot / cnt).toFixed(1) : '-';
+          const avg = cnt > 0 ? AppConfig.numericToCharacterGrade(tot / cnt) : '-';
           return `
             <tr>
               <td class="text-center">${idx + 1}</td>
@@ -596,12 +601,13 @@ const KepsekPages = {
       }
       if (sChar) {
         Object.values(sChar).forEach(ch => {
-          if (ch.score) { globalClsCharTot += ch.score; globalClsCharCnt++; }
+          const sc = AppConfig.characterGradeToNumeric(ch.score);
+          if (sc) { globalClsCharTot += sc; globalClsCharCnt++; }
         });
       }
     });
     const clsAcadAvg = globalClsAcadCnt > 0 ? Math.round(globalClsAcadTot / globalClsAcadCnt) : '-';
-    const clsCharAvg = globalClsCharCnt > 0 ? (globalClsCharTot / globalClsCharCnt).toFixed(1) : '-';
+    const clsCharAvg = globalClsCharCnt > 0 ? AppConfig.numericToCharacterGrade(globalClsCharTot / globalClsCharCnt) : '-';
     container.innerHTML = `
       <div class="flex-between align-center mb-3">
         <a href="#/kepsek/reports" class="btn btn-outline"><i class="ph ph-arrow-left"></i> Kembali ke Laporan Rombel</a>

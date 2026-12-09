@@ -504,14 +504,15 @@ allScores[s.id] = await DB.getAssessments(year, sem, s.id);
 }));
 const charById = {};
 charArr.forEach(c => { charById[c.id] = c; });
-const getRowPreview = (scoreNum, customShort, ch) => {
+const gradeScale = AppConfig.CHARACTER_GRADE_SCALE || ['A', 'B', 'C', 'D'];
+const getRowPreview = (gradeCode, customShort, ch) => {
 const effectiveShort = String(customShort || '').trim() || (ch && ch.shortDescription) || '';
-return scoreNum ? AppConfig.formatCharacterDescription(scoreNum, effectiveShort, ch ? ch.name : '') : '';
+return gradeCode ? AppConfig.formatCharacterDescription(gradeCode, effectiveShort, ch ? ch.name : '') : '';
 };
 const studentCards = studentArr.map(s => {
 const ratingRows = charArr.map(ch => {
 const saved = allScores[s.id]?.[ch.id] || {};
-const existing = parseInt(saved.score, 10) || 0;
+const existing = AppConfig.normalizeCharacterGrade(saved.score);
 const defaultFallbackClause = `dalam aspek ${ch.name}`.toLowerCase();
 const savedDescFallbackOnly = !saved.shortDescription && saved.description && saved.description.toLowerCase().includes(defaultFallbackClause);
 const teacherShort = AppConfig.extractCharacterShortDesc(saved.shortDescription || (savedDescFallbackOnly ? '' : (saved.description || '')));
@@ -519,10 +520,10 @@ const placeholderText = ch.shortDescription
 ? `Singkat: ${ch.shortDescription} (opsional ubah)`
 : `Keterangan singkat opsional (kosongkan untuk otomatis aspek ${ch.name})`;
 const previewText = getRowPreview(existing, teacherShort, ch);
-const btns = [1, 2, 3, 4].map(n => `
-<button type="button" class="rating-btn ${existing === n ? 'active' : ''}"
-data-score="${n}" data-stu="${s.id}" data-char="${ch.id}"
-title="${AppConfig.escapeHtml(AppConfig.getCharacterScorePredicate(n))}">${n}</button>
+const btns = gradeScale.map(g => `
+<button type="button" class="rating-btn ${existing === g ? 'active' : ''}"
+data-score="${g}" data-stu="${s.id}" data-char="${ch.id}"
+title="${AppConfig.escapeHtml(`${g} — ${AppConfig.getCharacterScorePredicate(g)}`)}">${g}</button>
 `).join('');
 return `
 <div class="rating-row" data-stu="${s.id}" data-char="${ch.id}" data-score="${existing}">
@@ -532,7 +533,7 @@ return `
 </div>
 <div class="rating-detail-box">
 <input type="text" class="rating-short-input" data-stu="${s.id}" data-char="${ch.id}" value="${AppConfig.escapeHtml(teacherShort)}" placeholder="${AppConfig.escapeHtml(placeholderText)}">
-<div class="rating-auto-desc ${previewText ? '' : 'is-empty'}">${previewText ? AppConfig.escapeHtml(previewText) : 'Pilih skor 1–4 untuk membuat deskripsi otomatis.'}</div>
+<div class="rating-auto-desc ${previewText ? '' : 'is-empty'}">${previewText ? AppConfig.escapeHtml(previewText) : 'Pilih predikat A–D untuk membuat deskripsi otomatis.'}</div>
 </div>
 </div>`;
 }).join('');
@@ -554,26 +555,27 @@ ${ratingRows}
 }).join('');
 container.innerHTML = `
 <div class="card assess-guide-card">
-<p class="text-muted assess-guide-text">Ketuk angka untuk memberi nilai: <strong>1</strong> (Perlu Bimbingan) — <strong>4</strong> (Sangat Baik). Deskripsi rapor otomatis terbentuk dari predikat dan aspek karakter atau keterangan singkat opsional, dan tersimpan otomatis.</p>
+<p class="text-muted assess-guide-text">Ketuk huruf untuk memberi predikat: <strong>A</strong> (Sangat Baik) · <strong>B</strong> (Baik) · <strong>C</strong> (Mulai Berkembang) · <strong>D</strong> (Perlu Bimbingan). Deskripsi rapor otomatis terbentuk dari predikat dan aspek karakter atau keterangan singkat opsional, dan tersimpan otomatis.</p>
 </div>
 <div class="card-grid">${studentCards}</div>
 ${GuruPages._obsModal(charArr)}
 `;
-const persistRow = async (row, scoreNum) => {
+const persistRow = async (row, gradeCode) => {
 const stuId = row.dataset.stu;
 const charId = row.dataset.char;
 const ch = charById[charId];
+const normGrade = AppConfig.normalizeCharacterGrade(gradeCode);
 const inp = row.querySelector('.rating-short-input');
 const customShort = inp ? AppConfig.extractCharacterShortDesc(inp.value) : '';
 if (inp && customShort !== inp.value.trim()) inp.value = customShort;
 const descEl = row.querySelector('.rating-auto-desc');
-const preview = getRowPreview(scoreNum, customShort, ch);
+const preview = getRowPreview(normGrade, customShort, ch);
 if (descEl) {
-descEl.textContent = preview || 'Pilih skor 1–4 untuk membuat deskripsi otomatis.';
+descEl.textContent = preview || 'Pilih predikat A–D untuk membuat deskripsi otomatis.';
 descEl.classList.toggle('is-empty', !preview);
 }
-if (!scoreNum) return;
-await DB.saveAssessment(year, sem, stuId, charId, scoreNum, Auth.currentUser.uid, {
+if (!normGrade) return;
+await DB.saveAssessment(year, sem, stuId, charId, normGrade, Auth.currentUser.uid, {
 shortDescription: customShort,
 description: preview
 });
@@ -587,12 +589,12 @@ return;
 const btn = e.target.closest('.rating-btn');
 if (!btn) return;
 const row = btn.closest('.rating-row');
-const scoreNum = parseInt(btn.dataset.score, 10) || 0;
-row.dataset.score = String(scoreNum);
+const gradeCode = AppConfig.normalizeCharacterGrade(btn.dataset.score);
+row.dataset.score = gradeCode;
 btn.parentElement.querySelectorAll('.rating-btn').forEach(b => b.classList.remove('active'));
 btn.classList.add('active');
 try {
-await persistRow(row, scoreNum);
+await persistRow(row, gradeCode);
 } catch (err) {
 }
 };
@@ -600,12 +602,12 @@ container.oninput = (e) => {
 const inp = e.target.closest('.rating-short-input');
 if (!inp) return;
 const row = inp.closest('.rating-row');
-const scoreNum = parseInt(row.dataset.score, 10) || 0;
+const gradeCode = AppConfig.normalizeCharacterGrade(row.dataset.score);
 const ch = charById[row.dataset.char];
 const descEl = row.querySelector('.rating-auto-desc');
-const preview = getRowPreview(scoreNum, AppConfig.extractCharacterShortDesc(inp.value), ch);
+const preview = getRowPreview(gradeCode, AppConfig.extractCharacterShortDesc(inp.value), ch);
 if (descEl) {
-descEl.textContent = preview || 'Pilih skor 1–4 untuk membuat deskripsi otomatis.';
+descEl.textContent = preview || 'Pilih predikat A–D untuk membuat deskripsi otomatis.';
 descEl.classList.toggle('is-empty', !preview);
 }
 };
@@ -613,9 +615,9 @@ container.onchange = async (e) => {
 const inp = e.target.closest('.rating-short-input');
 if (!inp) return;
 const row = inp.closest('.rating-row');
-const scoreNum = parseInt(row.dataset.score, 10) || 0;
+const gradeCode = AppConfig.normalizeCharacterGrade(row.dataset.score);
 try {
-await persistRow(row, scoreNum);
+await persistRow(row, gradeCode);
 } catch (err) {
 }
 };
@@ -1779,7 +1781,7 @@ return `
 </label>
 <div id="eks-fields-${e.id}" class="eks-wali-fields ${selected ? '' : 'hidden'}">
 <div class="form-group eks-grade-score-group">
-<label>Nilai Akhir (A/B/C/D)</label>
+<label>Predikat (A/B/C/D)</label>
 <select id="score-eks-${e.id}" class="wali-eks-score">${GuruPages._renderEkstraGradeOptions(curScore)}</select>
 </div>
 <div class="form-group eks-grade-desc-group">
@@ -1788,7 +1790,7 @@ return `
 </div>
 <div class="eks-desc-preview">
 <span class="eks-desc-preview-label"><i class="ph ph-sparkle"></i> Kalimat Deskripsi Rapor (Otomatis):</span>
-<span class="eks-desc-preview-text ${previewTxt ? '' : 'eks-desc-preview-text--empty'}">${AppConfig.escapeHtml(previewTxt || 'Pilih nilai A/B/C/D dan isi keterangan singkat untuk menghasilkan kalimat rapor otomatis.')}</span>
+<span class="eks-desc-preview-text ${previewTxt ? '' : 'eks-desc-preview-text--empty'}">${AppConfig.escapeHtml(previewTxt || 'Pilih predikat A/B/C/D dan isi keterangan singkat untuk menghasilkan kalimat rapor otomatis.')}</span>
 </div>
 </div>
 </div>
@@ -2022,7 +2024,7 @@ if (formatted) {
 previewEl.textContent = formatted;
 previewEl.classList.remove('eks-desc-preview-text--empty');
 } else {
-previewEl.textContent = 'Pilih nilai A/B/C/D dan isi keterangan singkat untuk menghasilkan kalimat rapor otomatis.';
+previewEl.textContent = 'Pilih predikat A/B/C/D dan isi keterangan singkat untuk menghasilkan kalimat rapor otomatis.';
 previewEl.classList.add('eks-desc-preview-text--empty');
 }
 };
@@ -2092,7 +2094,7 @@ return `
 <h4 class="eks-grade-student-title">${idx + 1}. ${AppConfig.escapeHtml(s.name)}</h4>
 <div class="eks-grade-inputs-row">
 <div class="form-group eks-grade-score-group">
-<label>Nilai Akhir (A/B/C/D)</label>
+<label>Predikat (A/B/C/D)</label>
 <select class="input-score" data-stu="${s.id}">${GuruPages._renderEkstraGradeOptions(curScore)}</select>
 </div>
 <div class="form-group eks-grade-desc-group">
@@ -2102,7 +2104,7 @@ return `
 </div>
 <div class="eks-desc-preview">
 <span class="eks-desc-preview-label"><i class="ph ph-sparkle"></i> Kalimat Deskripsi Rapor (Otomatis):</span>
-<span class="eks-desc-preview-text ${previewTxt ? '' : 'eks-desc-preview-text--empty'}">${AppConfig.escapeHtml(previewTxt || 'Pilih nilai A/B/C/D dan isi keterangan singkat untuk menghasilkan kalimat rapor otomatis.')}</span>
+<span class="eks-desc-preview-text ${previewTxt ? '' : 'eks-desc-preview-text--empty'}">${AppConfig.escapeHtml(previewTxt || 'Pilih predikat A/B/C/D dan isi keterangan singkat untuk menghasilkan kalimat rapor otomatis.')}</span>
 </div>
 </div>
 `;
@@ -4157,7 +4159,7 @@ return `
 <h4 class="eks-grade-student-title">${idx + 1}. ${AppConfig.escapeHtml(s.name)}</h4>
 <div class="eks-grade-inputs-row">
 <div class="form-group eks-grade-score-group">
-<label>Nilai Akhir (A/B/C/D)</label>
+<label>Predikat (A/B/C/D)</label>
 <select class="eks-input-score" data-sid="${s.id}">${GuruPages._renderEkstraGradeOptions(curScore)}</select>
 </div>
 <div class="form-group eks-grade-desc-group">
@@ -4167,7 +4169,7 @@ return `
 </div>
 <div class="eks-desc-preview">
 <span class="eks-desc-preview-label"><i class="ph ph-sparkle"></i> Kalimat Deskripsi Rapor (Otomatis):</span>
-<span class="eks-desc-preview-text ${previewTxt ? '' : 'eks-desc-preview-text--empty'}">${AppConfig.escapeHtml(previewTxt || 'Pilih nilai A/B/C/D dan isi keterangan singkat untuk menghasilkan kalimat rapor otomatis.')}</span>
+<span class="eks-desc-preview-text ${previewTxt ? '' : 'eks-desc-preview-text--empty'}">${AppConfig.escapeHtml(previewTxt || 'Pilih predikat A/B/C/D dan isi keterangan singkat untuk menghasilkan kalimat rapor otomatis.')}</span>
 </div>
 </div>
 `;

@@ -41,6 +41,27 @@
             font-size: 9pt;
             vertical-align: middle;
         }
+        .report-title-header {
+            text-align: center;
+            margin: 0 0 12px 0;
+            padding: 0;
+            page-break-after: avoid;
+        }
+        .report-title-header h1 {
+            margin: 0;
+            font-size: 12.5pt;
+            font-weight: bold;
+            letter-spacing: 0.4px;
+            text-transform: uppercase;
+            line-height: 1.3;
+        }
+        .report-title-sub {
+            margin-top: 2px;
+            font-size: 11pt;
+            font-weight: bold;
+            letter-spacing: 0.3px;
+            line-height: 1.25;
+        }
         .identity-table {
             margin-bottom: 12px;
         }

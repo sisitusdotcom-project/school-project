@@ -198,8 +198,8 @@ const LegerModule = {
       let totalChar = 0;
       let countChar = 0;
       Object.values(charEntries).forEach(c => {
-        const sc = Number(c?.score);
-        if (!isNaN(sc) && sc > 0) {
+        const sc = AppConfig.characterGradeToNumeric(c?.score);
+        if (sc > 0) {
           totalChar += sc;
           countChar++;
         }
@@ -491,7 +491,7 @@ const LegerModule = {
         const val = st.subjectScores[sub.id];
         return `<td class="leger-cell-score ${val === null ? 'empty' : ''}">${val !== null ? val : '-'}</td>`;
       }).join('');
-      const charVal = st.avgChar !== null ? st.avgChar.toFixed(1) : '-';
+      const charVal = st.avgChar !== null ? AppConfig.numericToCharacterGrade(st.avgChar) : '-';
       return `
         <tr class="leger-row" data-id="${st.id}" data-name="${AppConfig.escapeHtml(st.name.toLowerCase())}" data-nis="${AppConfig.escapeHtml(st.nis)}">
           <td class="leger-cell-no">${idx + 1}</td>
