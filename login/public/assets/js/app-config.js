@@ -2237,6 +2237,65 @@ if (sem) params.set('sem', String(sem));
 if (year) params.set('year', String(year));
 return `print.html?${params.toString()}`;
 }
+function normalizeExcelDate(rawVal, fallbackStr = '') {
+if (rawVal === undefined || rawVal === null || rawVal === '') return fallbackStr;
+if (rawVal instanceof Date && !isNaN(rawVal.getTime())) return getLocalDateStr(rawVal);
+if (typeof rawVal === 'number' && !isNaN(rawVal) && rawVal > 20000) {
+if (typeof XLSX !== 'undefined' && XLSX.SSF && typeof XLSX.SSF.parse_date_code === 'function') {
+const d = XLSX.SSF.parse_date_code(rawVal);
+if (d && d.y && d.m && d.d) {
+return `${String(d.y).padStart(4, '0')}-${String(d.m).padStart(2, '0')}-${String(d.d).padStart(2, '0')}`;
+}
+}
+const dt = new Date(Math.round((rawVal - 25569) * 86400 * 1000));
+return isNaN(dt.getTime()) ? fallbackStr : dt.toISOString().slice(0, 10);
+}
+const s = String(rawVal).trim();
+if (!s) return fallbackStr;
+if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+const slashMatch = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+if (slashMatch) {
+return `${slashMatch[3]}-${slashMatch[2].padStart(2, '0')}-${slashMatch[1].padStart(2, '0')}`;
+}
+const isoSlash = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
+if (isoSlash) {
+return `${isoSlash[1]}-${isoSlash[2].padStart(2, '0')}-${isoSlash[3].padStart(2, '0')}`;
+}
+return fallbackStr;
+}
+function exportExcelWorkbook(sheets = [], fileName = 'Export.xlsx') {
+if (typeof XLSX === 'undefined') throw new Error('Library Excel belum dimuat.');
+const wb = XLSX.utils.book_new();
+sheets.forEach((sh) => {
+const ws = XLSX.utils.json_to_sheet(sh.rows || []);
+if (Array.isArray(sh.colWidths) && sh.colWidths.length) ws['!cols'] = sh.colWidths;
+XLSX.utils.book_append_sheet(wb, ws, String(sh.name || 'Data').slice(0, 31));
+});
+XLSX.writeFile(wb, fileName);
+}
+function readExcelSheetRows(file) {
+return new Promise((resolve, reject) => {
+if (typeof XLSX === 'undefined') {
+reject(new Error('Library Excel belum dimuat.'));
+return;
+}
+const reader = new FileReader();
+reader.onload = (evt) => {
+try {
+const data = new Uint8Array(evt.target.result);
+const wb = XLSX.read(data, { type: 'array' });
+const sheetName = wb.SheetNames[0];
+const ws = wb.Sheets[sheetName];
+const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+resolve({ sheetName, rows });
+} catch (err) {
+reject(err);
+}
+};
+reader.onerror = () => reject(new Error('Gagal membaca berkas Excel.'));
+reader.readAsArrayBuffer(file);
+});
+}
 const GTK_LEAVE_TYPES = Object.freeze([
 { key: 'izin_pribadi', label: 'Izin Kepentingan Pribadi (Maks 2 Hari/Bulan)', maxDays: 2, isPersonal: true },
 { key: 'izin_keluar', label: 'Izin Meninggalkan Sekolah Sebelum Waktu', maxDays: 1, isLeavingEarly: true },
@@ -2280,6 +2339,9 @@ getOfficialKopHtml,
 getOfficialKopAoa,
 resolveEmployeeNbm,
 getReportPrintUrl,
+normalizeExcelDate,
+exportExcelWorkbook,
+readExcelSheetRows,
 calculateClassRankings,
 getStudentClassRank,
 formatRupiah,

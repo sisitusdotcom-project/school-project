@@ -524,7 +524,7 @@ const DB = {
     const snap = await db.ref(`ummi_journals/${studentId}`).once('value');
     return snap.val() || {};
   },
-  async saveUmmiJournal(studentId, journalId, data) {
+  async saveUmmiJournal(studentId, journalId, data, opts = {}) {
     if (!isDBReady() || !studentId) return null;
     let key = journalId;
     if (key) {
@@ -541,8 +541,60 @@ const DB = {
         createdAt: firebase.database.ServerValue.TIMESTAMP
       });
     }
-    await this.syncStudentBTQGrade(studentId);
+    if (!opts || !opts.skipSync) {
+      await this.syncStudentBTQGrade(studentId);
+    }
     return key;
+  },
+  async upsertUmmiJournalsBatch(entriesByStudent = {}) {
+    if (!isDBReady() || !entriesByStudent) return { inserted: 0, updated: 0, studentCount: 0 };
+    const studentIds = Object.keys(entriesByStudent).filter(id => Array.isArray(entriesByStudent[id]) && entriesByStudent[id].length > 0);
+    let inserted = 0;
+    let updated = 0;
+    for (const studentId of studentIds) {
+      const existingObj = await this.getUmmiJournals(studentId);
+      const byMeeting = new Map();
+      Object.entries(existingObj || {}).forEach(([k, val]) => {
+        if (!val) return;
+        const mNo = parseInt(val.meetingNo || val.meetingNumber, 10);
+        if (mNo > 0) byMeeting.set(mNo, { id: k, item: val });
+      });
+      const updates = {};
+      entriesByStudent[studentId].forEach((entry) => {
+        const mNo = parseInt(entry.meetingNo, 10);
+        if (!mNo || mNo < 1) return;
+        const existing = byMeeting.get(mNo);
+        if (existing) {
+          const merged = {
+            ...existing.item,
+            ...entry,
+            id: existing.id,
+            meetingNo: mNo,
+            createdAt: existing.item.createdAt || firebase.database.ServerValue.TIMESTAMP,
+            updatedAt: firebase.database.ServerValue.TIMESTAMP
+          };
+          updates[existing.id] = merged;
+          byMeeting.set(mNo, { id: existing.id, item: merged });
+          updated++;
+        } else {
+          const newKey = db.ref(`ummi_journals/${studentId}`).push().key;
+          const record = {
+            ...entry,
+            id: newKey,
+            meetingNo: mNo,
+            createdAt: firebase.database.ServerValue.TIMESTAMP
+          };
+          updates[newKey] = record;
+          byMeeting.set(mNo, { id: newKey, item: record });
+          inserted++;
+        }
+      });
+      if (Object.keys(updates).length) {
+        await db.ref(`ummi_journals/${studentId}`).update(updates);
+        await this.syncStudentBTQGrade(studentId);
+      }
+    }
+    return { inserted, updated, studentCount: studentIds.length };
   },
   async deleteUmmiJournal(studentId, journalId) {
     if (!isDBReady() || !studentId || !journalId) return;

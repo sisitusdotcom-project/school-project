@@ -52,6 +52,31 @@ const UMMI_GRADES = [
   { score: 75, predicate: 'C+', label: '75 = C+ (Salah 4 kali, bisa membetulkan sendiri = Belum boleh dinaikkan/diulangi lagi)', action: 'Belum boleh dinaikkan / diulangi lagi' },
   { score: 70, predicate: 'C', label: '70 = C (Salah 5 kali, bisa membetulkan sendiri = Belum boleh dinaikkan/diulangi lagi)', action: 'Belum boleh dinaikkan / diulangi lagi' }
 ];
+function resolveUmmiLevel(rawLevel = '', fallbackLevel = 'Jilid 1') {
+  const norm = (s) => String(s || '').trim().toLowerCase().replace(/['`’\-\s]+/g, '');
+  const key = norm(rawLevel);
+  if (!key) return fallbackLevel;
+  const matched = UMMI_LEVELS.find(lvl => norm(lvl) === key);
+  return matched || fallbackLevel;
+}
+function resolveUmmiGrade(rawVal) {
+  if (rawVal === undefined || rawVal === null || rawVal === '') return null;
+  const str = String(rawVal).trim().toUpperCase();
+  if (!str) return null;
+  const byPred = UMMI_GRADES.find(g => g.predicate.toUpperCase() === str);
+  if (byPred) return byPred;
+  const num = Number(str.replace(/[^0-9.]/g, ''));
+  if (!num || isNaN(num) || num < 60 || num > 100) return null;
+  const exact = UMMI_GRADES.find(g => g.score === Math.round(num));
+  if (exact) return exact;
+  if (num >= 98) return UMMI_GRADES[0];
+  if (num >= 93) return UMMI_GRADES[1];
+  if (num >= 88) return UMMI_GRADES[2];
+  if (num >= 83) return UMMI_GRADES[3];
+  if (num >= 78) return UMMI_GRADES[4];
+  if (num >= 73) return UMMI_GRADES[5];
+  return UMMI_GRADES[6];
+}
 const QURAN_SURAHS = [
   { no: 1, name: "Al-Fatihah", verses: 7, juz: [1] },
   { no: 2, name: "Al-Baqarah", verses: 286, juz: [1, 2, 3] },
@@ -924,6 +949,18 @@ async renderUmmiClasses(container) {
             <button class="btn btn-primary btn-sm ummi-toolbar-btn" id="btn-quick-req-exam"><i class="ph ph-arrow-circle-up"></i> Ajukan Tes Kenaikan Jilid</button>
           </div>
         </div>
+        <div class="card section-block academic-excel-bar">
+          <div class="academic-excel-info">
+            <strong class="academic-excel-title"><i class="ph ph-file-xls text-success"></i> Kelola Jurnal Ummi via Excel (${AppConfig.escapeHtml(activeCls.name)}):</strong>
+            <span class="text-muted text-sm">Unduh format rombel atau ekspor riwayat, edit Tatap Muka/halaman/nilai di Excel, lalu impor sekaligus.</span>
+          </div>
+          <div class="academic-excel-actions">
+            <button type="button" class="btn btn-outline btn-sm" id="btn-ummi-export-template"><i class="ph ph-file-arrow-down"></i> Unduh Format Input</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-ummi-export-history"><i class="ph ph-clock-counter-clockwise"></i> Ekspor Riwayat Rombel</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-ummi-import-xls"><i class="ph ph-file-arrow-up"></i> Impor Jurnal Excel</button>
+            <input type="file" id="inp-ummi-import-file" accept=".xlsx,.xls,.csv" class="hidden">
+          </div>
+        </div>
         <div class="card section-spacer ummi-student-card">
           <div class="ummi-student-banner">
             <div class="ummi-student-info">
@@ -942,8 +979,8 @@ async renderUmmiClasses(container) {
           <form id="form-add-journal" class="ummi-journal-form">
             <div class="ummi-form-grid">
               <div class="form-group">
-                <label>Tatap Muka Ke- (Otomatis Urut)</label>
-                <input type="number" id="in-meeting" value="${nextMeetingNo}" required readonly class="input-readonly-bold">
+                <label>Tatap Muka Ke- (Otomatis Urut, Bisa Diubah Manual)</label>
+                <input type="number" id="in-meeting" min="1" step="1" value="${nextMeetingNo}" required>
               </div>
               <div class="form-group">
                 <label>Tanggal Belajar</label>
@@ -1040,6 +1077,203 @@ async renderUmmiClasses(container) {
       `;
       document.getElementById('sel-jurnal-cls').onchange = (e) => renderJournalView(e.target.value);
       document.getElementById('sel-jurnal-stu').onchange = (e) => renderJournalView(activeCls.id, e.target.value);
+      const getStudentCurrentLevel = (s) => s.ummiLevel || (activeCls.students[s.id] && activeCls.students[s.id].level) || activeCls.level || 'Jilid 1';
+      const safeClsName = String(activeCls.name || 'Rombel').replace(/[^A-Za-z0-9]+/g, '_');
+      const loadAllClassJournals = async () => {
+        const map = {};
+        await Promise.all(enrolledStudents.map(async (s) => {
+          map[s.id] = (s.id === activeStudent.id) ? journalsObj : await DB.getUmmiJournals(s.id);
+        }));
+        return map;
+      };
+      const btnExportTemplate = document.getElementById('btn-ummi-export-template');
+      if (btnExportTemplate) {
+        btnExportTemplate.onclick = async () => {
+          btnExportTemplate.disabled = true;
+          try {
+            const clsJournals = await loadAllClassJournals();
+            const rows = enrolledStudents.map((s, idx) => {
+              const jArr = DB.toArray(clsJournals[s.id] || {});
+              const nextTm = jArr.length ? (Math.max(...jArr.map(j => Number(j.meetingNo || j.meetingNumber) || 0)) + 1) : 1;
+              return {
+                ID_SANTRI: s.id,
+                NO: idx + 1,
+                NAMA_SANTRI: s.name,
+                KELAS_FORMAL: gradeClassMap[s.classId] || '-',
+                TATAP_MUKA_KE: nextTm,
+                TANGGAL: todayStr,
+                JILID: getStudentCurrentLevel(s),
+                HALAMAN_AYAT: '',
+                MATERI: '',
+                NILAI: '',
+                CATATAN: ''
+              };
+            });
+            const guideRows = [
+              { KOLOM: 'TATAP_MUKA_KE', ATURAN: 'Isi angka bulat >= 1 (contoh: 79 atau 80). Boleh menggandakan baris santri untuk impor beberapa TM sekaligus.' },
+              { KOLOM: 'TANGGAL', ATURAN: 'Format YYYY-MM-DD (contoh: 2026-12-11) atau tanggal Excel.' },
+              { KOLOM: 'JILID', ATURAN: UMMI_LEVELS.join(', ') },
+              { KOLOM: 'NILAI', ATURAN: UMMI_GRADES.map(g => `${g.score} (${g.predicate})`).join(', ') },
+              { KOLOM: 'ANTI_DUPLIKASI', ATURAN: 'Jika ID_SANTRI + TATAP_MUKA_KE sudah pernah tersimpan, data otomatis diperbarui tanpa membuat duplikat.' }
+            ];
+            AppConfig.exportExcelWorkbook([
+              {
+                name: 'Input_Jurnal_Ummi',
+                rows,
+                colWidths: [{ wch: 16 }, { wch: 5 }, { wch: 28 }, { wch: 22 }, { wch: 16 }, { wch: 14 }, { wch: 16 }, { wch: 20 }, { wch: 30 }, { wch: 10 }, { wch: 32 }]
+              },
+              {
+                name: 'Panduan_Isi',
+                rows: guideRows,
+                colWidths: [{ wch: 18 }, { wch: 75 }]
+              }
+            ], `Format_Jurnal_Ummi_${safeClsName}_${todayStr}.xlsx`);
+          } catch (err) {
+            alert(err.message || 'Gagal membuat file format Excel.');
+          } finally {
+            btnExportTemplate.disabled = false;
+          }
+        };
+      }
+      const btnExportHistory = document.getElementById('btn-ummi-export-history');
+      if (btnExportHistory) {
+        btnExportHistory.onclick = async () => {
+          btnExportHistory.disabled = true;
+          try {
+            const clsJournals = await loadAllClassJournals();
+            const rows = [];
+            enrolledStudents.forEach((s) => {
+              const jArr = DB.toArray(clsJournals[s.id] || {}).sort((a, b) => (Number(a.meetingNo || a.meetingNumber) || 0) - (Number(b.meetingNo || b.meetingNumber) || 0));
+              jArr.forEach((j) => {
+                rows.push({
+                  ID_SANTRI: s.id,
+                  NAMA_SANTRI: s.name,
+                  KELAS_FORMAL: gradeClassMap[s.classId] || '-',
+                  TATAP_MUKA_KE: Number(j.meetingNo || j.meetingNumber) || '',
+                  TANGGAL: j.date || '',
+                  JILID: j.level || getStudentCurrentLevel(s),
+                  HALAMAN_AYAT: j.page || j.pageOrAyat || '',
+                  MATERI: j.material || '',
+                  NILAI: Number(j.score) || '',
+                  PREDIKAT: j.predicate || '',
+                  KEPUTUSAN: j.action || '',
+                  DISIMAK_GURU: j.teacherName || '',
+                  DISIMAK_ORTU: j.parentVerified ? `Ya (${j.parentVerifiedBy || 'Orang Tua'})` : 'Belum',
+                  CATATAN: j.note || j.notes || ''
+                });
+              });
+            });
+            if (!rows.length) {
+              alert('Belum ada riwayat tatap muka pada rombel ini untuk diekspor.');
+              return;
+            }
+            AppConfig.exportExcelWorkbook([
+              {
+                name: 'Riwayat_Jurnal_Ummi',
+                rows,
+                colWidths: [{ wch: 16 }, { wch: 28 }, { wch: 22 }, { wch: 16 }, { wch: 14 }, { wch: 16 }, { wch: 20 }, { wch: 30 }, { wch: 10 }, { wch: 10 }, { wch: 28 }, { wch: 22 }, { wch: 16 }, { wch: 32 }]
+              }
+            ], `Riwayat_Jurnal_Ummi_${safeClsName}_${todayStr}.xlsx`);
+          } catch (err) {
+            alert(err.message || 'Gagal mengekspor riwayat Ummi.');
+          } finally {
+            btnExportHistory.disabled = false;
+          }
+        };
+      }
+      const btnImportXls = document.getElementById('btn-ummi-import-xls');
+      const inpImportXls = document.getElementById('inp-ummi-import-file');
+      if (btnImportXls && inpImportXls) {
+        btnImportXls.onclick = () => inpImportXls.click();
+        inpImportXls.onchange = async (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          inpImportXls.value = '';
+          btnImportXls.disabled = true;
+          try {
+            const { rows } = await AppConfig.readExcelSheetRows(file);
+            if (!rows.length) {
+              alert('File Excel kosong atau format tidak terbaca.');
+              return;
+            }
+            const pickField = (row, keys) => {
+              for (const k of keys) {
+                if (row[k] !== undefined && row[k] !== null && String(row[k]).trim() !== '') return row[k];
+              }
+              return '';
+            };
+            const grouped = {};
+            let validCount = 0;
+            let skippedEmpty = 0;
+            const invalidRows = [];
+            rows.forEach((row, idx) => {
+              const rowNo = idx + 2;
+              const rawId = String(pickField(row, ['ID_SANTRI', 'ID_SISWA', 'id_santri', 'id_siswa', 'ID', 'id'])).trim();
+              const rawName = String(pickField(row, ['NAMA_SANTRI', 'NAMA_SISWA', 'NAMA', 'Nama', 'nama_santri'])).trim().toLowerCase();
+              const stu = enrolledStudents.find(s => (rawId && s.id === rawId) || (rawName && s.name.toLowerCase() === rawName));
+              if (!stu) {
+                invalidRows.push(`Baris ${rowNo}: santri tidak terdaftar di rombel ${activeCls.name}`);
+                return;
+              }
+              const rawPage = String(pickField(row, ['HALAMAN_AYAT', 'HALAMAN', 'AYAT', 'halaman_ayat'])).trim();
+              const rawMaterial = String(pickField(row, ['MATERI', 'POKOK_BAHASAN', 'materi'])).trim();
+              const rawScore = pickField(row, ['NILAI', 'SKOR', 'PREDIKAT', 'nilai', 'skor']);
+              const rawNote = String(pickField(row, ['CATATAN', 'KETERANGAN', 'catatan'])).trim();
+              if (!rawPage && !rawMaterial && rawScore === '' && !rawNote) {
+                skippedEmpty++;
+                return;
+              }
+              const meetingNo = parseInt(pickField(row, ['TATAP_MUKA_KE', 'TATAP_MUKA', 'TM', 'tatap_muka_ke']), 10);
+              if (!meetingNo || meetingNo < 1) {
+                invalidRows.push(`Baris ${rowNo} (${stu.name}): Tatap Muka harus angka >= 1`);
+                return;
+              }
+              const gradeObj = resolveUmmiGrade(rawScore);
+              if (!gradeObj) {
+                invalidRows.push(`Baris ${rowNo} (${stu.name}): Nilai "${rawScore}" tidak valid (gunakan 70–100 atau A+ s/d C)`);
+                return;
+              }
+              const rawLevel = pickField(row, ['JILID', 'TINGKAT', 'jilid', 'tingkat']);
+              const resolvedLevel = resolveUmmiLevel(rawLevel, getStudentCurrentLevel(stu));
+              const resolvedDate = AppConfig.normalizeExcelDate(pickField(row, ['TANGGAL', 'tanggal']), todayStr);
+              if (!grouped[stu.id]) grouped[stu.id] = [];
+              grouped[stu.id].push({
+                meetingNo,
+                date: resolvedDate,
+                level: resolvedLevel,
+                page: rawPage || '-',
+                material: rawMaterial || '-',
+                score: gradeObj.score,
+                predicate: gradeObj.predicate,
+                action: gradeObj.action,
+                teacherId: uid,
+                teacherName: Auth.userData?.name || Auth.currentUser?.displayName || 'Guru Ummi',
+                teacherVerified: true,
+                teacherVerifiedAt: Date.now(),
+                parentVerified: false,
+                note: rawNote,
+                ummiClassId: activeCls.id
+              });
+              validCount++;
+            });
+            if (!validCount) {
+              const errSample = invalidRows.slice(0, 5).join('\n');
+              alert(`Tidak ada baris valid untuk diimpor.${errSample ? '\n\nKendala:\n' + errSample : ''}`);
+              return;
+            }
+            const stuTotal = Object.keys(grouped).length;
+            const warnNote = invalidRows.length ? `\n(${invalidRows.length} baris tidak valid dilewati)` : '';
+            if (!confirm(`Siap mengimpor ${validCount} sesi jurnal untuk ${stuTotal} santri ke rombel ${activeCls.name}.${warnNote}\n\nLanjutkan?`)) return;
+            const res = await DB.upsertUmmiJournalsBatch(grouped);
+            alert(`Impor selesai!\n• Sesi baru: ${res.inserted}\n• Sesi diperbarui: ${res.updated}\n• Santri diperbarui & sinkron BTQ: ${res.studentCount}${skippedEmpty ? `\n• Baris kosong dilewati: ${skippedEmpty}` : ''}${invalidRows.length ? `\n• Baris tidak valid dilewati: ${invalidRows.length}` : ''}`);
+            renderJournalView(activeCls.id, activeStudent.id);
+          } catch (err) {
+            alert(err.message || 'Gagal memproses impor Excel.');
+          } finally {
+            btnImportXls.disabled = false;
+          }
+        };
+      }
       document.getElementById('btn-quick-req-exam').onclick = () => {
         const curIdx = UMMI_LEVELS.indexOf(curStudentLevel);
         const nextLvl = (curIdx !== -1 && curIdx < UMMI_LEVELS.length - 1) ? UMMI_LEVELS[curIdx + 1] : curStudentLevel;
@@ -1097,7 +1331,19 @@ async renderUmmiClasses(container) {
         const btn = document.getElementById('btn-save-journal');
         btn.disabled = true;
         btn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Menyimpan Sesi & Menghitung BTQ...';
-        const meetingNo = Number(document.getElementById('in-meeting').value) || nextMeetingNo;
+        const meetingNo = parseInt(document.getElementById('in-meeting').value, 10);
+        if (!meetingNo || meetingNo < 1) {
+          alert('Nomor Tatap Muka harus berupa angka minimal 1.');
+          btn.disabled = false;
+          btn.innerHTML = '<i class="ph ph-floppy-disk"></i> Simpan Sesi & Capaian BTQ';
+          return;
+        }
+        const existingSameTm = journalsArr.find(j => parseInt(j.meetingNo || j.meetingNumber, 10) === meetingNo);
+        if (existingSameTm && !confirm(`Catatan Tatap Muka ke-${meetingNo} untuk ${activeStudent.name} sudah ada. Perbarui data sesi tersebut?`)) {
+          btn.disabled = false;
+          btn.innerHTML = '<i class="ph ph-floppy-disk"></i> Simpan Sesi & Capaian BTQ';
+          return;
+        }
         const dateVal = document.getElementById('in-date').value;
         const lvlVal = document.getElementById('in-level').value;
         const pageVal = document.getElementById('in-page').value.trim();
@@ -1106,20 +1352,20 @@ async renderUmmiClasses(container) {
         const noteVal = document.getElementById('in-note').value.trim();
         const gradeObj = UMMI_GRADES.find(g => g.score === scoreVal) || UMMI_GRADES[0];
         try {
-          await DB.saveUmmiJournal(activeStudent.id, null, {
+          await DB.saveUmmiJournal(activeStudent.id, existingSameTm ? existingSameTm.id : null, {
             meetingNo: meetingNo,
             date: dateVal,
             level: lvlVal,
             page: pageVal,
             material: matVal,
-            score: scoreVal,
+            score: gradeObj.score,
             predicate: gradeObj.predicate,
             action: gradeObj.action,
             teacherId: uid,
             teacherName: Auth.userData?.name || Auth.currentUser?.displayName || 'Guru Ummi',
             teacherVerified: true,
             teacherVerifiedAt: Date.now(),
-            parentVerified: false,
+            parentVerified: existingSameTm ? Boolean(existingSameTm.parentVerified) : false,
             note: noteVal,
             ummiClassId: activeCls.id
           });
