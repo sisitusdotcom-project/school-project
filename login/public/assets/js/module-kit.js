@@ -52,7 +52,7 @@ const ModuleKit = {
       const users = await DB.getAllUsers();
       const out = {};
       Object.entries(users || {}).forEach(([id, u]) => {
-        if (u && (u.role === 'guru' || u.role === 'guruEkskul' || u.role === 'admin' || u.role === 'kepsek' || AppConfig.getRoleAssignments(u).some(a => a.startsWith('GURU_EKSTRA_')))) out[id] = u;
+        if (u && (u.role === 'guru' || u.role === 'guruEkskul' || u.role === 'guruUmmi' || u.role === 'admin' || u.role === 'kepsek' || AppConfig.getRoleAssignments(u).some(a => a.startsWith('GURU_EKSTRA_')))) out[id] = u;
       });
       return out;
     },
@@ -979,6 +979,9 @@ const ModuleKit = {
           gtkField.value = row ? (row.gtkId || uid) : uid;
           gtkField.disabled = true;
         } else {
+          if (!row && def.node === 'personnel/official_travel' && Array.from(gtkField.options).some(o => o.value === uid)) {
+            gtkField.value = uid;
+          }
           gtkField.disabled = false;
         }
       }
@@ -1411,8 +1414,10 @@ const ModuleKit = {
         }
         if (!isApprover && def.fields.some((f) => f.key === 'gtkId')) {
           payload.gtkId = currentRow ? (currentRow.gtkId || uid) : uid;
-          if (refs.teacher && refs.teacher[payload.gtkId]) {
-            payload.gtkIdName = refs.teacher[payload.gtkId];
+          const gField = def.fields.find((f) => f.key === 'gtkId');
+          const gRefMap = refs[gField?.ref || 'gtk'] || refs.gtk || refs.employee || refs.teacher;
+          if (gRefMap && gRefMap[payload.gtkId]) {
+            payload.gtkIdName = gRefMap[payload.gtkId];
           }
         }
         if (!isApprover && def.fields.some((f) => f.key === 'vakasi')) {

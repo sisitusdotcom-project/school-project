@@ -20,6 +20,21 @@
   const FI = [R.FINANCE];
   const CU = [R.CURRICULUM];
   const days = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  const officialTravelFields = [
+    date('date', 'Tanggal Kegiatan', { required: true }),
+    ref('gtkId', 'Nama GTK', 'gtk', { required: true }),
+    t('invitingInstitution', 'Lembaga yang Mengundang', { required: true }),
+    t('location', 'Lokasi Acara', { required: true }),
+    t('eventTheme', 'Tema / Nama Acara', { required: true }),
+    time('departureTime', 'Jam Berangkat', { required: true }),
+    time('returnTime', 'Jam Pulang', { required: true }),
+    sel('transportation', 'Kendaraan', ['Kendaraan Pribadi (Motor)', 'Kendaraan Pribadi (Mobil)', 'Kendaraan Sekolah', 'Transportasi Umum'], { required: true }),
+    file('assignmentLetterUrl', 'Surat Tugas / Perjalanan Dinas', 'official_travel_letters', { required: true, accept: '.pdf,image/*' }),
+    file('activityPhotoUrl', 'Foto Kegiatan di Lokasi', 'official_travel_photos', { required: true, accept: 'image/*' }),
+    sel('status', 'Status Verifikasi Humas', ['Diajukan', 'Disetujui', 'Perlu Revisi', 'Ditolak'], { required: true, default: 'Diajukan' }),
+    money('vakasi', 'Besaran Vakasi (Rp)', { default: 0 }),
+    area('humasFeedback', 'Catatan Verifikasi Humas')
+  ];
   ModuleKit.register({
     '#/finance/bos': {
       node: 'finance/bos', noun: 'Laporan BOS', writeRoles: FI, dateField: 'date',
@@ -1170,21 +1185,7 @@
         { label: 'Disetujui Humas', icon: 'ph-check-circle', tone: 'success', where: { status: 'Disetujui' } },
         { label: 'Total Vakasi', icon: 'ph-wallet', tone: 'success', sum: 'vakasi', money: true }
       ],
-      fields: [
-        date('date', 'Tanggal Kegiatan', { required: true }),
-        ref('gtkId', 'Nama GTK', 'teacher', { required: true }),
-        t('invitingInstitution', 'Lembaga yang Mengundang', { required: true }),
-        t('location', 'Lokasi Acara', { required: true }),
-        t('eventTheme', 'Tema / Nama Acara', { required: true }),
-        time('departureTime', 'Jam Berangkat', { required: true }),
-        time('returnTime', 'Jam Pulang', { required: true }),
-        sel('transportation', 'Kendaraan', ['Kendaraan Pribadi (Motor)', 'Kendaraan Pribadi (Mobil)', 'Kendaraan Sekolah', 'Transportasi Umum'], { required: true }),
-        file('assignmentLetterUrl', 'Surat Tugas / Perjalanan Dinas', 'official_travel_letters', { required: true, accept: '.pdf,image/*' }),
-        file('activityPhotoUrl', 'Foto Kegiatan di Lokasi', 'official_travel_photos', { required: true, accept: 'image/*' }),
-        sel('status', 'Status Verifikasi Humas', ['Diajukan', 'Disetujui', 'Perlu Revisi', 'Ditolak'], { required: true, default: 'Diajukan' }),
-        money('vakasi', 'Besaran Vakasi (Rp)', { default: 0 }),
-        area('humasFeedback', 'Catatan Verifikasi Humas')
-      ]
+      fields: officialTravelFields
     },
     '#/humas/official-travel': {
       node: 'personnel/official_travel', noun: 'Verifikasi Perjalanan Dinas', writeRoles: [R.PERSONNEL, R.ADMIN, R.KEPSEK], dateField: 'date', statusField: 'status',
@@ -1199,21 +1200,7 @@
         { label: 'Disetujui', icon: 'ph-check-circle', tone: 'success', where: { status: 'Disetujui' } },
         { label: 'Total Realisasi Vakasi', icon: 'ph-wallet', tone: 'success', sum: 'vakasi', money: true }
       ],
-      fields: [
-        date('date', 'Tanggal Kegiatan', { required: true }),
-        ref('gtkId', 'Nama GTK', 'teacher', { required: true }),
-        t('invitingInstitution', 'Lembaga yang Mengundang', { required: true }),
-        t('location', 'Lokasi Acara', { required: true }),
-        t('eventTheme', 'Tema / Nama Acara', { required: true }),
-        time('departureTime', 'Jam Berangkat', { required: true }),
-        time('returnTime', 'Jam Pulang', { required: true }),
-        sel('transportation', 'Kendaraan', ['Kendaraan Pribadi (Motor)', 'Kendaraan Pribadi (Mobil)', 'Kendaraan Sekolah', 'Transportasi Umum'], { required: true }),
-        file('assignmentLetterUrl', 'Surat Tugas / Perjalanan Dinas', 'official_travel_letters', { required: true, accept: '.pdf,image/*' }),
-        file('activityPhotoUrl', 'Foto Kegiatan di Lokasi', 'official_travel_photos', { required: true, accept: 'image/*' }),
-        sel('status', 'Status Verifikasi Humas', ['Diajukan', 'Disetujui', 'Perlu Revisi', 'Ditolak'], { required: true, default: 'Diajukan' }),
-        money('vakasi', 'Besaran Vakasi (Rp)', { default: 0 }),
-        area('humasFeedback', 'Catatan Verifikasi Humas')
-      ]
+      fields: officialTravelFields
     },
     '#/finance/student-bills': {
       node: 'finance/student_bills', noun: 'Tagihan & SPP Siswa', writeRoles: FI, allowImport: true, dateField: 'paymentDate', statusField: 'status', badges: { Lunas: 'success', 'Bebas Beasiswa': 'primary', 'Belum Lunas': 'danger' },
