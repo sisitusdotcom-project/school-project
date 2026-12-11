@@ -154,7 +154,7 @@ const App = {
       if (path === '#/facilities' || path.startsWith('#/facilities/') || path.startsWith('#/sarpras/')) return true;
     }
     if (role === AppConfig.ROLES.TENDIK) {
-      const tendikAllowed = ['#/attendance', '#/personnel/leaves', '#/guru/leaves', '#/gtk/leaves', '#/guru/kpi', '#/tendik/performance', '#/tendik/portfolio'];
+      const tendikAllowed = ['#/attendance', '#/personnel/leaves', '#/guru/leaves', '#/gtk/leaves', '#/guru/kpi', '#/tendik/performance', '#/tendik/portfolio', '#/guru/portfolio'];
       if (tendikAllowed.includes(path)) return true;
     }
     if (role === AppConfig.ROLES.KOMITE) {

@@ -575,6 +575,7 @@ const NotificationService = {
       tasks.push(db.ref('guru/portfolio').orderByChild('status').equalTo('Diajukan').once('value').then((s) => {
         setBadge('#/personnel/portfolio', s.numChildren());
         setBadge('#/guru/portfolio', s.numChildren());
+        setBadge('#/tendik/portfolio', s.numChildren());
       }));
     }
     if (isKes) {

@@ -304,7 +304,14 @@
     },
     "guru": {
       ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu')",
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'guru')"
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'guru')",
+      "portfolio": {
+        ".indexOn": [
+          "status"
+        ],
+        ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu')",
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu' && root.child('users').child(auth.uid).child('role').val() !== 'komite')"
+      }
     },
     "facilities": {
       ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu')",

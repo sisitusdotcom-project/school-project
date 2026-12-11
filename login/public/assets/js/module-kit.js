@@ -40,6 +40,14 @@ const ModuleKit = {
       });
       return out;
     },
+    gtk: async () => {
+      const users = await DB.getAllUsers();
+      const out = {};
+      Object.entries(users || {}).forEach(([id, u]) => {
+        if (u && u.role !== 'ortu' && u.role !== 'komite') out[id] = u;
+      });
+      return out;
+    },
     teacher: async () => {
       const users = await DB.getAllUsers();
       const out = {};
@@ -882,6 +890,10 @@ const ModuleKit = {
           ef.disabled = false;
         }
       }
+      const pf = form.querySelector('#mk-f-points');
+      if (pf) {
+        pf.disabled = Boolean(!isApprover && def.approverRoles);
+      }
       const cf = form.querySelector('#mk-f-classId');
       const sfSub = form.querySelector('#mk-f-subjectId');
       if (isSchedule && cf && sfSub) {
@@ -1379,9 +1391,14 @@ const ModuleKit = {
         }
         if (!isApprover && def.fields.some((f) => f.key === 'teacherId')) {
           payload.teacherId = currentRow ? (currentRow.teacherId || uid) : uid;
-          if (refs.teacher && refs.teacher[payload.teacherId]) {
-            payload.teacherIdName = refs.teacher[payload.teacherId];
+          const tField = def.fields.find((f) => f.key === 'teacherId');
+          const tRefMap = refs[tField?.ref || 'teacher'] || refs.teacher;
+          if (tRefMap && tRefMap[payload.teacherId]) {
+            payload.teacherIdName = tRefMap[payload.teacherId];
           }
+        }
+        if (!isApprover && def.fields.some((f) => f.key === 'points') && def.approverRoles) {
+          payload.points = currentRow ? (currentRow.points || 0) : 0;
         }
         if (!isApprover && def.fields.some((f) => f.key === 'reviewerFeedback')) {
           payload.reviewerFeedback = currentRow ? (currentRow.reviewerFeedback || '') : '';

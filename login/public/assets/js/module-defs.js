@@ -163,55 +163,33 @@
         file('document', 'File Bukti Kinerja', 'tendik_performance')
       ]
     },
-    '#/tendik/portfolio': { own: true,
-      node: 'tendik/portfolio', noun: 'Portofolio Tendik', writeRoles: [R.TENDIK, R.PERSONNEL, R.ADMIN, R.KEPSEK], dateField: 'date', statusField: 'status',
-      badges: { ...badges, 'Diajukan': 'warning', 'Disetujui (ACC)': 'success', 'Perlu Revisi': 'danger', 'Ditolak': 'danger' },
-      approverRoles: [R.PERSONNEL, R.KEPSEK],
-      approverUnits: ['WAKA_HUMAS_PERSONALIA', 'STAF_HUMAS_PERSONALIA'],
-      seeAllUnits: ['WAKA_HUMAS_PERSONALIA', 'STAF_HUMAS_PERSONALIA'],
-      subtitle: 'Dokumen pencapaian dan rekam jejak tenaga kependidikan terverifikasi Personalia.',
-      summary: [
-        { label: 'Total Portofolio', icon: 'ph-folder-star', tone: 'primary' },
-        { label: 'Total Poin ACC', icon: 'ph-star', tone: 'info', sum: 'points' },
-        { label: 'Menunggu ACC', icon: 'ph-hourglass', tone: 'warning', where: { status: 'Diajukan' } },
-        { label: 'Disetujui (ACC)', icon: 'ph-check-circle', tone: 'success', where: { status: 'Disetujui (ACC)' } }
-      ],
-      fields: [
-        ref('employeeId', 'Nama Tenaga Kependidikan', 'employee', { required: true }),
-        date('date', 'Tanggal', { required: true }),
-        t('title', 'Judul Portofolio / Dokumen', { required: true }),
-        num('points', 'Poin / Bobot Nilai (Diisi Humas/Personalia)', { default: 0 }),
-        sel('status', 'Status Verifikasi & ACC', ['Diajukan', 'Disetujui (ACC)', 'Perlu Revisi', 'Ditolak'], { required: true, default: 'Diajukan' }),
-        file('document', 'Dokumen Pendukung', 'tendik_portfolio', { required: true }),
-        area('reviewerFeedback', 'Catatan Verifikator / ACC Personalia')
-      ]
-    },
     '#/guru/portfolio': { own: true,
-      node: 'guru/portfolio', noun: 'Portofolio & Rekam Jejak Guru', writeRoles: [R.GURU, R.GURU_EKSKUL, R.GURU_UMMI, R.TENDIK, R.PERSONNEL, R.ADMIN, R.KEPSEK], dateField: 'date', statusField: 'status',
+      node: 'guru/portfolio', noun: 'Portofolio & Kompetensi GTK', writeRoles: [R.GURU, R.GURU_EKSKUL, R.GURU_UMMI, R.TENDIK, R.PERSONNEL, R.ADMIN, R.KEPSEK], dateField: 'date', statusField: 'status',
       badges: { ...badges, 'Diajukan': 'warning', 'Disetujui (ACC)': 'success', 'Perlu Revisi': 'danger', 'Ditolak': 'danger' },
       approverRoles: [R.PERSONNEL, R.KEPSEK],
       approverUnits: ['WAKA_HUMAS_PERSONALIA', 'STAF_HUMAS_PERSONALIA'],
       seeAllUnits: ['WAKA_HUMAS_PERSONALIA', 'STAF_HUMAS_PERSONALIA'],
-      subtitle: 'Pengunggahan berkas pelatihan, workshop, sertifikasi, serta telaah & verifikasi ACC oleh Personalia.',
+      subtitle: 'Unggah berkas pelatihan, workshop, sertifikasi, serta telaah & verifikasi ACC portofolio GTK oleh Personalia.',
       summary: [
         { label: 'Total Portofolio', icon: 'ph-folder-star', tone: 'primary' },
+        { label: 'Total Jam (JP)', icon: 'ph-clock', tone: 'warning', sum: 'hours' },
         { label: 'Total Poin ACC', icon: 'ph-star', tone: 'info', sum: 'points' },
         { label: 'Menunggu ACC', icon: 'ph-hourglass', tone: 'warning', where: { status: 'Diajukan' } },
         { label: 'Disetujui (ACC)', icon: 'ph-check-circle', tone: 'success', where: { status: 'Disetujui (ACC)' } },
         { label: 'Perlu Revisi', icon: 'ph-warning-octagon', tone: 'danger', where: { status: 'Perlu Revisi' } }
       ],
       fields: [
-        ref('teacherId', 'Nama Guru / Pegawai', 'teacher', { required: true }),
+        ref('teacherId', 'Nama Guru / GTK', 'gtk', { required: true }),
         date('date', 'Tanggal Perolehan / Kegiatan', { required: true }),
-        sel('category', 'Kategori', ['Pelatihan & Workshop', 'Sertifikasi Profesi', 'Portofolio Prestasi', 'Karya Inovasi', 'Lainnya'], { required: true, default: 'Pelatihan & Workshop' }),
+        sel('category', 'Kategori', ['Pelatihan & Workshop', 'Sertifikasi Profesi', 'Portofolio Prestasi', 'Karya Inovasi / Publikasi', 'Lainnya'], { required: true, default: 'Pelatihan & Workshop' }),
         t('title', 'Nama Pelatihan / Judul Portofolio', { required: true }),
         t('organizer', 'Lembaga Penyelenggara / Penerbit'),
         num('hours', 'Jumlah Jam (JP)'),
         num('points', 'Poin / Bobot Nilai (Diisi Humas/Personalia)', { default: 0 }),
-        t('certificateNo', 'Nomor Sertifikat / Dokumen'),
+        t('certificateNo', 'Nomor Sertifikat / SK'),
         sel('status', 'Status Verifikasi & ACC', ['Diajukan', 'Disetujui (ACC)', 'Perlu Revisi', 'Ditolak'], { required: true, default: 'Diajukan' }),
-        file('document', 'Dokumen / Berkas Sertifikat', 'guru_portfolio', { required: true }),
-        area('description', 'Keterangan Tambahan'),
+        file('document', 'Berkas Sertifikat / Portofolio', 'guru_portfolio', { accept: '.pdf,image/*' }),
+        area('description', 'Keterangan Capaian & Deskripsi'),
         area('reviewerFeedback', 'Catatan Verifikator / ACC Personalia')
       ]
     },
@@ -538,53 +516,6 @@
         file('document', 'Berkas Surat Peringatan (PDF/Foto)', 'disciplinary_letters'),
         area('reason', 'Uraian Pelanggaran / Alasan Pembinaan', { required: true }),
         area('actionPlan', 'Komitmen Perbaikan / Hasil Pembinaan Personalia')
-      ]
-    },
-    '#/personnel/portfolio': { own: true,
-      node: 'personnel/portfolio', noun: 'Portofolio & Kompetensi', writeRoles: [R.PERSONNEL, R.GURU, R.TENDIK], dateField: 'date', statusField: 'status', badges,
-      approverRoles: [R.PERSONNEL, R.KEPSEK],
-      approverUnits: ['WAKA_HUMAS_PERSONALIA', 'STAF_HUMAS_PERSONALIA'],
-      seeAllUnits: ['WAKA_HUMAS_PERSONALIA', 'STAF_HUMAS_PERSONALIA'],
-      subtitle: 'Riwayat pelatihan, workshop, sertifikasi kompetensi, dan rekam jejak portofolio SDM.',
-      summary: [
-        { label: 'Total Portofolio', icon: 'ph-folder-star', tone: 'primary' },
-        { label: 'Total Jam (JP)', icon: 'ph-clock', tone: 'warning', sum: 'hours' },
-        { label: 'Total Poin ACC', icon: 'ph-star', tone: 'info', sum: 'points' },
-        { label: 'Selesai', icon: 'ph-check-circle', tone: 'success', where: { status: 'Selesai' } }
-      ],
-      fields: [
-        date('date', 'Tanggal Perolehan / Kegiatan', { required: true }),
-        ref('employeeId', 'Pegawai GTK', 'employee', { required: true }),
-        sel('category', 'Kategori', ['Pelatihan & Workshop', 'Sertifikasi Profesi', 'Portofolio Prestasi', 'Karya Inovasi / Publikasi', 'Lainnya'], { required: true, default: 'Pelatihan & Workshop' }),
-        t('title', 'Nama Pelatihan / Judul Portofolio', { required: true }),
-        t('organizer', 'Lembaga Penyelenggara / Penerbit'),
-        num('hours', 'Jumlah Jam (JP)'),
-        num('points', 'Poin / Bobot Nilai', { default: 0 }),
-        t('certificateNo', 'Nomor Sertifikat / SK'),
-        sel('status', 'Status', ['Direncanakan', 'Sedang Berjalan', 'Selesai'], { required: true, default: 'Selesai' }),
-        file('document', 'Berkas Sertifikat / Portofolio', 'personnel_portfolio', { accept: '.pdf,image/*' }),
-        area('description', 'Keterangan Capaian & Deskripsi')
-      ]
-    },
-    '#/personnel/training': { own: true,
-      node: 'personnel/portfolio', noun: 'Portofolio & Kompetensi', writeRoles: [R.PERSONNEL, R.GURU, R.TENDIK], dateField: 'date', statusField: 'status', badges,
-      subtitle: 'Riwayat pelatihan, workshop, sertifikasi kompetensi, dan rekam jejak portofolio SDM.',
-      summary: [
-        { label: 'Total Portofolio', icon: 'ph-folder-star', tone: 'primary' },
-        { label: 'Total Jam (JP)', icon: 'ph-clock', tone: 'warning', sum: 'hours' },
-        { label: 'Selesai', icon: 'ph-check-circle', tone: 'success', where: { status: 'Selesai' } }
-      ],
-      fields: [
-        date('date', 'Tanggal Perolehan / Kegiatan', { required: true }),
-        ref('employeeId', 'Pegawai GTK', 'employee', { required: true }),
-        sel('category', 'Kategori', ['Pelatihan & Workshop', 'Sertifikasi Profesi', 'Portofolio Prestasi', 'Karya Inovasi / Publikasi', 'Lainnya'], { required: true, default: 'Pelatihan & Workshop' }),
-        t('title', 'Nama Pelatihan / Judul Portofolio', { required: true }),
-        t('organizer', 'Lembaga Penyelenggara / Penerbit'),
-        num('hours', 'Jumlah Jam (JP)'),
-        t('certificateNo', 'Nomor Sertifikat / SK'),
-        sel('status', 'Status', ['Direncanakan', 'Sedang Berjalan', 'Selesai'], { required: true, default: 'Selesai' }),
-        file('document', 'Berkas Sertifikat / Portofolio', 'personnel_portfolio', { accept: '.pdf,image/*' }),
-        area('description', 'Keterangan Capaian & Deskripsi')
       ]
     },
     '#/finance/welfare': {
@@ -1312,8 +1243,11 @@
     '#/gtk/leaves': '#/personnel/leaves',
     '#/personnel/employees': '#/personnel/data',
     '#/personnel/warnings': '#/personnel/disciplinary',
-    '#/personnel/portfolios': '#/personnel/portfolio',
-    '#/personnel/competency': '#/personnel/training',
+    '#/tendik/portfolio': '#/guru/portfolio',
+    '#/personnel/portfolio': '#/guru/portfolio',
+    '#/personnel/portfolios': '#/guru/portfolio',
+    '#/personnel/training': '#/guru/portfolio',
+    '#/personnel/competency': '#/guru/portfolio',
     '#/humas/news': '#/personnel/publications',
     '#/humas/complaints': '#/personnel/complaints',
     '#/humas/documents': '#/personnel/documents',
