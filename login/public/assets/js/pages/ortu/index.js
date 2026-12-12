@@ -408,11 +408,23 @@ examBadge = `<div class="panel-callout" style="padding:10px 14px;border-radius:8
 examBadge = `<div class="panel-callout" style="padding:10px 14px;border-radius:8px;margin-bottom:12px;background:var(--bg-panel);border-left:4px solid #ef4444;"><i class="ph ph-warning-circle"></i> Catatan Koordinator: ${AppConfig.escapeHtml(latestExam.decisionNotes || 'Perlu pemantapan di jilid saat ini.')}</div>`;
 }
 }
-const jArr = DB.toArray(ummiJournals || {}).sort((a, b) => (b.meetingNumber || 0) - (a.meetingNumber || 0));
+const jArr = DB.toArray(ummiJournals || {}).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || ((Number(b.meetingNo || b.meetingNumber) || 0) - (Number(a.meetingNo || a.meetingNumber) || 0)));
 const journalRows = jArr.length ? jArr.map(j => {
-const scoreInfo = (window.UMMIPages && UMMIPages.GRADE_PREDICATES && UMMIPages.GRADE_PREDICATES[j.score]) ? UMMIPages.GRADE_PREDICATES[j.score] : { label: j.score || '-', desc: '' };
+const sessMeta = AppConfig.getUmmiSessionMeta ? AppConfig.getUmmiSessionMeta(j) : { key: 'belajar', shortLabel: 'Belajar', label: 'Hadir / Belajar', badgeClass: 'badge-primary' };
+const tmVal = j.meetingNo || j.meetingNumber || '-';
+const pageVal = j.page || j.pageOrAyat || '-';
+const noteVal = j.note || j.notes || '-';
+if (sessMeta.key !== 'belajar') {
+const badgeHtml = `<span class="badge ${sessMeta.badgeClass}">${AppConfig.escapeHtml(sessMeta.shortLabel)}</span>`;
+const matText = j.agendaTitle || j.material || sessMeta.label;
+const subInfo = sessMeta.key === 'agenda_khusus' ? 'Pembelajaran Ummi dilewatkan' : 'Tidak mengikuti KBM Ummi';
+return `<tr><td class="text-center"><strong>${tmVal}</strong></td><td>${AppConfig.escapeHtml(j.date || '-')}</td><td>${badgeHtml}</td><td>${AppConfig.escapeHtml(subInfo)}</td><td><strong>${AppConfig.escapeHtml(matText)}</strong></td><td>${badgeHtml}<div class="text-muted small">${AppConfig.escapeHtml(j.action || sessMeta.label)}</div></td><td><span class="text-muted">${AppConfig.escapeHtml(j.teacherName || 'Guru')}</span></td><td><span class="text-muted small">-</span></td><td class="text-muted small">${AppConfig.escapeHtml(noteVal)}</td></tr>`;
+}
+const predInfo = (window.UMMIPages && UMMIPages.GRADE_PREDICATES && UMMIPages.GRADE_PREDICATES[j.score]) ? UMMIPages.GRADE_PREDICATES[j.score] : null;
+const scoreLabel = j.predicate ? `${j.score || '-'} (${j.predicate})` : ((predInfo && predInfo.label) || j.score || '-');
+const scoreAction = j.action || (predInfo && predInfo.desc) || '';
 const parentAction = j.parentVerified ? `<span class="badge badge-success"><i class="ph ph-check-circle"></i> Disimak (${AppConfig.escapeHtml(j.parentVerifiedBy || 'Orang Tua')})</span>` : `<button type="button" class="btn btn-sm btn-outline btn-verify-ummi" data-student="${student.id}" data-journal="${j.id}"><i class="ph ph-check"></i> Simak di Rumah</button>`;
-return `<tr><td class="text-center"><strong>${j.meetingNumber || '-'}</strong></td><td>${AppConfig.escapeHtml(j.date || '-')}</td><td><span class="badge badge-secondary">${AppConfig.escapeHtml(j.level || '-')}</span></td><td>Hal/Ayat: <strong>${AppConfig.escapeHtml(j.pageOrAyat || '-')}</strong></td><td>${AppConfig.escapeHtml(j.material || '-')}</td><td><span class="badge badge-primary">${AppConfig.escapeHtml(scoreInfo.label || j.score)}</span> <div class="text-muted small">${AppConfig.escapeHtml(scoreInfo.desc || '')}</div></td><td><span class="text-success"><i class="ph ph-user-check"></i> ${AppConfig.escapeHtml(j.teacherName || 'Guru')}</span></td><td>${parentAction}</td><td class="text-muted small">${AppConfig.escapeHtml(j.notes || '-')}</td></tr>`;
+return `<tr><td class="text-center"><strong>${tmVal}</strong></td><td>${AppConfig.escapeHtml(j.date || '-')}</td><td><span class="badge badge-secondary">${AppConfig.escapeHtml(j.level || '-')}</span></td><td>Hal/Ayat: <strong>${AppConfig.escapeHtml(pageVal)}</strong></td><td>${AppConfig.escapeHtml(j.material || '-')}</td><td><span class="badge badge-primary">${AppConfig.escapeHtml(scoreLabel)}</span> <div class="text-muted small">${AppConfig.escapeHtml(scoreAction)}</div></td><td><span class="text-success"><i class="ph ph-user-check"></i> ${AppConfig.escapeHtml(j.teacherName || 'Guru')}</span></td><td>${parentAction}</td><td class="text-muted small">${AppConfig.escapeHtml(noteVal)}</td></tr>`;
 }).join('') : '<tr><td colspan="9" class="text-center text-muted p-3">Belum ada catatan jurnal prestasi Ummi.</td></tr>';
 const achieveListHtml = stuAchievements.length ? stuAchievements.map(ach => {
 const isWin = (ach.participationType || 'Juara') === 'Juara' || (ach.rank && !ach.rank.toLowerCase().includes('partisipan') && !ach.rank.toLowerCase().includes('peserta'));

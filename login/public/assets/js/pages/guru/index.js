@@ -3920,10 +3920,11 @@ const stuCards = enrolledStudents.length ? enrolledStudents.map(s => {
 const className = classMap[s.classId] || s.classId || '-';
 const idLabel = AppConfig.formatStudentIdentity(s.nis, s.nisn);
 return `
-<div class="eks-att-card">
+<div class="eks-att-card" data-stu-card="${s.id}">
 <div class="eks-att-info">
 <p class="eks-att-name">${AppConfig.escapeHtml(s.name)}</p>
 <p class="eks-att-meta">${AppConfig.escapeHtml(className)} · ${idLabel}</p>
+<div class="eks-att-leave-slot" data-leave-slot="${s.id}"></div>
 </div>
 <div class="att-toggle-group" data-stu="${s.id}">
 <button type="button" class="att-btn active-h" data-val="H">H</button>
@@ -3972,9 +3973,14 @@ ${stuCards}
 </div>
 </div>`;
 },
-_openEkstraAttendanceModal(currentEks, enrolledStudents, classMap, container, onSaved) {
+async _openEkstraAttendanceModal(currentEks, enrolledStudents, classMap, container, onSaved) {
 const modal = document.getElementById('modal-add-ekstra-att');
 if (!modal) return;
+const setGroupActive = (group, val) => {
+group.querySelectorAll('.att-btn').forEach(b => b.classList.remove('active-h', 'active-s', 'active-i', 'active-a'));
+const targetBtn = group.querySelector(`.att-btn[data-val="${val}"]`) || group.querySelector('.att-btn[data-val="H"]');
+if (targetBtn) targetBtn.classList.add(`active-${(targetBtn.dataset.val || 'H').toLowerCase()}`);
+};
 const updateSummary = () => {
 let h = 0, i = 0, s = 0, a = 0;
 modal.querySelectorAll('.att-toggle-group').forEach(group => {
@@ -3988,23 +3994,46 @@ else if (val === 'A') a++;
 const el = document.getElementById('summary-att-counts');
 if (el) el.innerText = `Hadir: ${h} | Izin: ${i} | Sakit: ${s} | Alpa: ${a}`;
 };
+const stuIds = enrolledStudents.map(s => s.id);
+const syncLeaveNotices = async (dateStr, resetManual = false) => {
+if (!dateStr || !DB.getStudentAbsenceContextByDate) return;
+const absenceMap = await DB.getStudentAbsenceContextByDate(dateStr, stuIds).catch(() => ({}));
+modal.querySelectorAll('.eks-att-card').forEach(card => {
+const sid = card.dataset.stuCard;
+const slot = card.querySelector('[data-leave-slot]');
+const group = card.querySelector('.att-toggle-group');
+const ctx = absenceMap[sid];
+if (slot) {
+slot.innerHTML = ctx ? `${AppConfig.formatStudentAbsenceBadgeHtml(ctx)}${ctx.reason ? `<span class="text-muted text-xs">${AppConfig.escapeHtml(ctx.reason)}</span>` : ''}` : '';
+}
+if (group && (resetManual || !group.dataset.manual)) {
+if (resetManual) delete group.dataset.manual;
+const defaultVal = (ctx && ctx.isAbsent && ['S', 'I', 'A'].includes(ctx.code)) ? ctx.code : 'H';
+setGroupActive(group, defaultVal);
+}
+});
+updateSummary();
+};
 modal.querySelectorAll('.att-toggle-group').forEach(group => {
+delete group.dataset.manual;
 group.onclick = (ev) => {
 if (ev.target.classList.contains('att-btn')) {
-group.querySelectorAll('.att-btn').forEach(b => b.classList.remove('active-h', 'active-s', 'active-i', 'active-a'));
-const val = ev.target.dataset.val;
-ev.target.classList.add(`active-${val.toLowerCase()}`);
+group.dataset.manual = 'true';
+setGroupActive(group, ev.target.dataset.val);
 updateSummary();
 }
 };
 });
+const dateInput = document.getElementById('input-att-date');
+if (dateInput) {
+dateInput.onchange = () => syncLeaveNotices(dateInput.value, true);
+}
 const btnAll = document.getElementById('btn-att-all-hadir');
 if (btnAll) {
 btnAll.onclick = () => {
 modal.querySelectorAll('.att-toggle-group').forEach(group => {
-group.querySelectorAll('.att-btn').forEach(b => b.classList.remove('active-h', 'active-s', 'active-i', 'active-a'));
-const hBtn = group.querySelector('.att-btn[data-val="H"]');
-if (hBtn) hBtn.classList.add('active-h');
+group.dataset.manual = 'true';
+setGroupActive(group, 'H');
 });
 updateSummary();
 };
@@ -4052,6 +4081,7 @@ if (onSaved) onSaved();
 };
 updateSummary();
 modal.classList.add('active');
+await syncLeaveNotices(dateInput ? dateInput.value : '', true);
 },
 _ekstraAttendanceDetailModal() {
 return `

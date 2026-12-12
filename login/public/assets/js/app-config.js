@@ -2296,6 +2296,24 @@ reader.onerror = () => reject(new Error('Gagal membaca berkas Excel.'));
 reader.readAsArrayBuffer(file);
 });
 }
+const UMMI_SESSION_TYPES = Object.freeze({
+belajar: Object.freeze({ key: 'belajar', label: 'Hadir / Belajar Normal', shortLabel: 'Belajar', badgeClass: 'badge-primary', countsScore: true }),
+izin: Object.freeze({ key: 'izin', label: 'Santri Izin (Tidak Ikut KBM Ummi)', shortLabel: 'Izin', badgeClass: 'badge-warning', countsScore: false }),
+sakit: Object.freeze({ key: 'sakit', label: 'Santri Sakit (Tidak Ikut KBM Ummi)', shortLabel: 'Sakit', badgeClass: 'badge-danger', countsScore: false }),
+alpa: Object.freeze({ key: 'alpa', label: 'Tanpa Keterangan (Alpa)', shortLabel: 'Alpa', badgeClass: 'badge-danger', countsScore: false }),
+agenda_khusus: Object.freeze({ key: 'agenda_khusus', label: 'Agenda Khusus / Tidak Ada KBM Ummi', shortLabel: 'Agenda Khusus', badgeClass: 'badge-info', countsScore: false })
+});
+function getUmmiSessionMeta(journal = {}) {
+const rawType = String((journal && (journal.sessionType || journal.status)) || 'belajar').trim().toLowerCase();
+return UMMI_SESSION_TYPES[rawType] || UMMI_SESSION_TYPES.belajar;
+}
+function formatStudentAbsenceBadgeHtml(ctx) {
+if (!ctx || !ctx.hasNotice || !ctx.summaryText) return '';
+const isDanger = ctx.code === 'S' || ctx.code === 'A';
+const icon = ctx.leave && ctx.leave.status === 'Diajukan' ? 'ph-clock' : 'ph-info';
+const cls = (ctx.leave && ctx.leave.status === 'Diajukan') ? 'badge-warning' : (isDanger ? 'badge-danger' : 'badge-warning');
+return `<span class="badge ${cls} student-att-leave-badge" title="${escapeHtml(ctx.reason || ctx.summaryText)}"><i class="ph ${icon}"></i> ${escapeHtml(ctx.summaryText)}</span>`;
+}
 const GTK_LEAVE_TYPES = Object.freeze([
 { key: 'izin_pribadi', label: 'Izin Kepentingan Pribadi (Maks 2 Hari/Bulan)', maxDays: 2, isPersonal: true },
 { key: 'izin_keluar', label: 'Izin Meninggalkan Sekolah Sebelum Waktu', maxDays: 1, isLeavingEarly: true },
@@ -2342,6 +2360,9 @@ getReportPrintUrl,
 normalizeExcelDate,
 exportExcelWorkbook,
 readExcelSheetRows,
+UMMI_SESSION_TYPES,
+getUmmiSessionMeta,
+formatStudentAbsenceBadgeHtml,
 calculateClassRankings,
 getStudentClassRank,
 formatRupiah,

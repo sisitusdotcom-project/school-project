@@ -906,19 +906,71 @@ async renderUmmiClasses(container) {
         return;
       }
       let activeStudent = enrolledStudents.find(s => s.id === selectedStudentId) || enrolledStudents[0];
-      const studentOpts = enrolledStudents.map(s => `<option value="${s.id}" ${s.id === activeStudent.id ? 'selected' : ''}>${AppConfig.escapeHtml(s.name)} (${gradeClassMap[s.classId] || s.classId || '-'})</option>`).join('');
-      const journalsObj = await DB.getUmmiJournals(activeStudent.id);
-      const journalsArr = DB.toArray(journalsObj).sort((a, b) => (Number(a.meetingNo) || 0) - (Number(b.meetingNo) || 0));
-      const nextMeetingNo = journalsArr.length ? (Math.max(...journalsArr.map(j => Number(j.meetingNo) || 0)) + 1) : 1;
       const todayStr = AppConfig.getLocalDateStr ? AppConfig.getLocalDateStr() : new Date().toISOString().slice(0, 10);
+      const [journalsObj, absenceMap] = await Promise.all([
+        DB.getUmmiJournals(activeStudent.id),
+        DB.getStudentAbsenceContextByDate ? DB.getStudentAbsenceContextByDate(todayStr, enrolledIds).catch(() => ({})) : Promise.resolve({})
+      ]);
+      const studentOpts = enrolledStudents.map(s => {
+        const ab = absenceMap[s.id];
+        const tag = ab && ab.isAbsent ? ` — [${ab.statusLabel || ab.code}]` : (ab && ab.hasNotice ? ' — [Izin Diajukan]' : '');
+        return `<option value="${s.id}" ${s.id === activeStudent.id ? 'selected' : ''}>${AppConfig.escapeHtml(s.name)} (${gradeClassMap[s.classId] || s.classId || '-'})${AppConfig.escapeHtml(tag)}</option>`;
+      }).join('');
+      const activeAbsence = absenceMap[activeStudent.id] || null;
+      const absentStudentsInRombel = enrolledStudents.filter(s => absenceMap[s.id]?.hasNotice);
+      const absenceStripHtml = absentStudentsInRombel.length ? `
+        <div class="ummi-absence-strip" id="ummi-absence-strip">
+          <div class="ummi-absence-title"><i class="ph ph-first-aid text-warning"></i> Pemberitahuan Izin / Ketidakhadiran KBM (${todayStr}):</div>
+          <div class="ummi-absence-chips">
+            ${absentStudentsInRombel.map(s => {
+              const ctx = absenceMap[s.id];
+              return `<button type="button" class="ummi-absence-chip" data-jump-stu="${s.id}"><strong>${AppConfig.escapeHtml(s.name)}</strong> ${AppConfig.formatStudentAbsenceBadgeHtml(ctx)}</button>`;
+            }).join('')}
+          </div>
+        </div>
+      ` : '<div class="ummi-absence-strip hidden" id="ummi-absence-strip"></div>';
+      const journalsArr = DB.toArray(journalsObj).sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || ((Number(a.meetingNo || a.meetingNumber) || 0) - (Number(b.meetingNo || b.meetingNumber) || 0)));
+      const learningArr = journalsArr.filter(j => (!j.sessionType || j.sessionType === 'belajar') && (Number(j.meetingNo || j.meetingNumber) || 0) > 0);
+      const nextMeetingNo = learningArr.length ? (Math.max(...learningArr.map(j => Number(j.meetingNo || j.meetingNumber) || 0)) + 1) : 1;
       const curStudentLevel = activeStudent.ummiLevel || (activeCls.students[activeStudent.id] && activeCls.students[activeStudent.id].level) || activeCls.level || 'Jilid 1';
       const levelOpts = UMMI_LEVELS.map(lvl => `<option value="${lvl}" ${lvl === curStudentLevel ? 'selected' : ''}>${lvl} — ${UMMI_LEVEL_DESCS[lvl] || ''}</option>`).join('');
       const gradeOpts = UMMI_GRADES.map(g => `<option value="${g.score}">${g.label}</option>`).join('');
+      const defaultSessType = (activeAbsence && activeAbsence.isAbsent)
+        ? (activeAbsence.code === 'S' ? 'sakit' : (activeAbsence.code === 'A' ? 'alpa' : 'izin'))
+        : 'belajar';
+      const sessionTypeOpts = Object.values(AppConfig.UMMI_SESSION_TYPES || {
+        belajar: { key: 'belajar', label: 'Hadir / Belajar Normal' },
+        izin: { key: 'izin', label: 'Santri Izin (Tidak Ikut KBM Ummi)' },
+        sakit: { key: 'sakit', label: 'Santri Sakit (Tidak Ikut KBM Ummi)' },
+        alpa: { key: 'alpa', label: 'Tanpa Keterangan (Alpa)' },
+        agenda_khusus: { key: 'agenda_khusus', label: 'Agenda Khusus / Tidak Ada KBM Ummi' }
+      }).map(st => `<option value="${st.key}" ${st.key === defaultSessType ? 'selected' : ''}>${AppConfig.escapeHtml(st.label)}</option>`).join('');
+      const renderJournalActionCell = (jid) => `<td class="action-cell"><button type="button" class="btn btn-outline btn-sm" data-edit-journal="${jid}" title="Edit Jurnal"><i class="ph ph-pencil-simple"></i></button><button type="button" class="btn btn-danger btn-sm" data-del-journal="${jid}" title="Hapus"><i class="ph ph-trash"></i></button></td>`;
       const journalRows = journalsArr.length ? journalsArr.map(j => {
+        const sessMeta = AppConfig.getUmmiSessionMeta ? AppConfig.getUmmiSessionMeta(j) : { key: 'belajar', shortLabel: 'Belajar', label: 'Hadir / Belajar Normal', badgeClass: 'badge-primary' };
+        const tmVal = (Number(j.meetingNo || j.meetingNumber) || 0) > 0 ? (j.meetingNo || j.meetingNumber) : '-';
+        if (sessMeta.key !== 'belajar') {
+          const matText = j.agendaTitle || j.material || sessMeta.label;
+          const ketText = sessMeta.key === 'agenda_khusus' ? 'Pembelajaran Ummi dilewatkan' : 'Tidak mengikuti KBM Ummi';
+          return `
+            <tr>
+              <td class="text-center"><strong>${tmVal}</strong></td>
+              <td>${AppConfig.escapeHtml(j.date || '-')}</td>
+              <td><span class="badge ${sessMeta.badgeClass}">${AppConfig.escapeHtml(sessMeta.shortLabel)}</span></td>
+              <td>${AppConfig.escapeHtml(ketText)}</td>
+              <td><strong>${AppConfig.escapeHtml(matText)}</strong></td>
+              <td><span class="badge ${sessMeta.badgeClass}">${AppConfig.escapeHtml(sessMeta.shortLabel)}</span><br><small class="text-muted">${AppConfig.escapeHtml(j.action || sessMeta.label)}</small></td>
+              <td><span class="badge badge-neutral"><i class="ph ph-user"></i> ${AppConfig.escapeHtml(j.teacherName || 'Ustadz')}</span></td>
+              <td><span class="text-muted">-</span></td>
+              <td>${AppConfig.escapeHtml(j.note || j.notes || '-')}</td>
+              ${renderJournalActionCell(j.id)}
+            </tr>
+          `;
+        }
         const badgeCls = (j.score >= 90) ? 'badge-success' : ((j.score >= 80) ? 'badge-primary' : 'badge-warning');
         return `
           <tr>
-            <td class="text-center"><strong>${j.meetingNo || j.meetingNumber || '-'}</strong></td>
+            <td class="text-center"><strong>${tmVal}</strong></td>
             <td>${AppConfig.escapeHtml(j.date || '-')}</td>
             <td><span class="badge badge-primary">${AppConfig.escapeHtml(j.level || '-')}</span></td>
             <td><strong>${AppConfig.escapeHtml(j.page || j.pageOrAyat || '-')}</strong></td>
@@ -927,9 +979,7 @@ async renderUmmiClasses(container) {
             <td><span class="badge badge-success"><i class="ph ph-check"></i> ${AppConfig.escapeHtml(j.teacherName || 'Ustadz')}</span></td>
             <td>${j.parentVerified ? `<span class="badge badge-success"><i class="ph ph-checks"></i> Disimak (${AppConfig.escapeHtml(j.parentVerifiedBy || 'Orang Tua')})</span>` : '<span class="badge badge-warning">Belum Disimak</span>'}</td>
             <td>${AppConfig.escapeHtml(j.note || j.notes || '-')}</td>
-            <td class="action-cell">
-              <button class="btn btn-danger btn-sm" data-del-journal="${j.id}" title="Hapus"><i class="ph ph-trash"></i></button>
-            </td>
+            ${renderJournalActionCell(j.id)}
           </tr>
         `;
       }).join('') : '<tr><td colspan="10" class="text-center text-muted">Belum ada riwayat tatap muka. Masukkan sesi pembelajaran hari ini pada form di bawah.</td></tr>';
@@ -961,53 +1011,69 @@ async renderUmmiClasses(container) {
             <input type="file" id="inp-ummi-import-file" accept=".xlsx,.xls,.csv" class="hidden">
           </div>
         </div>
+        ${absenceStripHtml}
         <div class="card section-spacer ummi-student-card">
           <div class="ummi-student-banner">
             <div class="ummi-student-info">
               <h3 class="ummi-student-title">${AppConfig.escapeHtml(activeStudent.name)}</h3>
               <p class="ummi-student-meta">Kelas Formal: <strong>${gradeClassMap[activeStudent.classId] || activeStudent.classId || '-'}</strong> · Rombel: <strong>${AppConfig.escapeHtml(activeCls.name)}</strong> · Tingkat Saat Ini: <span class="badge badge-primary">${AppConfig.escapeHtml(curStudentLevel)}</span></p>
+              <div class="ummi-student-leave-wrap" id="ummi-active-leave-wrap">
+                ${activeAbsence ? `${AppConfig.formatStudentAbsenceBadgeHtml(activeAbsence)}${activeAbsence.reason ? `<span class="text-muted text-xs">${AppConfig.escapeHtml(activeAbsence.reason)}</span>` : ''}<span class="text-muted text-xs">(Guru Ummi tetap dapat mengubah status sesi secara manual)</span>` : ''}
+              </div>
             </div>
             <div class="ummi-student-badge-wrap">
-              <span class="badge badge-success ummi-stat-badge"><i class="ph ph-calendar-check"></i> Total ${journalsArr.length} Tatap Muka</span>
+              <span class="badge badge-success ummi-stat-badge"><i class="ph ph-calendar-check"></i> Total ${learningArr.length} Tatap Muka</span>
             </div>
           </div>
         </div>
-        <div class="card section-spacer">
-          <div class="card-header">
-            <h3 class="card-title"><i class="ph ph-plus-circle"></i> Input Sesi Pembelajaran Hari Ini</h3>
+        <div class="card section-spacer" id="ummi-journal-form-card">
+          <div class="card-header ummi-card-header">
+            <h3 class="card-title" id="journal-form-title"><i class="ph ph-plus-circle"></i> Input Sesi Pembelajaran Hari Ini</h3>
+            <button type="button" class="btn btn-outline btn-sm hidden" id="btn-cancel-edit-journal"><i class="ph ph-x"></i> Batal Edit</button>
           </div>
           <form id="form-add-journal" class="ummi-journal-form">
+            <input type="hidden" id="in-journal-id" value="">
             <div class="ummi-form-grid">
               <div class="form-group">
+                <label>Status Kehadiran / Jenis Sesi</label>
+                <select id="in-session-type">${sessionTypeOpts}</select>
+              </div>
+              <div class="form-group" id="group-in-meeting">
                 <label>Tatap Muka Ke- (Otomatis Urut, Bisa Diubah Manual)</label>
                 <input type="number" id="in-meeting" min="1" step="1" value="${nextMeetingNo}" required>
               </div>
               <div class="form-group">
-                <label>Tanggal Belajar</label>
+                <label>Tanggal</label>
                 <input type="date" id="in-date" value="${todayStr}" required>
               </div>
-              <div class="form-group">
+              <div class="form-group" id="group-in-level">
                 <label>Tingkat / Jilid</label>
                 <select id="in-level" required>${levelOpts}</select>
               </div>
-              <div class="form-group">
+              <div class="form-group" id="group-in-page">
                 <label>Halaman / Ayat</label>
                 <input type="text" id="in-page" placeholder="Contoh: Hal. 15 / QS. An-Naba: 1-10" required>
               </div>
             </div>
             <div class="ummi-form-grid-wide">
               <div class="form-group">
-                <label>Materi Pokok Bahasan</label>
+                <label id="lbl-in-material">Materi Pokok Bahasan</label>
                 <input type="text" id="in-material" placeholder="Contoh: Mengenal tanda sukun dan hukum qalqalah" required>
               </div>
-              <div class="form-group">
+              <div class="form-group" id="group-in-score">
                 <label>Nilai & Kualitas Baca (Standar Ummi)</label>
                 <select id="in-score" required>${gradeOpts}</select>
               </div>
             </div>
+            <div class="ummi-agenda-scope hidden" id="in-agenda-scope-box">
+              <label>
+                <input type="checkbox" id="in-agenda-apply-all" checked>
+                <span>Terapkan catatan Agenda Khusus ini ke seluruh santri di rombel ${AppConfig.escapeHtml(activeCls.name)} (${enrolledStudents.length} santri) agar laporan orang tua rapi.</span>
+              </label>
+            </div>
             <div class="form-group ummi-form-note-group">
-              <label>Catatan Kesalahan / Keterangan Belajar di Sekolah</label>
-              <input type="text" id="in-note" placeholder="Contoh: Perhatikan panjang mad thabi\'i pada baris ke-3, fashahah sudah sangat baik.">
+              <label id="lbl-in-note">Catatan Kesalahan / Keterangan Belajar di Sekolah</label>
+              <input type="text" id="in-note" placeholder="Contoh: Perhatikan panjang mad thabi'i pada baris ke-3, fashahah sudah sangat baik.">
             </div>
             <button type="submit" class="btn btn-primary ummi-submit-btn" id="btn-save-journal"><i class="ph ph-floppy-disk"></i> Simpan Sesi &amp; Capaian BTQ</button>
           </form>
@@ -1077,6 +1143,131 @@ async renderUmmiClasses(container) {
       `;
       document.getElementById('sel-jurnal-cls').onchange = (e) => renderJournalView(e.target.value);
       document.getElementById('sel-jurnal-stu').onchange = (e) => renderJournalView(activeCls.id, e.target.value);
+      viewContainer.querySelectorAll('[data-jump-stu]').forEach(btn => {
+        btn.onclick = () => renderJournalView(activeCls.id, btn.dataset.jumpStu);
+      });
+      const sessTypeEl = document.getElementById('in-session-type');
+      const meetingEl = document.getElementById('in-meeting');
+      const dateEl = document.getElementById('in-date');
+      const levelGroupEl = document.getElementById('group-in-level');
+      const pageGroupEl = document.getElementById('group-in-page');
+      const pageEl = document.getElementById('in-page');
+      const matEl = document.getElementById('in-material');
+      const matLblEl = document.getElementById('lbl-in-material');
+      const scoreGroupEl = document.getElementById('group-in-score');
+      const scoreEl = document.getElementById('in-score');
+      const noteEl = document.getElementById('in-note');
+      const noteLblEl = document.getElementById('lbl-in-note');
+      const agendaScopeEl = document.getElementById('in-agenda-scope-box');
+      const saveBtnEl = document.getElementById('btn-save-journal');
+      const editingIdEl = document.getElementById('in-journal-id');
+      const formCardEl = document.getElementById('ummi-journal-form-card');
+      const formTitleEl = document.getElementById('journal-form-title');
+      const cancelEditBtnEl = document.getElementById('btn-cancel-edit-journal');
+      const levelEl = document.getElementById('in-level');
+      const applyAllAgendaEl = document.getElementById('in-agenda-apply-all');
+      let userChangedSessionType = false;
+      const syncJournalFormBySession = (sessType, absenceCtx) => {
+        const isLearning = sessType === 'belajar';
+        const isAgenda = sessType === 'agenda_khusus';
+        const isEditMode = Boolean(editingIdEl && editingIdEl.value.trim());
+        if (meetingEl) {
+          meetingEl.required = isLearning;
+          if (isLearning && !meetingEl.value) meetingEl.value = String(nextMeetingNo);
+          if (!isLearning) meetingEl.value = '';
+        }
+        if (levelGroupEl) levelGroupEl.classList.toggle('hidden', isAgenda);
+        if (pageGroupEl) pageGroupEl.classList.toggle('hidden', !isLearning);
+        if (pageEl) pageEl.required = isLearning;
+        if (scoreGroupEl) scoreGroupEl.classList.toggle('hidden', !isLearning);
+        if (scoreEl) scoreEl.required = isLearning;
+        if (agendaScopeEl) agendaScopeEl.classList.toggle('hidden', !isAgenda);
+        if (matEl && matLblEl) {
+          if (isAgenda) {
+            matLblEl.textContent = 'Nama Agenda / Kegiatan Khusus (Wajib)';
+            matEl.placeholder = 'Contoh: Peringatan Maulid Nabi, Class Meeting, PTS/PAS, Libur Sekolah';
+            matEl.required = true;
+          } else if (!isLearning) {
+            matLblEl.textContent = 'Keterangan Singkat (Opsional)';
+            matEl.placeholder = 'Contoh: Izin sakit / keperluan keluarga';
+            matEl.required = false;
+          } else {
+            matLblEl.textContent = 'Materi Pokok Bahasan';
+            matEl.placeholder = 'Contoh: Mengenal tanda sukun dan hukum qalqalah';
+            matEl.required = true;
+          }
+        }
+        if (noteEl && noteLblEl) {
+          if (!isLearning) {
+            noteLblEl.textContent = isAgenda ? 'Keterangan Agenda untuk Orang Tua (Opsional)' : 'Catatan Alasan / Keterangan Izin';
+            noteEl.placeholder = isAgenda ? 'Contoh: Pembelajaran Ummi dilanjutkan pada hari efektif berikutnya.' : 'Catatan tambahan dari guru atau wali kelas...';
+            if (!isEditMode && !isAgenda && absenceCtx && absenceCtx.reason && !noteEl.value.trim()) {
+              noteEl.value = absenceCtx.reason;
+            }
+          } else {
+            noteLblEl.textContent = 'Catatan Kesalahan / Keterangan Belajar di Sekolah';
+            noteEl.placeholder = 'Contoh: Perhatikan panjang mad thabi\'i pada baris ke-3, fashahah sudah sangat baik.';
+          }
+        }
+        if (saveBtnEl) {
+          if (isEditMode) {
+            saveBtnEl.innerHTML = isAgenda
+              ? '<i class="ph ph-floppy-disk"></i> Simpan Perubahan Agenda'
+              : '<i class="ph ph-floppy-disk"></i> Simpan Perubahan Jurnal';
+          } else {
+            saveBtnEl.innerHTML = isAgenda
+              ? '<i class="ph ph-calendar-blank"></i> Simpan Agenda Khusus'
+              : (!isLearning ? '<i class="ph ph-floppy-disk"></i> Simpan Catatan Ketidakhadiran' : '<i class="ph ph-floppy-disk"></i> Simpan Sesi &amp; Capaian BTQ');
+          }
+        }
+      };
+      const resetJournalEditMode = () => {
+        if (editingIdEl) editingIdEl.value = '';
+        userChangedSessionType = false;
+        if (sessTypeEl) sessTypeEl.value = defaultSessType;
+        if (dateEl) dateEl.value = todayStr;
+        if (meetingEl) meetingEl.value = defaultSessType === 'belajar' ? String(nextMeetingNo) : '';
+        if (levelEl && Array.from(levelEl.options).some(o => o.value === curStudentLevel)) levelEl.value = curStudentLevel;
+        if (pageEl) pageEl.value = '';
+        if (matEl) matEl.value = '';
+        if (scoreEl && scoreEl.options.length) scoreEl.selectedIndex = 0;
+        if (noteEl) noteEl.value = '';
+        if (applyAllAgendaEl) applyAllAgendaEl.checked = true;
+        if (cancelEditBtnEl) cancelEditBtnEl.classList.add('hidden');
+        if (formTitleEl) formTitleEl.innerHTML = '<i class="ph ph-plus-circle"></i> Input Sesi Pembelajaran Hari Ini';
+        syncJournalFormBySession(defaultSessType, activeAbsence);
+        if (dateEl && dateEl.onchange) dateEl.onchange();
+      };
+      if (cancelEditBtnEl) {
+        cancelEditBtnEl.onclick = resetJournalEditMode;
+      }
+      if (sessTypeEl) {
+        sessTypeEl.onchange = () => {
+          userChangedSessionType = true;
+          syncJournalFormBySession(sessTypeEl.value, activeAbsence);
+        };
+        syncJournalFormBySession(sessTypeEl.value, activeAbsence);
+      }
+      if (dateEl) {
+        dateEl.onchange = async () => {
+          if (!DB.getStudentAbsenceContextByDate) return;
+          const newAbsMap = await DB.getStudentAbsenceContextByDate(dateEl.value, enrolledIds).catch(() => ({}));
+          const stuCtx = newAbsMap[activeStudent.id] || null;
+          const leaveWrap = document.getElementById('ummi-active-leave-wrap');
+          if (leaveWrap) {
+            leaveWrap.innerHTML = stuCtx
+              ? `${AppConfig.formatStudentAbsenceBadgeHtml(stuCtx)}${stuCtx.reason ? `<span class="text-muted text-xs">${AppConfig.escapeHtml(stuCtx.reason)}</span>` : ''}<span class="text-muted text-xs">(Guru Ummi tetap dapat mengubah status sesi secara manual)</span>`
+              : '';
+          }
+          if (!userChangedSessionType && sessTypeEl) {
+            const suggested = (stuCtx && stuCtx.isAbsent)
+              ? (stuCtx.code === 'S' ? 'sakit' : (stuCtx.code === 'A' ? 'alpa' : 'izin'))
+              : 'belajar';
+            sessTypeEl.value = suggested;
+            syncJournalFormBySession(suggested, stuCtx);
+          }
+        };
+      }
       const getStudentCurrentLevel = (s) => s.ummiLevel || (activeCls.students[s.id] && activeCls.students[s.id].level) || activeCls.level || 'Jilid 1';
       const safeClsName = String(activeCls.name || 'Rombel').replace(/[^A-Za-z0-9]+/g, '_');
       const loadAllClassJournals = async () => {
@@ -1318,6 +1509,42 @@ async renderUmmiClasses(container) {
           btn.innerHTML = '<i class="ph ph-paper-plane-tilt"></i> Kirim ke Koordinator';
         }
       };
+      viewContainer.querySelectorAll('[data-edit-journal]').forEach(btn => {
+        btn.onclick = () => {
+          const jid = btn.dataset.editJournal;
+          const item = journalsArr.find(j => j.id === jid);
+          if (!item) return;
+          const sessMeta = AppConfig.getUmmiSessionMeta ? AppConfig.getUmmiSessionMeta(item) : { key: item.sessionType || 'belajar' };
+          const sessKey = sessMeta.key || 'belajar';
+          const meetingNoVal = parseInt(item.meetingNo || item.meetingNumber, 10) || 0;
+          const rawPageVal = item.page || item.pageOrAyat || '';
+          if (editingIdEl) editingIdEl.value = item.id;
+          userChangedSessionType = true;
+          if (sessTypeEl) sessTypeEl.value = sessKey;
+          if (dateEl) dateEl.value = item.date || todayStr;
+          if (meetingEl) meetingEl.value = meetingNoVal > 0 ? String(meetingNoVal) : '';
+          if (levelEl) {
+            const targetLevel = (item.level && item.level !== '-') ? item.level : curStudentLevel;
+            if (Array.from(levelEl.options).some(o => o.value === targetLevel)) levelEl.value = targetLevel;
+          }
+          if (pageEl) pageEl.value = (sessKey === 'belajar' ? rawPageVal : (rawPageVal && rawPageVal !== '-' && rawPageVal !== 'Agenda Khusus' ? rawPageVal : ''));
+          if (matEl) matEl.value = item.agendaTitle || item.material || '';
+          if (scoreEl && item.score !== undefined && item.score !== null) {
+            const scoreStr = String(item.score);
+            if (Array.from(scoreEl.options).some(o => o.value === scoreStr)) scoreEl.value = scoreStr;
+          }
+          if (noteEl) noteEl.value = item.note || item.notes || '';
+          if (applyAllAgendaEl) applyAllAgendaEl.checked = false;
+          if (cancelEditBtnEl) cancelEditBtnEl.classList.remove('hidden');
+          if (formTitleEl) {
+            const editLabel = meetingNoVal > 0 ? `TM ke-${meetingNoVal}` : AppConfig.formatDate(item.date || todayStr);
+            formTitleEl.innerHTML = `<i class="ph ph-pencil-simple"></i> Edit Jurnal ${AppConfig.escapeHtml(editLabel)}`;
+          }
+          syncJournalFormBySession(sessKey, null);
+          if (dateEl && dateEl.onchange) dateEl.onchange();
+          if (formCardEl) formCardEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        };
+      });
       viewContainer.querySelectorAll('[data-del-journal]').forEach(btn => {
         btn.onclick = async () => {
           const jid = btn.dataset.delJournal;
@@ -1329,19 +1556,17 @@ async renderUmmiClasses(container) {
       document.getElementById('form-add-journal').onsubmit = async (e) => {
         e.preventDefault();
         const btn = document.getElementById('btn-save-journal');
-        btn.disabled = true;
-        btn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Menyimpan Sesi & Menghitung BTQ...';
-        const meetingNo = parseInt(document.getElementById('in-meeting').value, 10);
-        if (!meetingNo || meetingNo < 1) {
+        const editingId = (editingIdEl?.value || '').trim();
+        const editingJournal = editingId ? journalsArr.find(j => j.id === editingId) : null;
+        const sessType = (document.getElementById('in-session-type')?.value || 'belajar').trim();
+        const sessMeta = AppConfig.getUmmiSessionMeta ? AppConfig.getUmmiSessionMeta({ sessionType: sessType }) : { key: sessType, label: sessType };
+        const isLearning = sessType === 'belajar';
+        const isAgenda = sessType === 'agenda_khusus';
+        const applyAllAgenda = isAgenda && Boolean(document.getElementById('in-agenda-apply-all')?.checked);
+        const rawMeeting = parseInt(document.getElementById('in-meeting').value, 10);
+        const meetingNo = isLearning ? rawMeeting : (rawMeeting > 0 ? rawMeeting : 0);
+        if (isLearning && (!meetingNo || meetingNo < 1)) {
           alert('Nomor Tatap Muka harus berupa angka minimal 1.');
-          btn.disabled = false;
-          btn.innerHTML = '<i class="ph ph-floppy-disk"></i> Simpan Sesi & Capaian BTQ';
-          return;
-        }
-        const existingSameTm = journalsArr.find(j => parseInt(j.meetingNo || j.meetingNumber, 10) === meetingNo);
-        if (existingSameTm && !confirm(`Catatan Tatap Muka ke-${meetingNo} untuk ${activeStudent.name} sudah ada. Perbarui data sesi tersebut?`)) {
-          btn.disabled = false;
-          btn.innerHTML = '<i class="ph ph-floppy-disk"></i> Simpan Sesi & Capaian BTQ';
           return;
         }
         const dateVal = document.getElementById('in-date').value;
@@ -1350,30 +1575,96 @@ async renderUmmiClasses(container) {
         const matVal = document.getElementById('in-material').value.trim();
         const scoreVal = Number(document.getElementById('in-score').value);
         const noteVal = document.getElementById('in-note').value.trim();
-        const gradeObj = UMMI_GRADES.find(g => g.score === scoreVal) || UMMI_GRADES[0];
+        if (isAgenda && !matVal) {
+          alert('Nama Agenda / Kegiatan Khusus wajib diisi.');
+          return;
+        }
+        const existingSameTm = meetingNo > 0 ? journalsArr.find(j => parseInt(j.meetingNo || j.meetingNumber, 10) === meetingNo) : null;
+        if (!editingId && existingSameTm && !confirm(`Catatan Tatap Muka ke-${meetingNo} untuk ${activeStudent.name} sudah ada. Perbarui data sesi tersebut?`)) {
+          return;
+        }
+        if (editingId && existingSameTm && existingSameTm.id !== editingId && !confirm(`Nomor Tatap Muka ke-${meetingNo} sudah digunakan oleh sesi lain. Tetap gunakan nomor tersebut pada jurnal yang diedit?`)) {
+          return;
+        }
+        btn.disabled = true;
+        btn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Menyimpan...';
+        const teacherNameVal = Auth.userData?.name || Auth.currentUser?.displayName || 'Guru Ummi';
+        const buildTeacherAndParentFields = (existingRec) => ({
+          teacherId: uid,
+          teacherName: teacherNameVal,
+          teacherVerified: true,
+          teacherVerifiedAt: Date.now(),
+          parentVerified: existingRec ? Boolean(existingRec.parentVerified) : false,
+          ...(existingRec?.parentVerifiedBy ? { parentVerifiedBy: existingRec.parentVerifiedBy } : {}),
+          ...(existingRec?.parentVerifiedAt ? { parentVerifiedAt: existingRec.parentVerifiedAt } : {})
+        });
         try {
-          await DB.saveUmmiJournal(activeStudent.id, existingSameTm ? existingSameTm.id : null, {
-            meetingNo: meetingNo,
-            date: dateVal,
-            level: lvlVal,
-            page: pageVal,
-            material: matVal,
-            score: gradeObj.score,
-            predicate: gradeObj.predicate,
-            action: gradeObj.action,
-            teacherId: uid,
-            teacherName: Auth.userData?.name || Auth.currentUser?.displayName || 'Guru Ummi',
-            teacherVerified: true,
-            teacherVerifiedAt: Date.now(),
-            parentVerified: existingSameTm ? Boolean(existingSameTm.parentVerified) : false,
-            note: noteVal,
-            ummiClassId: activeCls.id
-          });
+          if (applyAllAgenda) {
+            await Promise.all(enrolledStudents.map(async (stu) => {
+              const stuJournalsObj = stu.id === activeStudent.id ? journalsObj : await DB.getUmmiJournals(stu.id);
+              const stuJournalsArr = DB.toArray(stuJournalsObj);
+              const existingAgenda = (stu.id === activeStudent.id && editingJournal && editingJournal.sessionType === 'agenda_khusus')
+                ? editingJournal
+                : stuJournalsArr.find(j => j.sessionType === 'agenda_khusus' && j.date === dateVal);
+              await DB.saveUmmiJournal(stu.id, existingAgenda ? existingAgenda.id : null, {
+                sessionType: 'agenda_khusus',
+                meetingNo: 0,
+                date: dateVal,
+                level: '-',
+                page: 'Agenda Khusus',
+                material: matVal,
+                agendaTitle: matVal,
+                score: 0,
+                predicate: '',
+                action: 'Pembelajaran Ummi dilewatkan',
+                ...buildTeacherAndParentFields(existingAgenda),
+                note: noteVal,
+                ummiClassId: activeCls.id
+              }, { skipSync: true });
+            }));
+            alert(`Agenda khusus "${matVal}" berhasil dicatat untuk ${enrolledStudents.length} santri di rombel ${activeCls.name}.`);
+          } else if (!isLearning) {
+            const existingSameDateStatus = !editingId ? journalsArr.find(j => j.sessionType === sessType && j.date === dateVal && (!meetingNo || (Number(j.meetingNo) || 0) === meetingNo)) : null;
+            const targetRec = editingJournal || existingSameTm || existingSameDateStatus;
+            const wasLearningRecord = Boolean(editingJournal && ((Number(editingJournal.score) || 0) > 0 || (editingJournal.sessionType || 'belajar') === 'belajar'));
+            await DB.saveUmmiJournal(activeStudent.id, targetRec?.id || null, {
+              sessionType: sessType,
+              meetingNo: meetingNo,
+              date: dateVal,
+              level: isAgenda ? '-' : lvlVal,
+              page: pageVal || (isAgenda ? 'Agenda Khusus' : '-'),
+              material: matVal || sessMeta.label,
+              agendaTitle: isAgenda ? matVal : '',
+              score: 0,
+              predicate: '',
+              action: isAgenda ? 'Pembelajaran Ummi dilewatkan' : sessMeta.label,
+              ...buildTeacherAndParentFields(targetRec),
+              note: noteVal,
+              ummiClassId: activeCls.id
+            }, { skipSync: !(existingSameTm || wasLearningRecord) });
+          } else {
+            const gradeObj = UMMI_GRADES.find(g => g.score === scoreVal) || UMMI_GRADES[0];
+            const targetRec = editingJournal || existingSameTm;
+            await DB.saveUmmiJournal(activeStudent.id, targetRec ? targetRec.id : null, {
+              sessionType: 'belajar',
+              meetingNo: meetingNo,
+              date: dateVal,
+              level: lvlVal,
+              page: pageVal,
+              material: matVal,
+              score: gradeObj.score,
+              predicate: gradeObj.predicate,
+              action: gradeObj.action,
+              ...buildTeacherAndParentFields(targetRec),
+              note: noteVal,
+              ummiClassId: activeCls.id
+            });
+          }
           renderJournalView(activeCls.id, activeStudent.id);
         } catch (err) {
           alert(err.message || 'Gagal menyimpan jurnal.');
           btn.disabled = false;
-          btn.innerHTML = '<i class="ph ph-floppy-disk"></i> Simpan Sesi & Capaian BTQ';
+          syncJournalFormBySession(sessType, activeAbsence);
         }
       };
       if (typeof FeatureGuides !== 'undefined') {
@@ -1959,6 +2250,7 @@ async renderUmmiClasses(container) {
                 <div class="form-group form-col">
                   <label>Pilih Santri *</label>
                   <select id="tahfidz-entry-student" required class="form-input"></select>
+                  <div class="ummi-student-leave-wrap" id="tahfidz-leave-notice"></div>
                 </div>
               </div>
               <div class="form-row">
@@ -2436,6 +2728,21 @@ async renderUmmiClasses(container) {
         updateTasmiVisibility();
       }
       App.openModal('modal-tahfidz-entry');
+      const syncTahfidzLeaveNotice = async () => {
+        const noticeEl = document.getElementById('tahfidz-leave-notice');
+        const stuIdVal = document.getElementById('tahfidz-entry-student')?.value;
+        const dateVal = inputDate?.value;
+        if (!noticeEl || !stuIdVal || !dateVal || !DB.getStudentAbsenceContextByDate) {
+          if (noticeEl) noticeEl.innerHTML = '';
+          return;
+        }
+        const map = await DB.getStudentAbsenceContextByDate(dateVal, [stuIdVal]).catch(() => ({}));
+        const ctx = map[stuIdVal];
+        noticeEl.innerHTML = ctx ? `${AppConfig.formatStudentAbsenceBadgeHtml(ctx)}${ctx.reason ? `<span class="text-muted text-xs">${AppConfig.escapeHtml(ctx.reason)}</span>` : ''}` : '';
+      };
+      if (selStuModal) selStuModal.onchange = syncTahfidzLeaveNotice;
+      if (inputDate) inputDate.onchange = syncTahfidzLeaveNotice;
+      syncTahfidzLeaveNotice();
     };
     const selType = container.querySelector('#sel-tahfidz-type');
     if (selType) {

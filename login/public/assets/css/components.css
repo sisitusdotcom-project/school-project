@@ -2553,6 +2553,15 @@ padding: 14px;
 .eks-att-info{display:flex;flex-direction:column;gap:2px;flex:1;min-width:180px;}
 .eks-att-name{font-weight:600;font-size:14px;margin:0;}
 .eks-att-meta{font-size:12px;color:var(--text-muted);margin:0;}
+.eks-att-leave-slot{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px;}
+.ummi-absence-strip{margin-bottom:14px;padding:10px 14px;border-radius:8px;border:1px solid var(--border-color);background:var(--bg-subtle,#f8fafc);display:flex;flex-direction:column;gap:8px;}
+.ummi-absence-title{font-size:12.5px;font-weight:700;color:var(--text-main);display:flex;align-items:center;gap:6px;}
+.ummi-absence-chips{display:flex;flex-wrap:wrap;gap:6px;}
+.ummi-absence-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:99px;border:1px solid var(--border-color);background:var(--bg-card,#fff);font-size:12px;cursor:pointer;color:var(--text-main);}
+.ummi-absence-chip:hover{border-color:var(--primary);}
+.ummi-student-leave-wrap{margin-top:6px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;}
+.ummi-agenda-scope{margin-top:10px;padding:10px 12px;border-radius:8px;border:1px dashed var(--primary);background:var(--bg-subtle,#f8fafc);}
+.ummi-agenda-scope label{display:flex;align-items:center;gap:8px;margin:0;font-size:13px;font-weight:600;cursor:pointer;}
 .eks-detail-table{width:100%;border-collapse:collapse;margin-top:12px;}
 .eks-detail-table th,.eks-detail-table td{padding:8px 10px;border-bottom:1px solid var(--border-color);font-size:13px;text-align:left;}
 .eks-detail-table th{background:#f8fafc;font-weight:600;}

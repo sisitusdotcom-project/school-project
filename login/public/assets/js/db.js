@@ -310,6 +310,84 @@ const DB = {
   async getDailyStudentAttendanceByDate(dateStr) {
     return this._readCollection(`student_attendance_daily/${dateStr}`, {});
   },
+  async getStudentAbsenceContextByDate(dateStr, studentIds = null) {
+    if (!isDBReady() || !dateStr) return {};
+    const targetSet = Array.isArray(studentIds) && studentIds.length ? new Set(studentIds) : null;
+    const [leavesRaw, dailyByClass] = await Promise.all([
+      this._readCollection('student_affairs/leaves', {}).catch(() => ({})),
+      this.getDailyStudentAttendanceByDate(dateStr).catch(() => ({}))
+    ]);
+    const dailyMap = {};
+    Object.values(dailyByClass || {}).forEach((clsAtt) => {
+      if (!clsAtt || typeof clsAtt !== 'object') return;
+      Object.entries(clsAtt).forEach(([sid, code]) => {
+        if (!targetSet || targetSet.has(sid)) dailyMap[sid] = code;
+      });
+    });
+    const leaveMap = {};
+    Object.entries(leavesRaw || {}).forEach(([id, l]) => {
+      if (!l || !l.studentId) return;
+      if (targetSet && !targetSet.has(l.studentId)) return;
+      const start = String(l.startDate || '').trim();
+      const end = String(l.endDate || l.startDate || '').trim();
+      if (!start || start > dateStr || end < dateStr) return;
+      if (l.status === 'Ditolak') return;
+      const prev = leaveMap[l.studentId];
+      if (!prev || (l.status === 'Disetujui' && prev.status !== 'Disetujui')) {
+        leaveMap[l.studentId] = { id, ...l };
+      }
+    });
+    const allIds = new Set([...Object.keys(dailyMap), ...Object.keys(leaveMap)]);
+    const codeLabel = { H: 'Hadir', S: 'Sakit', I: 'Izin', A: 'Alpa' };
+    const result = {};
+    allIds.forEach((sid) => {
+      const dailyCode = dailyMap[sid] || '';
+      const leave = leaveMap[sid] || null;
+      let code = '';
+      let isAbsent = false;
+      let hasNotice = false;
+      let summaryText = '';
+      if (dailyCode && dailyCode !== 'H') {
+        code = dailyCode;
+        isAbsent = true;
+        hasNotice = true;
+        summaryText = leave
+          ? `${codeLabel[dailyCode] || dailyCode} KBM (${leave.type || codeLabel[dailyCode]}${leave.status ? ` · ${leave.status}` : ''})`
+          : `Absen KBM: ${codeLabel[dailyCode] || dailyCode}`;
+      } else if (leave) {
+        const leaveCode = leave.type === 'Sakit' ? 'S' : 'I';
+        if (dailyCode === 'H') {
+          code = 'H';
+          isAbsent = false;
+          hasNotice = true;
+          summaryText = `Catatan Izin (${leave.type || 'Izin'} · ${leave.status || 'Diajukan'}), ditandai Hadir di KBM`;
+        } else if (leave.status === 'Disetujui') {
+          code = leaveCode;
+          isAbsent = true;
+          hasNotice = true;
+          summaryText = `Izin KBM: ${leave.type || 'Izin'} (Disetujui)`;
+        } else {
+          code = leaveCode;
+          isAbsent = false;
+          hasNotice = true;
+          summaryText = `Izin Diajukan: ${leave.type || 'Izin'}`;
+        }
+      }
+      if (hasNotice) {
+        result[sid] = {
+          code,
+          statusLabel: codeLabel[code] || (leave ? (leave.type || 'Izin') : ''),
+          dailyCode,
+          leave,
+          isAbsent,
+          hasNotice,
+          reason: (leave && leave.reason) || '',
+          summaryText
+        };
+      }
+    });
+    return result;
+  },
   async saveDailyStudentAttendance(dateStr, classId, data) {
     if (!isDBReady()) return;
     if (typeof Auth !== 'undefined' && Auth.currentUser && !this._currentUserIsAdmin()) {
@@ -737,10 +815,15 @@ const DB = {
     const snap = await db.ref(`ummi_journals/${studentId}`).once('value');
     const journals = this.toArray(snap.val() || {});
     if (!journals.length) return;
-    const scores = journals.map(j => Number(j.score) || 0).filter(s => s > 0);
+    const learningJournals = journals.filter((j) => {
+      const st = String((j && (j.sessionType || j.status)) || 'belajar').trim().toLowerCase();
+      return st === 'belajar' && (Number(j.score) || 0) > 0;
+    });
+    if (!learningJournals.length) return;
+    const scores = learningJournals.map(j => Number(j.score) || 0).filter(s => s > 0);
     if (!scores.length) return;
     const avgScore = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
-    const sorted = journals.sort((a, b) => (Number(b.meetingNo) || 0) - (Number(a.meetingNo) || 0));
+    const sorted = learningJournals.sort((a, b) => (Number(b.meetingNo || b.meetingNumber) || 0) - (Number(a.meetingNo || a.meetingNumber) || 0));
     const latest = sorted[0];
     const compDesc = `Ananda telah mencapai pembelajaran metode Ummi pada tingkat ${latest.level || 'Ummi'} (terakhir pada ${latest.page || 'halaman awal'}). Menunjukkan kualitas bacaan yang baik dan aktif dalam bimbingan tatap muka Al-Qur'an.`;
     await this.saveAcademicGrade(year, sem, studentId, 'SUB_BTQ', {
