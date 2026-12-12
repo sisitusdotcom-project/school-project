@@ -331,31 +331,31 @@
     },
     "ekstra": {
       ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu')",
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'guru')"
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu' && root.child('users').child(auth.uid).child('role').val() !== 'komite')"
     },
     "ummi_tasmi_schedules": {
       ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu')",
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'guru')"
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu' && root.child('users').child(auth.uid).child('role').val() !== 'komite')"
     },
     "ummi_progress": {
       ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu')",
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'guru')"
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu' && root.child('users').child(auth.uid).child('role').val() !== 'komite')"
     },
     "ummi_tahfidz": {
       ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu')",
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'guru')"
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu' && root.child('users').child(auth.uid).child('role').val() !== 'komite')"
     },
     "ummi_tasmi_results": {
       ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu')",
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'guru')"
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu' && root.child('users').child(auth.uid).child('role').val() !== 'komite')"
     },
     "english_classes": {
       ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu')",
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'guru')"
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu' && root.child('users').child(auth.uid).child('role').val() !== 'komite')"
     },
     "english_progress": {
       ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu')",
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'guru')"
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu' && root.child('users').child(auth.uid).child('role').val() !== 'komite')"
     },
     "it_admin": {
       ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu')",
