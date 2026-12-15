@@ -68,7 +68,10 @@ const DB = {
     if (data.appeal_reviewed_at) payload.appeal_reviewed_at = data.appeal_reviewed_at;
     if (data.appealReviewedAt) payload.appeal_reviewed_at = data.appealReviewedAt;
     if (data.attendance_type) payload.attendance_type = data.attendance_type;
-    if (data.activity_name) payload.activity_name = data.activity_name;
+    if (data.activity_name && data.attendance_type !== 'daily') payload.activity_name = data.activity_name;
+    if (data.client_action_timestamp) payload.client_action_timestamp = data.client_action_timestamp;
+    if (data.accuracy !== undefined && data.accuracy !== null) payload.accuracy = Number(data.accuracy);
+    if (data.submission_source) payload.submission_source = data.submission_source;
     return payload;
   },
   _serializeStudentAttendance(data = {}) {

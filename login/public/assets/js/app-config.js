@@ -644,7 +644,9 @@ const daySched = groupSched[dayKey] || defGroup[dayKey] || {};
 const isOff = daySched.isOff === true;
 const isOptional = daySched.isOptional === true;
 const isCustom = daySched.isCustom === true || daySched.status === 'custom' || (!isOff && (dayKey === 'sabtu' || dayKey === 'minggu'));
-const customActivity = daySched.customActivity || (dayKey === 'sabtu' ? 'Kajian Rutin GTK' : (dayKey === 'minggu' ? 'Pelatihan & Pembinaan GTK' : 'Kegiatan Khusus'));
+const customActivity = isCustom
+? (daySched.customActivity || (dayKey === 'sabtu' ? 'Kajian Rutin GTK' : (dayKey === 'minggu' ? 'Pelatihan & Pembinaan GTK' : 'Kegiatan Khusus')))
+: '';
 const noLatePenalty = daySched.noLatePenalty === true || (isOptional && isUmmi);
 let label = '';
 if (isOff) {
@@ -734,6 +736,12 @@ nowWib
 return { allowed: true, reason: '', code: 'OK', startStr: outStartStr, nowWib };
 }
 return { allowed: true, reason: '', code: 'OK', startStr: '', nowWib };
+}
+function isCustomAttendanceRecord(rec = null) {
+if (!rec || typeof rec !== 'object') return false;
+if (rec.attendance_type === 'custom') return true;
+if (rec.attendance_type === 'daily') return false;
+return Boolean(rec.activity_name && rec.activity_name !== 'Kegiatan Khusus');
 }
 function isAttendanceLate(timeIn, sched, attRecord = null) {
 if (!timeIn || !sched) return false;
@@ -2416,6 +2424,7 @@ getLocalDateStr,
 getTodayDateStr: getLocalDateStr,
 getLocalMonthStr,
 getAttendanceSchedule,
+isCustomAttendanceRecord,
 isAttendanceLate,
 validateAttendanceWindow,
 TAHFIDZ_ENTRY_TYPES,

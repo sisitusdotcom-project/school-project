@@ -2680,7 +2680,7 @@ filteredHist = fullHist.filter((h) => h.date >= gradeResult.startDateStr && h.da
 }
 const displayList = filteredHist.length > 0 ? filteredHist : fullHist;
 const rowsHtml = displayList.map((h) => {
-const isCustomAtt = h.attendance_type === 'custom' || !!h.activity_name;
+const isCustomAtt = AppConfig.isCustomAttendanceRecord ? AppConfig.isCustomAttendanceRecord(h) : (h.attendance_type === 'custom');
 const typeBadge = isCustomAtt ? `<div class="att-type-tag badge-info">Custom: ${AppConfig.escapeHtml(h.activity_name || 'Kajian/Pelatihan')}</div>` : '';
 const isLate = AppConfig.isAttendanceLate ? AppConfig.isAttendanceLate(h.time_in, sched, h) : (h.time_in > (sched.inEnd || '06:45'));
 let statusBadge = '<span class="badge badge-warning">Terlambat</span>';
@@ -2958,7 +2958,7 @@ isUmmi,
 roleGroup: isUmmi ? 'ummi' : 'gtk',
 lateReason: lateReasonVal,
 attendanceType: currentSchedule?.isCustom ? 'custom' : 'daily',
-activityName: currentSchedule?.customActivity || '',
+activityName: currentSchedule?.isCustom ? (currentSchedule?.customActivity || '') : '',
 clientTimestamp: actionIso,
 actionTimeStr: actionTimeStr
 });
