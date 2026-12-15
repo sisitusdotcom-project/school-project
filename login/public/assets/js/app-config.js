@@ -1611,33 +1611,33 @@
         };
     }
     const ATTENDANCE_MOTIVATIONS = Object.freeze([
-        { text: 'Setiap senyuman dan ketulusan yang Anda hadirkan hari ini adalah investasi masa depan generasi bangsa.', author: 'Motivasi', category: 'Semangat', target: 'in' },
-        { text: 'Hidup-hidupilah Muhammadiyah, jangan cari penghidupan di Muhammadiyah.', author: 'KH. Ahmad Dahlan', category: 'Kutipan Tokoh', target: 'all' },
-        { text: 'Ilmu perlu disertai adab. Keduanya tumbuh melalui ketekunan belajar, keteladanan, kesabaran, dan ketulusan seorang pendidik.', author: 'Tanbih', category: 'Adab', target: 'all' },
-        { text: 'Barang siapa menempuh jalan untuk mencari ilmu, Allah akan memudahkan baginya jalan menuju surga.', author: 'HR. Muslim No. 2699', category: 'Hadits Shahih', target: 'all' },
-        { text: 'Pendidikan yang hebat lahir dari sinergi guru yang tangguh dan tenaga kependidikan yang tulus berdedikasi.', author: 'Apresiasi', category: 'Sinergi', target: 'all' },
-        { text: 'Allah akan mengangkat orang-orang yang beriman di antaramu dan orang-orang yang diberi ilmu beberapa derajat.', author: 'QS. Al-Mujadilah: 11', category: 'Al-Qur\'an Karim', target: 'all' },
-        { text: 'Awali pekerjaan dengan niat yang baik. Jadikan ruang kelas dan ruang kerja sebagai tempat menebar ilmu, kebaikan, dan manfaat.', author: 'Tanbih', category: 'Niat', target: 'in' },
-        { text: 'Ing ngarsa sung tuladha, ing madya mangun karsa, tut wuri handayani. (Di depan memberi teladan, di tengah membangun semangat, di belakang memberi dorongan.)', author: 'Ki Hadjar Dewantara', category: 'Kutipan Tokoh', target: 'all' },
-        { text: 'Anda mungkin belum melihat hasilnya hari ini, tetapi kebaikan dan keteladanan yang Anda berikan dapat membekas dalam perjalanan hidup para murid.', author: 'Inspirasi', category: 'Dedikasi', target: 'all' },
-        { text: 'Education is the most powerful weapon which you can use to change the world. (Pendidikan adalah senjata paling ampuh yang dapat Anda gunakan untuk mengubah dunia.)', author: 'Nelson Mandela', category: 'Kutipan Tokoh', target: 'all' },
-        { text: 'Mendidik bukan hanya menyampaikan pengetahuan, tetapi juga menumbuhkan karakter, membangun harapan, dan membimbing masa depan.', author: 'Refleksi', category: 'Esensi', target: 'all' },
-        { text: 'Kecantikan yang abadi terletak pada keelokan adab dan ketinggian ilmu seseorang, bukan terletak pada wajah dan pakaiannya.', author: 'Buya Hamka', category: 'Adab & Ilmu', target: 'all' },
-        { text: 'Satu kalimat penyemangat dan satu teladan baik dari seorang pendidik dapat memberikan pengaruh besar bagi kehidupan murid.', author: 'Inspirasi', category: 'Teladan', target: 'all' },
-        { text: 'Sebaik-baik kalian adalah orang yang belajar Al-Qur\'an dan mengajarkannya', author: 'HR. Bukhari No. 5027', category: 'Hadits Shahih', target: 'all' },
-        { text: 'Tetaplah menjadi cahaya yang menuntun anak-anak bangsa menggapai mimpi dan cita-cita mulia mereka.', author: 'Refleksi', category: 'Harapan', target: 'all' },
-        { text: 'Seandainya hati kalian bersih, niscaya kalian tidak akan pernah merasa kenyang dari firman Allah (Al-Qur\'an).', author: 'Utsman bin Affan r.a.', category: 'Kutipan Sahabat', target: 'all' },
-        { text: 'Dari meja administrasi hingga ke ruang kelas, setiap peran sangat penting dalam wujudnya pendidikan yang berkualitas.', author: 'Apresiasi', category: 'Dedikasi', target: 'all' },
-        { text: 'Alhamdulillah, satu amanah telah ditunaikan hari ini. Semoga setiap tetes lelah dan kebaikan kita mendapat rida Allah SWT.', author: 'Syukur', category: 'Refleksi', target: 'out' },
-        { text: 'Terima kasih atas ilmu, keteladanan, dan ketulusan yang Anda curahkan hari ini. Selamat beristirahat dan berkumpul kembali bersama keluarga tercinta.', author: 'Apresiasi', category: 'Refleksi', target: 'out' },
-        { text: 'Semoga setiap lelah dalam mendidik dan melayani menjadi bagian dari amal kebaikan yang diterima Allah SWT. Semoga Allah memberkahi langkah pulang Anda.', author: 'Harapan', category: 'Refleksi', target: 'out' },
-        { text: 'خَيْرُ النَّاسِ أَنْفَعُهُمْ لِلنَّاسِ — "Sebaik-baik manusia adalah yang paling bermanfaat bagi manusia lainnya." Terima kasih telah menebar manfaat hari ini.', author: 'Hadits', category: 'Refleksi', target: 'out' },
-        { text: 'Anda yang tulus bekerja tidak pernah pulang dengan tangan hampa; ada doa murid dan keberkahan yang senantiasa menyertai.', author: 'Berkah', category: 'Refleksi', target: 'out' },
-        { text: 'Jadikan rasa lelah setelah bekerja sebagai pengingat bahwa hari ini Anda telah turut berikhtiar menyiapkan generasi yang berilmu dan berakhlak mulia.', author: 'Tanbih', category: 'Refleksi', target: 'out' },
-        { text: 'Semoga Allah SWT melindungi perjalanan pulang Anda, memberikan ketenteraman, dan mempertemukan kembali dengan keluarga.', author: 'Doa', category: 'Refleksi', target: 'out' },
-        { text: 'Setiap tugas yang dituntaskan dengan penuh amanah merupakan wujud tanggung jawab dan pengabdian. Selamat beristirahat.', author: 'Amanah', category: 'Refleksi', target: 'out' },
-        { text: 'Selamat beristirahat setelah menunaikan tugas hari ini, semoga esok kembali hadir dengan semangat baru dan keteladanan terbaik.', author: 'Quote', category: 'Refleksi', target: 'out' },
-        { text: 'Semoga setiap langkah pulang membawa ketenangan, dan setiap kebaikan yang telah dilakukan hari ini menjadi bekal untuk terus memperbaiki diri.', author: 'Hikmah', category: 'Refleksi', target: 'out' }
+        { emoji: '🌱', text: 'Setiap senyuman dan ketulusan yang Anda hadirkan hari ini adalah investasi masa depan generasi bangsa.', author: 'Motivasi', category: 'Semangat', target: 'in' },
+        { emoji: '☀️', text: 'Hidup-hidupilah Muhammadiyah, jangan cari penghidupan di Muhammadiyah.', author: 'KH. Ahmad Dahlan', category: 'Kutipan Tokoh', target: 'all' },
+        { emoji: '📚', text: 'Ilmu perlu disertai adab. Keduanya tumbuh melalui ketekunan belajar, keteladanan, kesabaran, dan ketulusan seorang pendidik.', author: 'Tanbih', category: 'Adab', target: 'all' },
+        { emoji: '🕌', text: 'Barang siapa menempuh jalan untuk mencari ilmu, Allah akan memudahkan baginya jalan menuju surga.', author: 'HR. Muslim No. 2699', category: 'Hadits Shahih', target: 'all' },
+        { emoji: '🤝', text: 'Pendidikan yang hebat lahir dari sinergi guru yang tangguh dan tenaga kependidikan yang tulus berdedikasi.', author: 'Apresiasi', category: 'Sinergi', target: 'all' },
+        { emoji: '📖', text: 'Allah akan mengangkat orang-orang yang beriman di antaramu dan orang-orang yang diberi ilmu beberapa derajat.', author: 'QS. Al-Mujadilah: 11', category: 'Al-Qur\'an Karim', target: 'all' },
+        { emoji: '🌻', text: 'Awali pekerjaan dengan niat yang baik. Jadikan ruang kelas dan ruang kerja sebagai tempat menebar ilmu, kebaikan, dan manfaat.', author: 'Tanbih', category: 'Niat', target: 'in' },
+        { emoji: '🧭', text: 'Ing ngarsa sung tuladha, ing madya mangun karsa, tut wuri handayani. (Di depan memberi teladan, di tengah membangun semangat, di belakang memberi dorongan.)', author: 'Ki Hadjar Dewantara', category: 'Kutipan Tokoh', target: 'all' },
+        { emoji: '🌳', text: 'Anda mungkin belum melihat hasilnya hari ini, tetapi kebaikan dan keteladanan yang Anda berikan dapat membekas dalam perjalanan hidup para murid.', author: 'Inspirasi', category: 'Dedikasi', target: 'all' },
+        { emoji: '🌍', text: 'Education is the most powerful weapon which you can use to change the world. (Pendidikan adalah senjata paling ampuh yang dapat Anda gunakan untuk mengubah dunia.)', author: 'Nelson Mandela', category: 'Kutipan Tokoh', target: 'all' },
+        { emoji: '🎓', text: 'Mendidik bukan hanya menyampaikan pengetahuan, tetapi juga menumbuhkan karakter, membangun harapan, dan membimbing masa depan.', author: 'Refleksi', category: 'Esensi', target: 'all' },
+        { emoji: '🌹', text: 'Kecantikan yang abadi terletak pada keelokan adab dan ketinggian ilmu seseorang, bukan terletak pada wajah dan pakaiannya.', author: 'Buya Hamka', category: 'Adab & Ilmu', target: 'all' },
+        { emoji: '💡', text: 'Satu kalimat penyemangat dan satu teladan baik dari seorang pendidik dapat memberikan pengaruh besar bagi kehidupan murid.', author: 'Inspirasi', category: 'Teladan', target: 'all' },
+        { emoji: '📖', text: 'Sebaik-baik kalian adalah orang yang belajar Al-Qur\'an dan mengajarkannya', author: 'HR. Bukhari No. 5027', category: 'Hadits Shahih', target: 'all' },
+        { emoji: '🕯️', text: 'Tetaplah menjadi cahaya yang menuntun anak-anak bangsa menggapai mimpi dan cita-cita mulia mereka.', author: 'Refleksi', category: 'Harapan', target: 'all' },
+        { emoji: '🤍', text: 'Seandainya hati kalian bersih, niscaya kalian tidak akan pernah merasa kenyang dari firman Allah (Al-Qur\'an).', author: 'Utsman bin Affan r.a.', category: 'Kutipan Sahabat', target: 'all' },
+        { emoji: '🧩', text: 'Dari meja administrasi hingga ke ruang kelas, setiap peran sangat penting dalam wujudnya pendidikan yang berkualitas.', author: 'Apresiasi', category: 'Dedikasi', target: 'all' },
+        { emoji: '🤲', text: 'Alhamdulillah, satu amanah telah ditunaikan hari ini. Semoga setiap tetes lelah dan kebaikan kita mendapat rida Allah SWT.', author: 'Syukur', category: 'Refleksi', target: 'out' },
+        { emoji: '💐', text: 'Terima kasih atas ilmu, keteladanan, dan ketulusan yang Anda curahkan hari ini. Selamat beristirahat dan berkumpul kembali bersama keluarga tercinta.', author: 'Apresiasi', category: 'Refleksi', target: 'out' },
+        { emoji: '✨', text: 'Semoga setiap lelah dalam mendidik dan melayani menjadi bagian dari amal kebaikan yang diterima Allah SWT. Semoga Allah memberkahi langkah pulang Anda.', author: 'Harapan', category: 'Refleksi', target: 'out' },
+        { emoji: '🌿', text: 'خَيْرُ النَّاسِ أَنْفَعُهُمْ لِلنَّاسِ — "Sebaik-baik manusia adalah yang paling bermanfaat bagi manusia lainnya." Terima kasih telah menebar manfaat hari ini.', author: 'Hadits', category: 'Refleksi', target: 'out' },
+        { emoji: '🌻', text: 'Anda yang tulus bekerja tidak pernah pulang dengan tangan hampa; ada doa murid dan keberkahan yang senantiasa menyertai.', author: 'Berkah', category: 'Refleksi', target: 'out' },
+        { emoji: '🏅', text: 'Jadikan rasa lelah setelah bekerja sebagai pengingat bahwa hari ini Anda telah turut berikhtiar menyiapkan generasi yang berilmu dan berakhlak mulia.', author: 'Tanbih', category: 'Refleksi', target: 'out' },
+        { emoji: '🕊️', text: 'Semoga Allah SWT melindungi perjalanan pulang Anda, memberikan ketenteraman, dan mempertemukan kembali dengan keluarga.', author: 'Doa', category: 'Refleksi', target: 'out' },
+        { emoji: '🌇', text: 'Setiap tugas yang dituntaskan dengan penuh amanah merupakan wujud tanggung jawab dan pengabdian. Selamat beristirahat.', author: 'Amanah', category: 'Refleksi', target: 'out' },
+        { emoji: '🌙', text: 'Selamat beristirahat setelah menunaikan tugas hari ini, semoga esok kembali hadir dengan semangat baru dan keteladanan terbaik.', author: 'Quote', category: 'Refleksi', target: 'out' },
+        { emoji: '🐾', text: 'Semoga setiap langkah pulang membawa ketenangan, dan setiap kebaikan yang telah dilakukan hari ini menjadi bekal untuk terus memperbaiki diri.', author: 'Hikmah', category: 'Refleksi', target: 'out' }
     ]);
     function parseMotivationDate(dateVal) {
         let dateObj = new Date();
@@ -1668,6 +1668,10 @@
     function getRandomAttendanceMotivation(options) {
         return getDailyAttendanceMotivation(options);
     }
+    function renderAttendanceQuoteCardHtml(quote = {}) {
+        const ornamentHtml = quote.emoji ? `<span class="attendance-quote-ornament" aria-hidden="true">${escapeHtml(quote.emoji)}</span>` : '';
+        return `<div class="attendance-quote-card">${ornamentHtml}<div class="attendance-quote-header"><span class="attendance-quote-badge"><i class="ph-fill ph-quotes"></i> Mutiara Hari Ini</span><span class="attendance-quote-tag">${escapeHtml(quote.category || 'Inspirasi')}</span></div><blockquote class="attendance-quote-text">“${escapeHtml(quote.text || '')}”</blockquote><div class="attendance-quote-author"><i class="ph ph-user-circle"></i><span class="attendance-quote-name">${escapeHtml(quote.author || '')}</span></div></div>`;
+    }
     function showAttendanceSuccessModal(options) {
         const opts = options || {};
         const type = opts.type || 'in';
@@ -1685,7 +1689,7 @@
         const modal = document.createElement('div');
         modal.id = 'modal-attendance-success';
         modal.className = 'modal-overlay modal-attendance-overlay active';
-        modal.innerHTML = `<div class="modal modal-attendance-success"><div class="attendance-success-banner"><div class="attendance-success-icon-wrap"><i class="ph-bold ph-check-circle"></i></div><h3 class="attendance-success-title">${typeLabel} Berhasil!</h3><p class="attendance-success-time"><i class="ph ph-clock"></i> ${escapeHtml(timeStr)} WIB &bull; ${escapeHtml(dateFormatted)}</p></div><div class="attendance-quote-card"><div class="attendance-quote-header"><span class="attendance-quote-badge"><i class="ph-fill ph-quotes"></i> Mutiara Hari Ini</span><span class="attendance-quote-tag">${escapeHtml(quote.category || 'Inspirasi')}</span></div><blockquote class="attendance-quote-text">“${escapeHtml(quote.text)}”</blockquote><div class="attendance-quote-author"><i class="ph ph-user-circle"></i><span class="attendance-quote-name">${escapeHtml(quote.author)}</span></div></div><div class="modal-footer attendance-success-footer"><button type="button" class="btn btn-primary btn-block" id="btn-close-attendance-modal"><i class="ph ph-arrow-right"></i> ${closeLabel}</button></div></div>`;
+        modal.innerHTML = `<div class="modal modal-attendance-success"><div class="attendance-success-banner"><div class="attendance-success-icon-wrap"><i class="ph-bold ph-check-circle"></i></div><h3 class="attendance-success-title">${typeLabel} Berhasil!</h3><p class="attendance-success-time"><i class="ph ph-clock"></i> ${escapeHtml(timeStr)} WIB &bull; ${escapeHtml(dateFormatted)}</p></div>${renderAttendanceQuoteCardHtml(quote)}<div class="modal-footer attendance-success-footer"><button type="button" class="btn btn-primary btn-block" id="btn-close-attendance-modal"><i class="ph ph-arrow-right"></i> ${closeLabel}</button></div></div>`;
         document.body.appendChild(modal);
         const closeModal = () => {
             modal.classList.remove('active');
@@ -2503,6 +2507,7 @@
         ATTENDANCE_MOTIVATIONS,
         getDailyAttendanceMotivation,
         getRandomAttendanceMotivation,
+        renderAttendanceQuoteCardHtml,
         showAttendanceSuccessModal,
         getDashboardHeroHtml,
         canManageAnnouncements,
