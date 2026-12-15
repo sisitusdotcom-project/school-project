@@ -2254,10 +2254,11 @@ ${initIconHtml}
 <span id="proof-status" class="text-muted">Belum ada foto</span>
 </div>
 <video id="attendance-camera-video" class="attendance-camera-video" autoplay playsinline muted></video>
-<button id="attendance-camera-capture" type="button" class="btn btn-primary attendance-camera-capture"><i class="ph ph-camera"></i> Ambil Foto Kamera</button>
 <div id="attendance-proof-wrapper" class="attendance-proof-wrapper">
 <img id="attendance-proof-preview" class="attendance-proof-preview" src="" alt="Preview bukti presensi">
 </div>
+<div id="attendance-proof-note" class="attendance-proof-note hidden"></div>
+<button id="attendance-camera-capture" type="button" class="btn btn-primary attendance-camera-capture"><i class="ph ph-camera"></i> Ambil Foto Kamera</button>
 </div>
 <div id="attendance-late-notice-box" class="attendance-late-box" style="display:none;">
 <div class="attendance-late-box-header">
@@ -2310,8 +2311,10 @@ const cameraCaptureBtn = document.getElementById('attendance-camera-capture');
 const proofPreview = document.getElementById('attendance-proof-preview');
 const proofStatus = document.getElementById('proof-status');
 const proofWrapper = document.getElementById('attendance-proof-wrapper');
+const proofNoteEl = document.getElementById('attendance-proof-note');
 let cameraStream = null;
 let capturedProofDataUrl = null;
+let proofPanelInitialized = false;
 let currentLocation = null;
 let currentAccuracy = null;
 let watchId = null;
@@ -2323,6 +2326,57 @@ cameraStream = null;
 if (cameraVideo) {
 cameraVideo.srcObject = null;
 }
+};
+const setCameraViewState = (mode, noteHtml = '', statusText = '') => {
+if (!cameraVideo || !proofWrapper || !proofStatus || !cameraCaptureBtn) return;
+if (mode === 'live') {
+cameraVideo.style.display = 'block';
+proofWrapper.style.display = 'none';
+if (proofNoteEl) {
+proofNoteEl.classList.add('hidden');
+proofNoteEl.innerHTML = '';
+}
+proofStatus.innerText = statusText || 'Kamera aktif';
+proofStatus.className = 'badge badge-info badge-sm';
+cameraCaptureBtn.innerHTML = '<i class="ph ph-camera"></i> Ambil Foto Kamera';
+} else if (mode === 'captured') {
+cameraVideo.style.display = 'none';
+proofWrapper.style.display = 'block';
+if (proofNoteEl) {
+proofNoteEl.innerHTML = noteHtml || '<i class="ph ph-check-circle"></i><span>Foto siap. Klik Presensi Datang / Pulang di bawah.</span>';
+proofNoteEl.classList.remove('hidden');
+}
+proofStatus.innerText = statusText || 'Foto siap dikirim';
+proofStatus.className = 'badge badge-success badge-sm';
+cameraCaptureBtn.innerHTML = '<i class="ph ph-arrows-clockwise"></i> Ambil Ulang Foto';
+} else {
+cameraVideo.style.display = 'none';
+proofWrapper.style.display = 'none';
+if (proofNoteEl) {
+if (noteHtml) {
+proofNoteEl.innerHTML = noteHtml;
+proofNoteEl.classList.remove('hidden');
+} else {
+proofNoteEl.classList.add('hidden');
+proofNoteEl.innerHTML = '';
+}
+}
+proofStatus.innerText = statusText || 'Siap';
+proofStatus.className = statusText ? 'badge badge-success badge-sm' : 'text-muted';
+cameraCaptureBtn.innerHTML = '<i class="ph ph-camera"></i> Buka Kamera';
+}
+};
+const openCameraViewfinder = async () => {
+capturedProofDataUrl = null;
+if (proofPreview) proofPreview.src = '';
+setCameraViewState('live', '', 'Membuka kamera...');
+const started = await startCamera();
+if (started) {
+setCameraViewState('live', '', 'Kamera aktif');
+} else {
+setCameraViewState('closed', '<i class="ph ph-warning-circle"></i><span>Izin kamera belum aktif.</span>', '');
+}
+return started;
 };
 const stopGeolocationWatch = () => {
 if (watchId !== null && navigator.geolocation) {
@@ -2408,18 +2462,18 @@ ctx.fillText(locText, 10, targetH - barH + 46);
 const snapshot = canvas.toDataURL('image/jpeg', 0.65);
 capturedProofDataUrl = snapshot;
 proofPreview.src = snapshot;
-proofWrapper.style.display = 'block';
-proofStatus.innerText = 'Foto siap dikirim';
-cameraCaptureBtn.innerText = 'Ambil Ulang Foto';
 stopCamera();
+setCameraViewState('captured');
 } catch (error) {
 console.error('Capture camera error:', error);
 alert('Gagal mengambil foto dari kamera. Silakan coba lagi.');
 }
 };
 cameraCaptureBtn.addEventListener('click', async () => {
-const started = await startCamera();
-if (!started || !cameraVideo) return;
+if (!cameraStream) {
+await openCameraViewfinder();
+return;
+}
 try {
 await new Promise((resolve) => {
 const onReady = () => {
@@ -2496,8 +2550,9 @@ statusText.innerText = `Hari ini (${sched.dayKey}) jadwal presensi opsional untu
 if (!myAtt) {
 histContainer.innerHTML = '<p class="text-muted" style="font-size: 13px; margin: 0;">Belum ada rekam presensi hari ini.</p>';
 } else {
-const proofDatangUrl = myAtt.proof_url || '';
-const proofPulangUrl = myAtt.proof_url_out || (myAtt.time_out && !myAtt.time_in ? myAtt.proof_url : '');
+const proofs = AppConfig.getAttendanceProofUrls(myAtt);
+const proofDatangUrl = proofs.inUrl;
+const proofPulangUrl = proofs.outUrl;
 const btnProofDatang = proofDatangUrl ? `<button type="button" class="btn-history-proof btn-view-proof" data-proof-url="${AppConfig.escapeHtml(proofDatangUrl)}" data-title="Bukti Presensi Datang (${AppConfig.escapeHtml(myAtt.time_in || '')})" title="Lihat Foto Bukti Datang"><i class="ph ph-eye"></i> <span>Bukti Datang</span></button>` : '';
 const btnProofPulang = proofPulangUrl ? `<button type="button" class="btn-history-proof btn-view-proof" data-proof-url="${AppConfig.escapeHtml(proofPulangUrl)}" data-title="Bukti Presensi Pulang (${AppConfig.escapeHtml(myAtt.time_out || '')})" title="Lihat Foto Bukti Pulang"><i class="ph ph-eye"></i> <span>Bukti Pulang</span></button>` : '';
 const isMyAttLate = myAtt.time_in && AppConfig.isAttendanceLate ? AppConfig.isAttendanceLate(myAtt.time_in, sched, myAtt) : false;
@@ -2701,9 +2756,7 @@ statusBadge = '<span class="badge badge-danger" title="Banding ditolak"><i class
 statusBadge = '<span class="badge badge-warning" title="Menunggu verifikasi Waka Personalia"><i class="ph ph-clock"></i> Terlambat (Banding Diajukan)</span>';
 }
 }
-const proofBtn = h.proof_url
-? `<button type="button" class="btn btn-xs btn-outline mk-preview-btn" data-preview-url="${AppConfig.escapeHtml(h.proof_url)}" data-preview-title="Bukti Presensi ${h.date}"><i class="ph ph-eye"></i> Bukti</button>`
-: '-';
+const proofBtn = AppConfig.renderAttendanceProofButtonsHtml(h, { dateLabel: h.date });
 return `<tr>
 <td><strong>${h.date}</strong>${typeBadge}</td>
 <td>${h.time_in || '-'}</td>
@@ -2728,6 +2781,31 @@ const a = Math.sin(dp / 2) * Math.sin(dp / 2) + Math.cos(p1) * Math.cos(p2) * Ma
 const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 return R * c;
 };
+const syncReadyProofAndButtons = () => {
+const chkIn = getAttendanceActionValidation('in');
+const chkOut = getAttendanceActionValidation('out');
+btnCheckin.disabled = !chkIn.allowed;
+btnCheckin.title = !chkIn.allowed ? chkIn.reason : '';
+btnCheckout.disabled = !chkOut.allowed;
+btnCheckout.title = !chkOut.allowed ? chkOut.reason : '';
+proofPanel.style.display = 'block';
+if (proofPanelInitialized || capturedProofDataUrl) return;
+proofPanelInitialized = true;
+const needsCheckIn = !currentMyAtt?.time_in && chkIn.allowed;
+const needsCheckOut = Boolean(currentMyAtt?.time_in) && !currentMyAtt?.time_out && chkOut.allowed;
+if (needsCheckIn || needsCheckOut) {
+void openCameraViewfinder();
+} else if (currentMyAtt?.time_in && currentMyAtt?.time_out) {
+stopCamera();
+setCameraViewState('closed', `<i class="ph ph-check-circle"></i><span>Presensi datang (${AppConfig.escapeHtml(currentMyAtt.time_in)}) &amp; pulang (${AppConfig.escapeHtml(currentMyAtt.time_out)}) tercatat.</span>`, 'Lengkap');
+} else if (currentMyAtt?.time_in) {
+stopCamera();
+setCameraViewState('closed', `<i class="ph ph-check-circle"></i><span>Presensi datang tercatat (${AppConfig.escapeHtml(currentMyAtt.time_in)} WIB).</span>`, 'Sudah Datang');
+} else {
+stopCamera();
+setCameraViewState('closed', '<i class="ph ph-clock"></i><span>Jadwal presensi belum dibuka.</span>', 'Menunggu');
+}
+};
 const acceptPosition = (latitude, longitude, accuracy, distance) => {
 if (currentSchedule && currentSchedule.isOff) return false;
 currentAccuracy = Number(accuracy || 0);
@@ -2740,23 +2818,7 @@ statusIcon.style.background = '#D1FAE5'; statusIcon.style.color = '#10B981';
 statusIcon.innerHTML = '<i class="ph ph-shield-check" style="font-size: 32px;"></i>';
 statusTitle.innerText = 'Posisi Sudah Siap';
 statusText.innerText = `Akurasi posisi saat ini ${Math.round(currentAccuracy)} m. Validasi final tetap dilakukan di server untuk memastikan lokasi sekolah benar.`;
-proofPanel.style.display = 'block';
-cameraVideo.style.display = 'block';
-proofWrapper.style.display = 'none';
-proofStatus.innerText = 'Belum ada foto';
-cameraCaptureBtn.innerText = 'Ambil Foto Kamera';
-const chkInNoGeo = getAttendanceActionValidation('in');
-btnCheckin.disabled = !chkInNoGeo.allowed;
-btnCheckin.title = !chkInNoGeo.allowed ? chkInNoGeo.reason : '';
-const chkNoGeofence = getAttendanceActionValidation('out');
-if (!chkNoGeofence.allowed) {
-btnCheckout.disabled = true;
-btnCheckout.title = chkNoGeofence.reason;
-} else {
-btnCheckout.disabled = false;
-btnCheckout.title = '';
-}
-void startCamera();
+syncReadyProofAndButtons();
 stopGeolocationWatch();
 return true;
 }
@@ -2786,21 +2848,7 @@ chkMsg = ` Presensi datang baru dibuka pukul ${chkInsideIn.startStr} WIB.`;
 chkMsg = ` Presensi datang tercatat (${currentMyAtt.time_in}). Pulang dibuka ${chkInside.startStr} WIB.`;
 }
 statusText.innerText = `Jarak efektif: ${Math.round(adjustedDistance)} meter. Akurasi posisi: ${Math.round(accuracy)} m.${chkMsg}`;
-proofPanel.style.display = 'block';
-cameraVideo.style.display = 'block';
-proofWrapper.style.display = 'none';
-proofStatus.innerText = 'Belum ada foto';
-cameraCaptureBtn.innerText = 'Ambil Foto Kamera';
-btnCheckin.disabled = !chkInsideIn.allowed;
-btnCheckin.title = !chkInsideIn.allowed ? chkInsideIn.reason : '';
-if (!chkInside.allowed) {
-btnCheckout.disabled = true;
-btnCheckout.title = chkInside.reason;
-} else {
-btnCheckout.disabled = false;
-btnCheckout.title = '';
-}
-void startCamera();
+syncReadyProofAndButtons();
 stopGeolocationWatch();
 return true;
 }
@@ -2936,6 +2984,9 @@ return;
 const btn = type === 'in' ? btnCheckin : btnCheckout;
 if (!capturedProofDataUrl || !capturedProofDataUrl.startsWith('data:image/')) {
 alert('Harap ambil foto bukti kehadiran dari kamera sebelum presensi disimpan.');
+if (!cameraStream) {
+void openCameraViewfinder();
+}
 return;
 }
 btn.disabled = true;
@@ -2966,10 +3017,16 @@ const recordedTime = result?.record?.time_in || result?.record?.time_out || acti
 AppConfig.showAttendanceSuccessModal({ type, timeStr: recordedTime, user: Auth.userData || Auth.currentUser, isUmmi, date: dateStr });
 capturedProofDataUrl = null;
 proofPreview.src = '';
-proofWrapper.style.display = 'none';
-proofStatus.innerText = 'Belum ada foto';
-cameraCaptureBtn.innerText = 'Ambil Foto Kamera';
 stopCamera();
+setCameraViewState(
+'closed',
+`<i class="ph ph-check-circle"></i><span>Presensi ${type === 'in' ? 'Datang' : 'Pulang'} tercatat (${AppConfig.escapeHtml(recordedTime)} WIB).</span>`,
+'Terkirim'
+);
+const chkAfter = getAttendanceActionValidation(type);
+btn.disabled = !chkAfter.allowed;
+btn.title = !chkAfter.allowed ? chkAfter.reason : '';
+btn.innerHTML = type === 'in' ? '<i class="ph ph-sign-in"></i> Presensi Datang' : '<i class="ph ph-sign-out"></i> Presensi Pulang';
 void loadHistory();
 } catch (err) {
 console.error(err);

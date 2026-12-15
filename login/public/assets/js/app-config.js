@@ -743,6 +743,36 @@ if (rec.attendance_type === 'custom') return true;
 if (rec.attendance_type === 'daily') return false;
 return Boolean(rec.activity_name && rec.activity_name !== 'Kegiatan Khusus');
 }
+function getAttendanceProofUrls(rec = null) {
+if (!rec || typeof rec !== 'object') return { inUrl: '', outUrl: '', primaryUrl: '' };
+const rawIn = rec.proof_url_in || '';
+const rawOut = rec.proof_url_out || '';
+const rawLegacy = rec.proof_url || '';
+const outUrl = rawOut || (rec.time_out && !rec.time_in ? rawLegacy : '');
+const inUrl = rawIn || (rawLegacy && rawLegacy !== outUrl ? rawLegacy : (rec.time_in && !rec.time_out ? rawLegacy : ''));
+const primaryUrl = inUrl || outUrl || rawLegacy;
+return { inUrl, outUrl, primaryUrl };
+}
+function renderAttendanceProofButtonsHtml(rec, opts = {}) {
+const {
+ownerLabel = '',
+dateLabel = '',
+buttonClass = 'btn btn-xs btn-outline mk-preview-btn',
+emptyHtml = '-',
+singleLabel = 'Bukti'
+} = opts || {};
+const proofs = getAttendanceProofUrls(rec);
+const ctxParts = [ownerLabel, dateLabel].filter(Boolean).join(' ');
+const suffix = ctxParts ? ` ${ctxParts}` : '';
+const buttons = [];
+if (proofs.inUrl) {
+buttons.push(`<button type="button" class="${buttonClass}" data-preview-url="${escapeHtml(proofs.inUrl)}" data-preview-title="${escapeHtml(`Bukti Presensi Datang${suffix}`)}"><i class="ph ph-eye"></i> ${proofs.outUrl ? 'Datang' : singleLabel}</button>`);
+}
+if (proofs.outUrl) {
+buttons.push(`<button type="button" class="${buttonClass}" data-preview-url="${escapeHtml(proofs.outUrl)}" data-preview-title="${escapeHtml(`Bukti Presensi Pulang${suffix}`)}"><i class="ph ph-eye"></i> ${proofs.inUrl ? 'Pulang' : singleLabel}</button>`);
+}
+return buttons.length ? `<div class="action-cell">${buttons.join('')}</div>` : emptyHtml;
+}
 function isAttendanceLate(timeIn, sched, attRecord = null) {
 if (!timeIn || !sched) return false;
 if (sched.isOff || sched.noLatePenalty) return false;
@@ -2425,6 +2455,8 @@ getTodayDateStr: getLocalDateStr,
 getLocalMonthStr,
 getAttendanceSchedule,
 isCustomAttendanceRecord,
+getAttendanceProofUrls,
+renderAttendanceProofButtonsHtml,
 isAttendanceLate,
 validateAttendanceWindow,
 TAHFIDZ_ENTRY_TYPES,

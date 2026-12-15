@@ -2668,8 +2668,11 @@ padding: 14px;
 .attendance-proof-panel{margin-top:20px;border:1px solid var(--border-color);border-radius:12px;padding:14px;text-align:left;display:none;}
 .attendance-proof-header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;}
 .attendance-camera-video{width:100%;max-height:220px;object-fit:cover;border-radius:10px;border:1px solid var(--border-color);background:#000;display:block;}
-.attendance-proof-wrapper{display:none;margin-top:12px;}
+.attendance-proof-wrapper{display:none;margin-top:0;}
 .attendance-proof-preview{width:100%;max-height:220px;object-fit:cover;border-radius:10px;border:1px solid var(--border-color);}
+.attendance-proof-note{margin-top:10px;padding:10px 12px;border-radius:8px;background:#ECFDF5;border:1px solid #A7F3D0;color:#065F46;font-size:12.5px;line-height:1.45;display:flex;align-items:flex-start;gap:8px;}
+.attendance-proof-note i{font-size:16px;flex-shrink:0;margin-top:1px;}
+.attendance-proof-note.hidden{display:none !important;}
 .attendance-history-card{margin-top:16px;}
 .attendance-history-title{margin:0 0 12px 0;font-size:14px;font-weight:600;}
 .attendance-history-item{display:flex;justify-content:space-between;border-bottom:1px solid var(--border-color);padding-bottom:8px;margin-bottom:8px;font-size:13px;}

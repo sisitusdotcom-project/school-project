@@ -57,6 +57,10 @@ const DB = {
     if (data.location_out) payload.location_out = data.location_out;
     if (data.proof_url) payload.proof_url = data.proof_url;
     if (data.proofUrl) payload.proof_url = data.proofUrl;
+    if (data.proof_url_in) payload.proof_url_in = data.proof_url_in;
+    if (data.proofUrlIn) payload.proof_url_in = data.proofUrlIn;
+    if (data.proof_url_out) payload.proof_url_out = data.proof_url_out;
+    if (data.proofUrlOut) payload.proof_url_out = data.proofUrlOut;
     if (data.late_reason) payload.late_reason = data.late_reason;
     if (data.lateReason) payload.late_reason = data.lateReason;
     if (data.appeal_status) payload.appeal_status = data.appeal_status;
@@ -210,11 +214,14 @@ const DB = {
     if (!Object.keys(payload).length) return;
     await db.ref(`teacher_attendance/${dateStr}/${teacherId}`).update(payload);
   },
-  async saveTeacherAttendanceProof(dateStr, teacherId, base64Data, mimeType = 'image/jpeg') {
+  async saveTeacherAttendanceProof(dateStr, teacherId, base64Data, mimeType = 'image/jpeg', type = 'in') {
     if (!base64Data) return null;
     const fileUrl = await DriveBridge.uploadAttendanceProof(dateStr, teacherId, base64Data, mimeType);
     if (!fileUrl) return null;
-    await this.saveTeacherAttendance(dateStr, teacherId, { proof_url: fileUrl });
+    const proofPatch = type === 'out'
+      ? { proof_url_out: fileUrl }
+      : { proof_url_in: fileUrl, proof_url: fileUrl };
+    await this.saveTeacherAttendance(dateStr, teacherId, proofPatch);
     return fileUrl;
   },
   async submitTeacherAttendanceToWorker({ dateStr, teacherId, type, photoDataUrl, location, accuracy, isUmmi, roleGroup, lateReason, attendanceType, activityName, clientTimestamp, actionTimeStr }) {
@@ -246,7 +253,7 @@ const DB = {
         submission_source: reason
       });
       if (photoDataUrl) {
-        void this.saveTeacherAttendanceProof(dateStr, teacherId, photoDataUrl, 'image/jpeg');
+        void this.saveTeacherAttendanceProof(dateStr, teacherId, photoDataUrl, 'image/jpeg', type);
       }
       return { status: 'success', proof_url: '', record: directPayload, serverTimestamp: actionIso, source: reason };
     };

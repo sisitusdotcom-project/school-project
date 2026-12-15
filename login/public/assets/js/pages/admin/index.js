@@ -1732,9 +1732,13 @@ lateBadge = ` <span class="badge badge-warning"><i class="ph ph-clock"></i> Terl
 lateBadge = isLate ? ' <span class="badge badge-warning">Terlambat</span>' : ' <span class="badge badge-success">Tepat Waktu</span>';
 }
 }
-const proofBtn = att.proof_url
-? `<button type="button" class="btn btn-outline btn-sm mk-preview-btn" data-preview-url="${AppConfig.escapeHtml(att.proof_url)}" data-preview-title="Bukti Presensi ${AppConfig.escapeHtml(g.name)} (${selectedDailyDate})"><i class="ph ph-eye"></i> Lihat bukti</button>`
-: '<span class="text-muted">Tidak ada bukti</span>';
+const proofBtn = AppConfig.renderAttendanceProofButtonsHtml(att, {
+ownerLabel: g.name,
+dateLabel: `(${selectedDailyDate})`,
+buttonClass: 'btn btn-outline btn-sm mk-preview-btn',
+emptyHtml: '<span class="text-muted">Tidak ada bukti</span>',
+singleLabel: 'Lihat bukti'
+});
 return `
 <tr>
 <td><strong>${AppConfig.escapeHtml(g.name)}</strong><br><small class="text-muted">NBM: ${getEmployeeNbm(g)} · ${getEmployeePos(g)}</small></td>

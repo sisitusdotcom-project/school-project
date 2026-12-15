@@ -347,8 +347,8 @@ export default {
           });
           if (proofUrl) {
             const proofPatch = type === 'out'
-              ? { proof_url_out: proofUrl, proof_url: proofUrl }
-              : { proof_url: proofUrl };
+              ? { proof_url_out: proofUrl }
+              : { proof_url_in: proofUrl, proof_url: proofUrl };
             await saveAttendanceRecord({ dateStr: effectiveDateStr, teacherId, record: proofPatch }, env);
           }
         } catch (bgError) {
