@@ -36,6 +36,7 @@ const Auth = {
           const loginView = document.getElementById('login-view');
           if (appShell) appShell.classList.remove('hidden');
           if (loginView) loginView.classList.add('hidden');
+          this.resetLoginForm();
           if (!location.hash || location.hash === '#/login') {
             window.location.hash = '#/dashboard';
             return;
@@ -52,6 +53,9 @@ const Auth = {
       this.currentAssignments = [];
       this.userData = null;
       if (typeof NotificationService !== 'undefined') NotificationService.init(null);
+      this.resetLoginForm();
+      const viewsContainer = document.getElementById('views-container');
+      if (viewsContainer) viewsContainer.innerHTML = '';
       const appShell = document.getElementById('app-shell');
       const loginView = document.getElementById('login-view');
       const loading = document.getElementById('app-loading');
@@ -109,9 +113,31 @@ const Auth = {
         err.innerText = 'Terjadi kesalahan saat login. Periksa koneksi Anda dan coba lagi.';
       }
       err.classList.remove('hidden');
-      btn.disabled = false;
-      btn.classList.remove('btn-loading');
-      btn.innerHTML = '<span class="btn-text">Masuk</span><i class="ph ph-arrow-right"></i>';
+      this.resetLoginButton();
+    }
+  },
+  resetLoginButton() {
+    const btn = document.getElementById('btn-login');
+    if (!btn) return;
+    btn.disabled = false;
+    btn.classList.remove('btn-loading');
+    btn.innerHTML = '<span class="btn-text">Masuk</span><i class="ph ph-arrow-right"></i>';
+  },
+  resetLoginForm() {
+    const loginForm = document.getElementById('login-form');
+    const err = document.getElementById('login-error');
+    const passInput = document.getElementById('password');
+    const toggleIcon = document.getElementById('toggle-password-icon');
+    if (loginForm) loginForm.reset();
+    this.resetLoginButton();
+    if (err) {
+      err.innerText = '';
+      err.classList.add('hidden');
+    }
+    if (passInput) passInput.type = 'password';
+    if (toggleIcon) {
+      toggleIcon.classList.add('ph-eye');
+      toggleIcon.classList.remove('ph-eye-slash');
     }
   },
   togglePasswordVisibility() {

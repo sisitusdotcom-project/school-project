@@ -258,6 +258,68 @@ const App = {
       window.location.reload();
     }
   },
+  confirmLogout() {
+    const existing = document.getElementById('modal-confirm-logout');
+    if (existing) {
+      existing.classList.add('active');
+      existing.querySelector('#btn-cancel-logout')?.focus();
+      return;
+    }
+    const esc = typeof AppConfig !== 'undefined' && AppConfig.escapeHtml ? AppConfig.escapeHtml : (s) => String(s || '');
+    const userName = Auth.userData && typeof AppConfig !== 'undefined' && AppConfig.formatUserName ? AppConfig.formatUserName(Auth.userData) : '';
+    const nameHtml = userName ? ` dari akun <strong>${esc(userName)}</strong>` : '';
+    const overlay = document.createElement('div');
+    overlay.id = 'modal-confirm-logout';
+    overlay.className = 'modal-overlay';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-labelledby', 'logout-modal-title');
+    overlay.innerHTML = `
+      <div class="modal">
+        <div class="modal-header">
+          <h3 class="modal-title" id="logout-modal-title"><i class="ph ph-sign-out"></i> Konfirmasi Keluar</h3>
+          <button type="button" class="btn-icon" id="btn-close-logout" aria-label="Tutup"><i class="ph ph-x"></i></button>
+        </div>
+        <div class="modal-body">
+          <p>Apakah Anda yakin ingin keluar${nameHtml}? Anda perlu masuk kembali untuk mengakses sistem.</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" id="btn-cancel-logout">Batal</button>
+          <button type="button" class="btn btn-danger" id="btn-do-logout"><i class="ph ph-power"></i> Ya, Keluar</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+    const closeModal = () => {
+      overlay.classList.remove('active');
+      setTimeout(() => overlay.remove(), 200);
+      document.removeEventListener('keydown', onEsc);
+    };
+    const onEsc = (ev) => {
+      if (ev.key === 'Escape') closeModal();
+    };
+    document.addEventListener('keydown', onEsc);
+    overlay.addEventListener('click', (ev) => {
+      if (ev.target === overlay) closeModal();
+    });
+    overlay.querySelector('#btn-close-logout')?.addEventListener('click', closeModal);
+    overlay.querySelector('#btn-cancel-logout')?.addEventListener('click', closeModal);
+    const confirmBtn = overlay.querySelector('#btn-do-logout');
+    confirmBtn?.addEventListener('click', async () => {
+      confirmBtn.disabled = true;
+      confirmBtn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Keluar...';
+      try {
+        await Auth.logout();
+      } finally {
+        overlay.remove();
+        document.removeEventListener('keydown', onEsc);
+      }
+    });
+    requestAnimationFrame(() => {
+      overlay.classList.add('active');
+      overlay.querySelector('#btn-cancel-logout')?.focus();
+    });
+  },
   init() {
     const menuButton = document.getElementById('btn-menu-toggle');
     const closeButton = document.getElementById('btn-menu-close');
@@ -280,7 +342,7 @@ const App = {
     if (closeButton) closeButton.addEventListener('click', toggleMenu);
     if (backdrop) backdrop.addEventListener('click', toggleMenu);
     const pageLogout = document.getElementById('page-user-logout');
-    if (pageLogout) pageLogout.addEventListener('click', () => Auth.logout());
+    if (pageLogout) pageLogout.addEventListener('click', () => this.confirmLogout());
     const profileButton = document.getElementById('page-user-profile');
     if (profileButton) {
       profileButton.addEventListener('click', () => {
