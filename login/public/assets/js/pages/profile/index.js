@@ -176,7 +176,7 @@ window.ProfilePages = {
       Router.setTitle('Profil & Biodata Siswa', 'Lengkapi data Dapodik siswa, orang tua/wali, serta unggah berkas kependudukan.');
       await this.renderStudentProfile(container);
     } else {
-      Router.setTitle('Profil & Data GTK', 'Kelola foto profil akun, foto formal halaman publik, unggah KTP, serta lengkapi biodata pribadi Anda.');
+      Router.setTitle('Profil & Data GTK', 'Kelola akun, lengkapi biodata pribadi Anda.');
       await this.renderGtkProfile(container);
     }
   },
