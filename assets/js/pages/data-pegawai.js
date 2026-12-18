@@ -13,12 +13,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     const liveData = await fetchJson('https://musada-sd-default-rtdb.firebaseio.com/public/gtk.json');
     if (liveData && typeof liveData === 'object') {
       list = Object.values(liveData).filter((p) => p && p.nama && p.status !== 'Nonaktif');
-      list.sort((a, b) => {
-        const aHead = String(a.jabatan || '').toLowerCase().includes('kepala sekolah') ? 0 : 1;
-        const bHead = String(b.jabatan || '').toLowerCase().includes('kepala sekolah') ? 0 : 1;
-        if (aHead !== bHead) return aHead - bHead;
-        return String(a.nama || '').localeCompare(String(b.nama || ''), 'id');
-      });
+      if (ssot && ssot.compareGtkHierarchy) {
+        list.sort((a, b) => ssot.compareGtkHierarchy(a, b));
+      } else {
+        list.sort((a, b) => {
+          const aHead = String(a.jabatan || '').toLowerCase().includes('kepala sekolah') ? 0 : 1;
+          const bHead = String(b.jabatan || '').toLowerCase().includes('kepala sekolah') ? 0 : 1;
+          if (aHead !== bHead) return aHead - bHead;
+          return String(a.nama || '').localeCompare(String(b.nama || ''), 'id');
+        });
+      }
     }
     if (!list.length) throw new Error('Data pegawai kosong');
     pegawaiList.innerHTML = '';

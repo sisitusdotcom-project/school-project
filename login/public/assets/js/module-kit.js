@@ -468,6 +468,9 @@ const ModuleKit = {
       });
       const dateKey = def.dateField;
       list.sort((a, b) => {
+        if (typeof def.sort === 'function') {
+          return def.sort(a, b, refs);
+        }
         if (dateKey) {
           const diff = String(b[dateKey] || '').localeCompare(String(a[dateKey] || ''));
           if (diff) return diff;

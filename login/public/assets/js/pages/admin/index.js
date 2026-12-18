@@ -250,7 +250,20 @@ DB.getClasses(),
 DB.getSubjects(),
 DB.getExtracurriculars()
 ]);
-let userArr = DB.toArray(users);
+let userArr = DB.toArray(users).sort((a, b) => {
+const tier = (u) => {
+if (u.role === AppConfig.ROLES.ADMIN || u.role === AppConfig.ROLES.IT_ADMIN) return 0;
+if (AppConfig.isGTK(u)) return 1;
+if (u.role === AppConfig.ROLES.KOMITE) return 2;
+return 3;
+};
+const ta = tier(a);
+const tb = tier(b);
+if (ta !== tb) return ta - tb;
+if (ta === 1) return AppConfig.compareGtkHierarchy(a, b, { [a.id]: a, [b.id]: b });
+if (ta === 3) return AppConfig.getStudentNis(a).localeCompare(AppConfig.getStudentNis(b), 'id');
+return String(a.name || '').localeCompare(String(b.name || ''), 'id');
+});
 const renderTable = () => {
 const q = (document.getElementById('search-user')?.value || '').trim().toLowerCase();
 const roleFilter = document.getElementById('filter-role')?.value || '';

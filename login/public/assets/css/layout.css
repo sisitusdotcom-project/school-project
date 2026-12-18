@@ -1467,3 +1467,167 @@
 .profile-section-card > .profile-photo-card {
   margin-bottom: 16px;
 }
+.addr-picker-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 10px;
+  background: var(--bg-soft, #f8fafc);
+}
+.addr-picker-disabled .addr-picker-box {
+  opacity: 0.72;
+}
+.addr-combo {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+.addr-combo-input {
+  padding-right: 32px;
+  text-overflow: ellipsis;
+}
+.addr-combo-input.has-clear {
+  padding-right: 54px;
+}
+.addr-combo-caret {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted, #64748b);
+  pointer-events: none;
+  font-size: 14px;
+}
+.addr-combo-clear {
+  position: absolute;
+  right: 30px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 20px;
+  height: 20px;
+  border: none;
+  background: #e2e8f0;
+  color: #475569;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 11px;
+  padding: 0;
+}
+.addr-combo-clear.hidden {
+  display: none;
+}
+.addr-combo-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 60;
+  max-height: 230px;
+  overflow-y: auto;
+  background: #ffffff;
+  border: 1px solid var(--border-color, #cbd5e1);
+  border-radius: 10px;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+  padding: 4px;
+}
+.addr-combo-option {
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 8px 10px;
+  border-radius: 7px;
+  text-align: left;
+  font-size: 13px;
+  color: var(--text-main, #0f172a);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.addr-combo-option small {
+  color: var(--text-muted, #64748b);
+  font-size: 11.5px;
+  flex-shrink: 0;
+}
+.addr-combo-option:hover,
+.addr-combo-option.highlighted {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+.addr-combo-option.active {
+  background: #dbeafe;
+  color: #1e40af;
+  font-weight: 600;
+}
+.addr-combo-state {
+  padding: 10px 12px;
+  font-size: 12.5px;
+  color: var(--text-muted, #64748b);
+}
+.addr-preview-box {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px dashed var(--border-color, #cbd5e1);
+}
+.addr-preview-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted, #64748b);
+  margin-bottom: 3px;
+}
+.addr-preview-value {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-main, #0f172a);
+  word-break: break-word;
+  overflow-wrap: break-word;
+}
+.addr-legacy-hint,
+.addr-api-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.addr-legacy-hint {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e40af;
+}
+.addr-api-error {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+}
+.addr-same-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-main, #1e293b);
+  cursor: pointer;
+  margin-bottom: 10px;
+}
+.addr-same-toggle input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary-color, #2563eb);
+  cursor: pointer;
+}
+@media (max-width: 767px) {
+  .addr-picker-box {
+    padding: 10px;
+  }
+}

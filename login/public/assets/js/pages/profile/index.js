@@ -1,4 +1,60 @@
 window.ProfilePages = {
+  _mountPairedAddressPickers({
+    primaryMountId,
+    domMountId,
+    sameToggleId,
+    prefix,
+    showHamlet = false,
+    initialPrimary = {},
+    primaryFallback = '',
+    initialDom = {},
+    domFallback = '',
+    sameChecked = false
+  }) {
+    const primaryMount = document.getElementById(primaryMountId);
+    const domMount = document.getElementById(domMountId);
+    const sameToggle = document.getElementById(sameToggleId);
+    if (!primaryMount || !domMount || typeof AddressPicker === 'undefined') return null;
+    const primaryPicker = AddressPicker.mount(primaryMount, {
+      prefix: `${prefix}-pri`,
+      showHamlet,
+      initialDetail: initialPrimary,
+      fallbackText: primaryFallback
+    });
+    const domPicker = AddressPicker.mount(domMount, {
+      prefix: `${prefix}-dom`,
+      showHamlet,
+      initialDetail: initialDom,
+      fallbackText: domFallback
+    });
+    const syncDomVisibility = () => {
+      const checked = Boolean(sameToggle?.checked);
+      domMount.classList.toggle('hidden', checked);
+      domPicker.setDisabled(checked);
+    };
+    if (sameToggle) {
+      sameToggle.checked = Boolean(sameChecked);
+      syncDomVisibility();
+      sameToggle.addEventListener('change', () => {
+        syncDomVisibility();
+        if (!sameToggle.checked) {
+          const curDom = domPicker.getValue();
+          if (!curDom.detail.street && !curDom.detail.province) {
+            const curPri = primaryPicker.getValue();
+            domPicker.setValue(curPri.detail, curPri.formatted);
+          }
+        }
+      });
+    }
+    return {
+      getValues() {
+        const pri = primaryPicker.getValue();
+        const same = Boolean(sameToggle?.checked);
+        const dom = same ? pri : domPicker.getValue();
+        return { pri, dom, same };
+      }
+    };
+  },
   _renderSelectOptions(list = [], selected = '', placeholder = '— Pilih —') {
     const esc = AppConfig.escapeHtml;
     const opts = [`<option value="">${esc(placeholder)}</option>`];
@@ -251,17 +307,32 @@ window.ProfilePages = {
                   </div>
                   <div class="profile-form-group">
                     <label for="gtk-education">Pendidikan Terakhir</label>
-                    <input type="text" id="gtk-education" value="${esc(eData.education || '')}" placeholder="Contoh: S1 PGSD">
+                    <input type="text" id="gtk-education" list="gtk-edu-options" value="${esc(eData.education || '')}" placeholder="Contoh: S1 PGSD / SLTA / Sederajat">
+                    <datalist id="gtk-edu-options">
+                      <option value="SD / Sederajat">
+                      <option value="SLTP / Sederajat">
+                      <option value="SLTA / Sederajat">
+                      <option value="D3">
+                      <option value="D4 / S1">
+                      <option value="S1 PGSD">
+                      <option value="S1 PGMI">
+                      <option value="S1 Pendidikan Agama Islam">
+                      <option value="S2">
+                    </datalist>
                   </div>
                   <div class="profile-form-group">
                     <label for="gtk-gradyear">Tahun Lulus</label>
                     <input type="text" id="gtk-gradyear" value="${esc(eData.graduationYear || '')}" placeholder="Contoh: 2018">
                   </div>
-                  <div class="profile-form-group profile-span-2">
-                    <label for="gtk-address">Alamat Domisili Saat Ini</label>
-                    <textarea id="gtk-address" placeholder="Alamat lengkap RT/RW, Desa, Kecamatan...">${esc(eData.address || '')}</textarea>
-                  </div>
                 </div>
+                <div class="profile-group-heading">Alamat Sesuai KTP</div>
+                <div id="gtk-ktp-addr-mount"></div>
+                <div class="profile-group-heading">Alamat Domisili Saat Ini</div>
+                <label class="addr-same-toggle">
+                  <input type="checkbox" id="gtk-same-ktp"${eData.addressSameAsKtp ? ' checked' : ''}>
+                  <span>Alamat domisili sama dengan Alamat KTP</span>
+                </label>
+                <div id="gtk-dom-addr-mount"></div>
                 <div class="profile-group-heading">Unggah Dokumen Kependudukan (KTP)</div>
                 <div class="profile-doc-grid">
                   ${this._renderDocCard({
@@ -282,6 +353,18 @@ window.ProfilePages = {
       `;
       this._bindCredentialHandlers(container);
       this._bindDocViewerHandlers(container);
+      const gtkAddrPair = this._mountPairedAddressPickers({
+        primaryMountId: 'gtk-ktp-addr-mount',
+        domMountId: 'gtk-dom-addr-mount',
+        sameToggleId: 'gtk-same-ktp',
+        prefix: 'gtk',
+        showHamlet: false,
+        initialPrimary: eData.ktpAddressDetail || {},
+        primaryFallback: eData.ktpAddress || '',
+        initialDom: eData.addressDetail || {},
+        domFallback: eData.address || '',
+        sameChecked: Boolean(eData.addressSameAsKtp)
+      });
       const avatarInput = document.getElementById('gtk-avatar-input');
       document.getElementById('btn-gtk-change-avatar')?.addEventListener('click', () => avatarInput?.click());
       avatarInput?.addEventListener('change', async (ev) => {
@@ -375,6 +458,7 @@ window.ProfilePages = {
         const btn = document.getElementById('btn-save-gtk-biodata');
         try {
           if (btn) btn.disabled = true;
+          const addrVals = gtkAddrPair ? gtkAddrPair.getValues() : null;
           await DB.saveMyGtkProfile(uid, {
             name: document.getElementById('gtk-name').value.trim(),
             gender: document.getElementById('gtk-gender').value,
@@ -387,7 +471,11 @@ window.ProfilePages = {
             email: document.getElementById('gtk-contact-email').value.trim(),
             education: document.getElementById('gtk-education').value.trim(),
             graduationYear: document.getElementById('gtk-gradyear').value.trim(),
-            address: document.getElementById('gtk-address').value.trim(),
+            ktpAddress: addrVals ? addrVals.pri.formatted : (eData.ktpAddress || ''),
+            ktpAddressDetail: addrVals ? addrVals.pri.detail : (eData.ktpAddressDetail || {}),
+            addressSameAsKtp: addrVals ? addrVals.same : Boolean(eData.addressSameAsKtp),
+            address: addrVals ? addrVals.dom.formatted : (eData.address || ''),
+            addressDetail: addrVals ? addrVals.dom.detail : (eData.addressDetail || {}),
             _fallbackName: uData.name || ''
           });
           const [nextEmp, nextUser] = await Promise.all([DB.getMyEmployeeProfile(uid, uData.name), DB.getUser(uid)]);
@@ -551,40 +639,15 @@ window.ProfilePages = {
                     <input type="text" id="st-kip" value="${esc(st.kipNumber || '')}" placeholder="Kosongkan jika tidak ada">
                   </div>
                 </div>
-                <div class="profile-group-heading">B. Alamat Tempat Tinggal & Transportasi</div>
+                <div class="profile-group-heading">B. Alamat Sesuai Kartu Keluarga (KK)</div>
+                <div id="st-kk-addr-mount"></div>
+                <div class="profile-group-heading">C. Alamat Tempat Tinggal (Domisili) & Transportasi</div>
+                <label class="addr-same-toggle">
+                  <input type="checkbox" id="st-same-kk"${st.addressSameAsKk ? ' checked' : ''}>
+                  <span>Alamat tempat tinggal sama dengan Alamat sesuai KK</span>
+                </label>
+                <div id="st-dom-addr-mount"></div>
                 <div class="profile-form-grid">
-                  <div class="profile-form-group profile-span-2">
-                    <label for="st-address">Alamat Jalan / Perumahan</label>
-                    <textarea id="st-address" placeholder="Nama jalan, blok, nomor rumah...">${esc(st.address || '')}</textarea>
-                  </div>
-                  <div class="profile-form-group">
-                    <label for="st-rt">RT</label>
-                    <input type="text" id="st-rt" value="${esc(st.rt || '')}" placeholder="001">
-                  </div>
-                  <div class="profile-form-group">
-                    <label for="st-rw">RW</label>
-                    <input type="text" id="st-rw" value="${esc(st.rw || '')}" placeholder="002">
-                  </div>
-                  <div class="profile-form-group">
-                    <label for="st-hamlet">Dusun</label>
-                    <input type="text" id="st-hamlet" value="${esc(st.hamlet || '')}">
-                  </div>
-                  <div class="profile-form-group">
-                    <label for="st-village">Desa / Kelurahan</label>
-                    <input type="text" id="st-village" value="${esc(st.village || '')}">
-                  </div>
-                  <div class="profile-form-group">
-                    <label for="st-district">Kecamatan</label>
-                    <input type="text" id="st-district" value="${esc(st.district || '')}">
-                  </div>
-                  <div class="profile-form-group">
-                    <label for="st-regency">Kabupaten / Kota</label>
-                    <input type="text" id="st-regency" value="${esc(st.regency || '')}" placeholder="Sidoarjo">
-                  </div>
-                  <div class="profile-form-group">
-                    <label for="st-postal">Kode Pos</label>
-                    <input type="text" id="st-postal" value="${esc(st.postalCode || '')}" placeholder="61253">
-                  </div>
                   <div class="profile-form-group">
                     <label for="st-residence">Jenis Tinggal</label>
                     <select id="st-residence">${this._renderSelectOptions(opts.RESIDENCE_TYPES || [], st.residenceType || '')}</select>
@@ -610,7 +673,7 @@ window.ProfilePages = {
                     <input type="email" id="st-parent-email" value="${esc(st.emailOrangtua || '')}" placeholder="email@contoh.com">
                   </div>
                 </div>
-                <div class="profile-group-heading">C. Data Ayah Kandung</div>
+                <div class="profile-group-heading">D. Data Ayah Kandung</div>
                 <div class="profile-form-grid">
                   <div class="profile-form-group">
                     <label for="st-father-name">Nama Lengkap Ayah</label>
@@ -637,7 +700,7 @@ window.ProfilePages = {
                     <select id="st-father-income">${this._renderSelectOptions(opts.INCOME_RANGES || [], st.fatherIncome || '')}</select>
                   </div>
                 </div>
-                <div class="profile-group-heading">D. Data Ibu Kandung</div>
+                <div class="profile-group-heading">E. Data Ibu Kandung</div>
                 <div class="profile-form-grid">
                   <div class="profile-form-group">
                     <label for="st-mother-name">Nama Lengkap Ibu</label>
@@ -664,7 +727,7 @@ window.ProfilePages = {
                     <select id="st-mother-income">${this._renderSelectOptions(opts.INCOME_RANGES || [], st.motherIncome || '')}</select>
                   </div>
                 </div>
-                <div class="profile-group-heading">E. Data Wali (Opsional Jika Tinggal Bersama Wali)</div>
+                <div class="profile-group-heading">F. Data Wali (Opsional Jika Tinggal Bersama Wali)</div>
                 <div class="profile-form-grid">
                   <div class="profile-form-group">
                     <label for="st-guardian-name">Nama Lengkap Wali</label>
@@ -691,7 +754,7 @@ window.ProfilePages = {
                     <select id="st-guardian-income">${this._renderSelectOptions(opts.INCOME_RANGES || [], st.guardianIncome || '')}</select>
                   </div>
                 </div>
-                <div class="profile-group-heading">F. Unggah Berkas Dapodik Siswa</div>
+                <div class="profile-group-heading">G. Unggah Berkas Dapodik Siswa</div>
                 <div class="profile-form-grid">
                   <div class="profile-form-group profile-span-2">
                     <label for="st-ijazah-no">No. Seri Ijazah / Surat Keterangan TK / RA (Jika Ada)</label>
@@ -731,6 +794,33 @@ window.ProfilePages = {
       `;
       this._bindCredentialHandlers(container);
       this._bindDocViewerHandlers(container);
+      const stDomInitial = {
+        street: st.addressDetail?.street || st.address || '',
+        rt: st.addressDetail?.rt || st.rt || '',
+        rw: st.addressDetail?.rw || st.rw || '',
+        hamlet: st.addressDetail?.hamlet || st.hamlet || '',
+        village: st.addressDetail?.village || st.village || '',
+        district: st.addressDetail?.district || st.district || '',
+        regency: st.addressDetail?.regency || st.regency || '',
+        province: st.addressDetail?.province || st.province || '',
+        postalCode: st.addressDetail?.postalCode || st.postalCode || '',
+        provinceId: st.addressDetail?.provinceId || '',
+        regencyId: st.addressDetail?.regencyId || '',
+        districtId: st.addressDetail?.districtId || '',
+        villageId: st.addressDetail?.villageId || ''
+      };
+      const stAddrPair = this._mountPairedAddressPickers({
+        primaryMountId: 'st-kk-addr-mount',
+        domMountId: 'st-dom-addr-mount',
+        sameToggleId: 'st-same-kk',
+        prefix: 'st',
+        showHamlet: true,
+        initialPrimary: st.kkAddressDetail || {},
+        primaryFallback: st.kkAddress || '',
+        initialDom: stDomInitial,
+        domFallback: st.address || '',
+        sameChecked: Boolean(st.addressSameAsKk)
+      });
       container.querySelectorAll('[data-student-tab]').forEach((tabBtn) => {
         tabBtn.addEventListener('click', async () => {
           activeStudentId = tabBtn.dataset.studentTab;
@@ -804,6 +894,8 @@ window.ProfilePages = {
         const btn = document.getElementById('btn-save-student-dapodik');
         try {
           if (btn) btn.disabled = true;
+          const addrVals = stAddrPair ? stAddrPair.getValues() : null;
+          const domDetail = addrVals ? addrVals.dom.detail : (st.addressDetail || {});
           const payload = {
             name: document.getElementById('st-name').value.trim(),
             gender: document.getElementById('st-gender').value,
@@ -820,14 +912,19 @@ window.ProfilePages = {
             weightKg: document.getElementById('st-weight').value.trim(),
             headCircumferenceCm: document.getElementById('st-head').value.trim(),
             kipNumber: document.getElementById('st-kip').value.trim(),
-            address: document.getElementById('st-address').value.trim(),
-            rt: document.getElementById('st-rt').value.trim(),
-            rw: document.getElementById('st-rw').value.trim(),
-            hamlet: document.getElementById('st-hamlet').value.trim(),
-            village: document.getElementById('st-village').value.trim(),
-            district: document.getElementById('st-district').value.trim(),
-            regency: document.getElementById('st-regency').value.trim(),
-            postalCode: document.getElementById('st-postal').value.trim(),
+            kkAddress: addrVals ? addrVals.pri.formatted : (st.kkAddress || ''),
+            kkAddressDetail: addrVals ? addrVals.pri.detail : (st.kkAddressDetail || {}),
+            addressSameAsKk: addrVals ? addrVals.same : Boolean(st.addressSameAsKk),
+            addressDetail: domDetail,
+            address: domDetail.street || (addrVals ? addrVals.dom.formatted : (st.address || '')),
+            rt: domDetail.rt || '',
+            rw: domDetail.rw || '',
+            hamlet: domDetail.hamlet || '',
+            village: domDetail.village || '',
+            district: domDetail.district || '',
+            regency: domDetail.regency || '',
+            province: domDetail.province || '',
+            postalCode: domDetail.postalCode || '',
             residenceType: document.getElementById('st-residence').value,
             transportMode: document.getElementById('st-transport').value,
             distanceKm: document.getElementById('st-distance').value.trim(),

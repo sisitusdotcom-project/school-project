@@ -1754,7 +1754,7 @@ const DB = {
       } else {
         const expectedPublic = AppConfig.buildGtkPublicRecord(empId, { ...d, userId: linkedUid }, linkedUser);
         const curPublic = publicGtk[empId];
-        if (!curPublic || curPublic.nama !== expectedPublic.nama || curPublic.jabatan !== expectedPublic.jabatan || curPublic.foto !== expectedPublic.foto || curPublic.ttl !== expectedPublic.ttl) {
+        if (!curPublic || curPublic.nama !== expectedPublic.nama || curPublic.jabatan !== expectedPublic.jabatan || curPublic.foto !== expectedPublic.foto || curPublic.ttl !== expectedPublic.ttl || curPublic.hierarchyRank !== expectedPublic.hierarchyRank || (curPublic.joinDate || '') !== (expectedPublic.joinDate || '')) {
           issues.missingPublicGtk++;
           updates[`public/gtk/${empId}`] = expectedPublic;
         }
@@ -2019,7 +2019,19 @@ const DB = {
         });
         if (!existingUser) userPayload.createdAt = firebase.database.ServerValue.TIMESTAMP;
         updates[`users/${resolvedUid}`] = userPayload;
-        const empPayload = {
+        const sameAsKtp = data.addressSameAsKtp !== undefined ? Boolean(data.addressSameAsKtp) : Boolean(existingEmp.addressSameAsKtp);
+    const ktpDetail = AppConfig.normalizeAddressDetail ? AppConfig.normalizeAddressDetail(data.ktpAddressDetail !== undefined ? data.ktpAddressDetail : (existingEmp.ktpAddressDetail || {})) : (data.ktpAddressDetail || existingEmp.ktpAddressDetail || {});
+    const rawKtpAddress = data.ktpAddress !== undefined ? data.ktpAddress : (existingEmp.ktpAddress || '');
+    const normalizedKtpAddress = rawKtpAddress
+      ? (AppConfig.normalizeGtkAddress ? AppConfig.normalizeGtkAddress(rawKtpAddress) : rawKtpAddress)
+      : (AppConfig.composeIndonesianAddress ? AppConfig.composeIndonesianAddress(ktpDetail) : '');
+    const rawDomDetail = sameAsKtp ? ktpDetail : (data.addressDetail !== undefined ? data.addressDetail : (existingEmp.addressDetail || {}));
+    const domDetail = AppConfig.normalizeAddressDetail ? AppConfig.normalizeAddressDetail(rawDomDetail) : rawDomDetail;
+    const rawDomAddress = sameAsKtp ? normalizedKtpAddress : (data.address !== undefined ? data.address : (existingEmp.address || ''));
+    const normalizedDomAddress = rawDomAddress
+      ? (AppConfig.normalizeGtkAddress ? AppConfig.normalizeGtkAddress(rawDomAddress) : rawDomAddress)
+      : (AppConfig.composeIndonesianAddress ? AppConfig.composeIndonesianAddress(domDetail) : '');
+    const empPayload = {
           ...(existingEmp || {}),
           id: empId,
           name,
@@ -2192,6 +2204,18 @@ const DB = {
     const existingEmp = dir[empId] || {};
     const existingUser = uid ? (users[uid] || {}) : {};
     const updates = {};
+    const sameAsKtp = data.addressSameAsKtp !== undefined ? Boolean(data.addressSameAsKtp) : Boolean(existingEmp.addressSameAsKtp);
+    const ktpDetail = AppConfig.normalizeAddressDetail ? AppConfig.normalizeAddressDetail(data.ktpAddressDetail !== undefined ? data.ktpAddressDetail : (existingEmp.ktpAddressDetail || {})) : (data.ktpAddressDetail || existingEmp.ktpAddressDetail || {});
+    const rawKtpAddress = data.ktpAddress !== undefined ? data.ktpAddress : (existingEmp.ktpAddress || '');
+    const normalizedKtpAddress = rawKtpAddress
+      ? (AppConfig.normalizeGtkAddress ? AppConfig.normalizeGtkAddress(rawKtpAddress) : rawKtpAddress)
+      : (AppConfig.composeIndonesianAddress ? AppConfig.composeIndonesianAddress(ktpDetail) : '');
+    const rawDomDetail = sameAsKtp ? ktpDetail : (data.addressDetail !== undefined ? data.addressDetail : (existingEmp.addressDetail || {}));
+    const domDetail = AppConfig.normalizeAddressDetail ? AppConfig.normalizeAddressDetail(rawDomDetail) : rawDomDetail;
+    const rawDomAddress = sameAsKtp ? normalizedKtpAddress : (data.address !== undefined ? data.address : (existingEmp.address || ''));
+    const normalizedDomAddress = rawDomAddress
+      ? (AppConfig.normalizeGtkAddress ? AppConfig.normalizeGtkAddress(rawDomAddress) : rawDomAddress)
+      : (AppConfig.composeIndonesianAddress ? AppConfig.composeIndonesianAddress(domDetail) : '');
     const empPayload = {
       ...existingEmp,
       id: empId,
@@ -2205,14 +2229,18 @@ const DB = {
       golongan: data.golongan !== undefined ? data.golongan : (existingEmp.golongan || ''),
       functionalSalary: data.functionalSalary !== undefined ? Number(data.functionalSalary || 0) : (existingEmp.functionalSalary || 0),
       structuralSalary: data.structuralSalary !== undefined ? Number(data.structuralSalary || 0) : (existingEmp.structuralSalary || 0),
-      birthPlace: data.birthPlace !== undefined ? data.birthPlace : (existingEmp.birthPlace || ''),
+      birthPlace: AppConfig.normalizePlaceName ? AppConfig.normalizePlaceName(data.birthPlace !== undefined ? data.birthPlace : (existingEmp.birthPlace || '')) : (data.birthPlace !== undefined ? data.birthPlace : (existingEmp.birthPlace || '')),
       birthDate: data.birthDate !== undefined ? data.birthDate : (existingEmp.birthDate || ''),
       phone: data.phone !== undefined ? data.phone : (existingEmp.phone || ''),
       email: data.email !== undefined ? data.email : (existingEmp.email || existingUser.email || ''),
-      education: data.education !== undefined ? data.education : (existingEmp.education || ''),
-      graduationYear: data.graduationYear !== undefined ? data.graduationYear : (existingEmp.graduationYear || ''),
+      education: AppConfig.normalizeGtkEducation ? AppConfig.normalizeGtkEducation(data.education !== undefined ? data.education : (existingEmp.education || '')) : (data.education !== undefined ? data.education : (existingEmp.education || '')),
+      graduationYear: AppConfig.normalizeGraduationYear ? AppConfig.normalizeGraduationYear(data.graduationYear !== undefined ? data.graduationYear : (existingEmp.graduationYear || '')) : (data.graduationYear !== undefined ? data.graduationYear : (existingEmp.graduationYear || '')),
       joinDate: data.joinDate !== undefined ? data.joinDate : (existingEmp.joinDate || ''),
-      address: data.address !== undefined ? data.address : (existingEmp.address || ''),
+      ktpAddress: normalizedKtpAddress,
+      ktpAddressDetail: ktpDetail,
+      addressSameAsKtp: sameAsKtp,
+      address: normalizedDomAddress,
+      addressDetail: domDetail,
       gender: data.gender !== undefined ? data.gender : (existingEmp.gender || existingUser.gender || ''),
       publicPhotoURL: data.publicPhotoURL !== undefined ? data.publicPhotoURL : (existingEmp.publicPhotoURL || ''),
       ktpUrl: data.ktpUrl !== undefined ? data.ktpUrl : (existingEmp.ktpUrl || ''),
@@ -2806,9 +2834,20 @@ const DB = {
     const cleanData = {};
     Object.entries(editablePayload || {}).forEach(([k, v]) => {
       if (allowed.has(k) && v !== undefined) {
-        cleanData[k] = typeof v === 'string' ? v.trim() : v;
+        let val = typeof v === 'string' ? v.trim() : v;
+        if (k === 'education' && AppConfig.normalizeGtkEducation) val = AppConfig.normalizeGtkEducation(val);
+        else if ((k === 'address' || k === 'ktpAddress') && AppConfig.normalizeGtkAddress) val = AppConfig.normalizeGtkAddress(val);
+        else if ((k === 'addressDetail' || k === 'ktpAddressDetail') && AppConfig.normalizeAddressDetail) val = AppConfig.normalizeAddressDetail(val);
+        else if (k === 'addressSameAsKtp') val = Boolean(val);
+        else if (k === 'graduationYear' && AppConfig.normalizeGraduationYear) val = AppConfig.normalizeGraduationYear(val);
+        else if (k === 'birthPlace' && AppConfig.normalizePlaceName) val = AppConfig.normalizePlaceName(val);
+        cleanData[k] = val;
       }
     });
+    if (cleanData.addressSameAsKtp === true) {
+      if (cleanData.ktpAddress !== undefined) cleanData.address = cleanData.ktpAddress;
+      if (cleanData.ktpAddressDetail !== undefined) cleanData.addressDetail = cleanData.ktpAddressDetail;
+    }
     const nowIso = new Date().toISOString();
     const updates = {};
     if (cleanData.name) updates[`users/${uid}/name`] = cleanData.name;
@@ -2858,9 +2897,29 @@ const DB = {
     const cleanData = {};
     Object.entries(payload || {}).forEach(([k, v]) => {
       if (allowed.has(k) && v !== undefined) {
-        cleanData[k] = typeof v === 'string' ? v.trim() : v;
+        let val = typeof v === 'string' ? v.trim() : v;
+        if (k === 'kkAddress' && AppConfig.normalizeGtkAddress) val = AppConfig.normalizeGtkAddress(val);
+        else if ((k === 'kkAddressDetail' || k === 'addressDetail') && AppConfig.normalizeAddressDetail) val = AppConfig.normalizeAddressDetail(val);
+        else if (k === 'addressSameAsKk') val = Boolean(val);
+        else if ((k === 'rt' || k === 'rw') && AppConfig.padRtRwNumber) val = AppConfig.padRtRwNumber(val);
+        else if ((k === 'village' || k === 'district' || k === 'regency' || k === 'province' || k === 'hamlet' || k === 'birthPlace') && AppConfig.normalizePlaceName) val = AppConfig.normalizePlaceName(val);
+        else if (k === 'address' && AppConfig.normalizeGtkAddress) val = AppConfig.normalizeGtkAddress(val);
+        cleanData[k] = val;
       }
     });
+    if (cleanData.addressSameAsKk === true && cleanData.kkAddressDetail) {
+      const kkd = cleanData.kkAddressDetail;
+      cleanData.addressDetail = kkd;
+      cleanData.address = kkd.street || cleanData.kkAddress || cleanData.address || '';
+      cleanData.rt = kkd.rt || '';
+      cleanData.rw = kkd.rw || '';
+      cleanData.hamlet = kkd.hamlet || '';
+      cleanData.village = kkd.village || '';
+      cleanData.district = kkd.district || '';
+      cleanData.regency = kkd.regency || '';
+      cleanData.province = kkd.province || '';
+      cleanData.postalCode = kkd.postalCode || '';
+    }
     const nowIso = new Date().toISOString();
     const updates = {};
     Object.entries(cleanData).forEach(([k, v]) => {

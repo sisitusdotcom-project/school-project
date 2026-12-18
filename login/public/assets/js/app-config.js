@@ -1111,6 +1111,17 @@
     const getDefaultEmailFromUid = (v) => S.getDefaultEmailFromUid(v);
     const formatClassLabelFromId = (c, st, cm) => S.formatClassLabelFromId(c, st, cm);
     const normalizePublicImageUrl = (u, sz, fb) => S.normalizePublicImageUrl(u, sz, fb);
+    const normalizeGraduationYear = (v) => S.normalizeGraduationYear(v);
+    const normalizeGtkEducation = (v) => S.normalizeGtkEducation(v);
+    const padRtRwNumber = (v) => S.padRtRwNumber(v);
+    const formatRtRw = (rt, rw) => S.formatRtRw(rt, rw);
+    const normalizeGtkAddress = (v) => S.normalizeGtkAddress(v);
+    const normalizePlaceName = (v) => S.normalizePlaceName(v);
+    const formatIndonesianRegionLabel = (t, v) => S.formatIndonesianRegionLabel(t, v);
+    const normalizeAddressDetail = (d) => S.normalizeAddressDetail(d);
+    const composeIndonesianAddress = (d) => S.composeIndonesianAddress(d);
+    const getGtkHierarchyRank = (e, u) => S.getGtkHierarchyRank(e, u);
+    const compareGtkHierarchy = (a, b, um) => S.compareGtkHierarchy(a, b, um);
     const buildLibraryMemberPayload = (t, e, id, cm) => S.buildLibraryMemberPayload(t, e, id, cm);
     const buildGtkPublicRecord = (empId, emp, u) => S.buildGtkPublicRecord(empId, emp, u);
     const DAPODIK_OPTIONS = S.DAPODIK_OPTIONS || {};
@@ -2493,6 +2504,17 @@
         getDefaultEmailFromUid,
         formatClassLabelFromId,
         normalizePublicImageUrl,
+        normalizeGraduationYear,
+        normalizeGtkEducation,
+        padRtRwNumber,
+        formatRtRw,
+        normalizeGtkAddress,
+        normalizePlaceName,
+        formatIndonesianRegionLabel,
+        normalizeAddressDetail,
+        composeIndonesianAddress,
+        getGtkHierarchyRank,
+        compareGtkHierarchy,
         DAPODIK_OPTIONS,
         GTK_SELF_EDITABLE_FIELDS,
         STUDENT_DAPODIK_FIELDS,

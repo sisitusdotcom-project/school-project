@@ -359,6 +359,7 @@
     },
     '#/personnel/data': {
       node: 'personnel/directory', noun: 'Data Kepegawaian', writeRoles: PE, allowImport: false, statusField: 'status', badges: { ...badges, Cuti: 'warning' },
+      sort: (a, b, refs) => AppConfig.compareGtkHierarchy(a, b, refs?.__rawRefs?.user || null),
       subtitle: 'Direktori resmi SDM GTK SD Muhammadiyah 1 Sedati bersumber Dapodik & Arsip Sekolah.',
       summary: [
         { label: 'Total Pegawai', icon: 'ph-folder-user', tone: 'primary' },
@@ -384,6 +385,7 @@
         t('education', 'Pendidikan Terakhir'),
         t('graduationYear', 'Tahun Lulus'),
         date('joinDate', 'TMT Pengangkatan / Bergabung'),
+        area('ktpAddress', 'Alamat sesuai KTP', { list: false }),
         area('address', 'Alamat Domisili'),
         file('publicPhotoURL', 'Foto Resmi Halaman Publik (Background Biru)', 'gtk_public', { list: false, accept: 'image/*' }),
         file('ktpUrl', 'Scan / Foto KTP', 'gtk_ktp', { list: false, accept: '.pdf,image/*' }),
