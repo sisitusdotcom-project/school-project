@@ -387,7 +387,7 @@
         date('joinDate', 'TMT Pengangkatan / Bergabung'),
         area('ktpAddress', 'Alamat sesuai KTP', { list: false }),
         area('address', 'Alamat Domisili'),
-        file('publicPhotoURL', 'Foto Resmi Halaman Publik (Background Biru)', 'gtk_public', { list: false, accept: 'image/*' }),
+        file('publicPhotoURL', 'Foto Formal Halaman Publik (Background Biru)', 'gtk_public', { list: false, accept: 'image/*' }),
         file('ktpUrl', 'Scan / Foto KTP', 'gtk_ktp', { list: false, accept: '.pdf,image/*' }),
         ref('userId', 'Akun Sistem (opsional)', 'user'),
         sel('status', 'Status', ['Aktif', 'Cuti', 'Nonaktif'], { required: true, default: 'Aktif' })

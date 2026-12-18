@@ -176,7 +176,7 @@ window.ProfilePages = {
       Router.setTitle('Profil & Biodata Siswa', 'Lengkapi data Dapodik siswa, orang tua/wali, serta unggah berkas kependudukan.');
       await this.renderStudentProfile(container);
     } else {
-      Router.setTitle('Profil & Data GTK', 'Kelola foto profil akun, foto resmi halaman publik, unggah KTP, serta lengkapi biodata pribadi Anda.');
+      Router.setTitle('Profil & Data GTK', 'Kelola foto profil akun, foto formal halaman publik, unggah KTP, serta lengkapi biodata pribadi Anda.');
       await this.renderGtkProfile(container);
     }
   },
@@ -249,20 +249,20 @@ window.ProfilePages = {
               <p class="profile-section-subtitle">Lengkapi atau perbarui biodata pribadi Anda secara berkala untuk keperluan administrasi sekolah.</p>
               <div class="profile-photo-card">
                 <div class="profile-photo-head">
-                  <div class="profile-photo-portrait" id="gtk-public-preview"><img src="${esc(curPublic)}" alt="Foto Resmi Halaman Publik"></div>
+                  <div class="profile-photo-portrait" id="gtk-public-preview"><img src="${esc(curPublic)}" alt="Foto Formal Halaman Publik"></div>
                   <div class="profile-meta">
-                    <div class="profile-name-text">Foto Resmi Halaman Publik</div>
-                    <div class="profile-role-badge">Background Biru & Seragam Resmi Sekolah</div>
+                    <div class="profile-name-text">Foto Formal</div>
+                    <div class="profile-role-badge">Background Biru & Berseragam</div>
                     <input type="file" id="gtk-public-input" accept="image/*" class="hidden">
                     <div class="profile-avatar-actions">
-                      <button type="button" class="btn btn-primary btn-xs" id="btn-gtk-change-public"><i class="ph ph-upload-simple"></i> Unggah Foto Publik</button>
+                      <button type="button" class="btn btn-primary btn-xs" id="btn-gtk-change-public"><i class="ph ph-upload-simple"></i> Unggah</button>
                       <button type="button" class="btn btn-outline btn-xs text-danger${eData.publicPhotoURL ? '' : ' hidden'}" id="btn-gtk-reset-public"><i class="ph ph-arrow-counter-clockwise"></i> Hapus</button>
                     </div>
                   </div>
                 </div>
                 <div class="profile-public-notice">
                   <i class="ph ph-globe-hemisphere-east"></i>
-                  <span><strong>Perhatian:</strong> Mengunggah atau mengganti foto ini akan otomatis memperbarui foto Anda pada halaman publik website <strong>Data Pegawai</strong> dan <strong>Struktur Organisasi</strong>. Pastikan menggunakan pas-foto resmi latar biru berseragam standar.</span>
+                  <span><strong>Perhatian:</strong> Mengunggah atau mengganti foto ini akan otomatis memperbarui foto Anda pada halaman publik website <strong>Data Pegawai</strong> dan <strong>Struktur Organisasi</strong>. Pastikan menggunakan pas-foto formal latar biru berseragam standar.</span>
                 </div>
               </div>
               <form id="form-gtk-biodata" class="profile-page-stack">
@@ -336,12 +336,12 @@ window.ProfilePages = {
                 <div class="profile-group-heading">Unggah Dokumen Kependudukan (KTP)</div>
                 <div class="profile-doc-grid">
                   ${this._renderDocCard({
-                    id: 'gtk-ktp',
-                    title: 'Scan / Foto KTP',
-                    desc: 'Format gambar (JPG/PNG) atau PDF yang jelas terbaca untuk arsip kepegawaian.',
-                    url: eData.ktpUrl || '',
-                    uploadBtnText: eData.ktpUrl ? 'Perbarui KTP' : 'Unggah KTP'
-                  })}
+        id: 'gtk-ktp',
+        title: 'Scan / Foto KTP',
+        desc: 'Format gambar (JPG/PNG) atau PDF yang jelas terbaca untuk arsip kepegawaian.',
+        url: eData.ktpUrl || '',
+        uploadBtnText: eData.ktpUrl ? 'Perbarui KTP' : 'Unggah KTP'
+      })}
                 </div>
                 <div class="profile-actions-bar">
                   <button type="submit" class="btn btn-primary" id="btn-save-gtk-biodata"><i class="ph ph-floppy-disk"></i> Simpan Biodata GTK</button>
@@ -404,7 +404,7 @@ window.ProfilePages = {
         const btn = document.getElementById('btn-gtk-change-public');
         try {
           if (btn) btn.disabled = true;
-          App.showToast('Mengunggah foto resmi halaman publik...', 'info');
+          App.showToast('Mengunggah foto formal halaman publik...', 'info');
           const compressed = await SmartFileCompressor.compressImage(file);
           const dataUrl = await new Promise((res, rej) => {
             const reader = new FileReader();
@@ -413,7 +413,7 @@ window.ProfilePages = {
             reader.readAsDataURL(compressed);
           });
           const publicUrl = await DB.savePublicPhoto(uid, eData.id || '', dataUrl, compressed.type || 'image/jpeg');
-          App.showToast('Foto resmi halaman publik berhasil diperbarui!', 'success');
+          App.showToast('Foto formal halaman publik berhasil diperbarui!', 'success');
           const [nextEmp, nextUser] = await Promise.all([DB.getMyEmployeeProfile(uid, uData.name), DB.getUser(uid)]);
           await renderView(nextEmp || { ...eData, publicPhotoURL: publicUrl }, nextUser);
         } catch (err) {
@@ -763,26 +763,26 @@ window.ProfilePages = {
                 </div>
                 <div class="profile-doc-grid">
                   ${this._renderDocCard({
-                    id: 'st-kk',
-                    title: 'Kartu Keluarga (KK)',
-                    desc: 'Unggah scan/foto Kartu Keluarga terbaru (JPG/PNG/PDF).',
-                    url: st.kkUrl || '',
-                    uploadBtnText: st.kkUrl ? 'Perbarui KK' : 'Unggah KK'
-                  })}
+        id: 'st-kk',
+        title: 'Kartu Keluarga (KK)',
+        desc: 'Unggah scan/foto Kartu Keluarga terbaru (JPG/PNG/PDF).',
+        url: st.kkUrl || '',
+        uploadBtnText: st.kkUrl ? 'Perbarui KK' : 'Unggah KK'
+      })}
                   ${this._renderDocCard({
-                    id: 'st-akta',
-                    title: 'Akta Kelahiran',
-                    desc: 'Unggah scan/foto Akta Kelahiran siswa (JPG/PNG/PDF).',
-                    url: st.aktaUrl || '',
-                    uploadBtnText: st.aktaUrl ? 'Perbarui Akta' : 'Unggah Akta'
-                  })}
+        id: 'st-akta',
+        title: 'Akta Kelahiran',
+        desc: 'Unggah scan/foto Akta Kelahiran siswa (JPG/PNG/PDF).',
+        url: st.aktaUrl || '',
+        uploadBtnText: st.aktaUrl ? 'Perbarui Akta' : 'Unggah Akta'
+      })}
                   ${this._renderDocCard({
-                    id: 'st-ijazah-tk',
-                    title: 'Ijazah TK / RA (Jika Ada)',
-                    desc: 'Unggah scan/foto Ijazah atau SKL TK/RA apabila siswa memilikinya.',
-                    url: st.ijazahTkUrl || '',
-                    uploadBtnText: st.ijazahTkUrl ? 'Perbarui Ijazah' : 'Unggah Ijazah TK'
-                  })}
+        id: 'st-ijazah-tk',
+        title: 'Ijazah TK / RA (Jika Ada)',
+        desc: 'Unggah scan/foto Ijazah atau SKL TK/RA apabila siswa memilikinya.',
+        url: st.ijazahTkUrl || '',
+        uploadBtnText: st.ijazahTkUrl ? 'Perbarui Ijazah' : 'Unggah Ijazah TK'
+      })}
                 </div>
                 <div class="profile-actions-bar">
                   <button type="submit" class="btn btn-primary" id="btn-save-student-dapodik"><i class="ph ph-floppy-disk"></i> Simpan Biodata Dapodik Siswa</button>
