@@ -1,37 +1,27 @@
-# Panduan Sinkronisasi Data Master (Tim IT)
-File ini merupakan panduan bagi Tim IT untuk melakukan sinkronisasi data dari format TSV ke dalam Firebase Realtime Database.
+# Panduan Sinkronisasi Data Master SSOT (Tim IT)
+Sistem ini mendukung dua cara sinkronisasi aman berbasis **SSOT & Upsert** (tanpa menimpa jadwal mengajar, pemetaan guru mapel, nilai, atau presensi):
 
-## Langkah-langkah Sinkronisasi:
+## 1. Lewat Dashboard Web (Direkomendasikan)
+1. Masuk ke portal login sebagai Tim IT / Admin, lalu buka menu **Sinkronisasi SSOT & Impor** (`#/it-admin/sync`).
+2. Gunakan panel **Audit & Perbaikan Relasi SSOT Lintas-Node** untuk memindai dan menyelaraskan link antara `students`, `classes`, `ummi_classes`, `users`, `personnel/directory`, `public/gtk`, `library/members`, dan `settings/lastNis`.
+3. Untuk memasukkan data siswa baru atau GTK baru secara massal, unggah berkas `.tsv` atau `.xlsx` pada panel **Impor Batch Upsert**, klik **Pratinjau Perubahan (Dry-Run)**, lalu klik **Terapkan Sinkronisasi**.
 
-**1. Unduh Data TSV Terbaru**
-Buka panel Dashboard Admin / IT di web, lalu masuk ke menu **Sinkronisasi Data**. Klik tombol unduh untuk mendapatkan file `data-siswa.tsv` dan `data-guru.tsv` terbaru.
+## 2. Lewat CLI (`backend-tools/sync-master.js`)
+Letakkan `data-siswa.tsv` dan/atau `data-guru.tsv` terbaru di `backend-tools/data/`.
 
-**2. Pindahkan ke Folder Data**
-Pindahkan kedua file yang baru saja diunduh tersebut ke dalam folder:
-`backend-tools/data/`
-(Timpa file lama jika ada).
-
-**3. Generate Database JSON**
-Buka terminal (Command Prompt / VS Code Terminal), arahkan ke folder `backend-tools`, lalu jalankan perintah:
+Simulasi terlebih dahulu (aman, tidak mengubah database):
 ```bash
-node generate-db.js
-```
-Perintah ini akan membaca file TSV dan merangkai data dalam bentuk file JSON raksasa yang berada di `data/musada-sd-default-rtdb-export.json`.
-
-Kolom **Tugas Mengajar** pada TSV tidak disimpan sebagai atribut pengguna. Label tugas mengajar di aplikasi dihitung hanya dari pemetaan eksplisit `classes/{classId}/subjectTeachers`. Wali kelas tetap memiliki akses ke mapel yang belum dipetakan, tetapi tidak ditampilkan sebagai daftar semua mapel agar informasi tidak berulang dan terlalu panjang. Dengan demikian, menu **Pemetaan Mapel & Guru** adalah satu-satunya sumber data penugasan mapel khusus.
-
-**4. Sinkronkan ke Firebase Realtime Database**
-Setelah JSON ditinjau, jalankan:
-```bash
-node sync-rtdb.js
-```
-Sinkronisasi juga menghapus field legacy `users/{uid}/teachingRole` dari akun yang diimpor.
-
-**5. Buat Akun Autentikasi**
-Jika ada siswa atau guru/tenaga kependidikan *baru* yang mendaftar, jalankan perintah ini agar mereka mendapatkan akses Login (Email & Password tergenerate secara otomatis):
-```bash
-node import-auth-admin.js
+node sync-master.js --dry-run
 ```
 
-**6. Selesai!**
-Proses sinkronisasi telah rampung. Seluruh data pada aplikasi web kini sudah tersinkronisasi 100% dengan data yang baru.
+Terapkan ke Firebase RTDB dan buat akun Firebase Auth yang belum ada:
+```bash
+node sync-master.js --apply
+```
+
+Opsi tambahan:
+- `--only=students` : hanya proses `data-siswa.tsv`
+- `--only=gtk` : hanya proses `data-guru.tsv`
+- `--repair-only` : hanya perbaiki relasi SSOT lintas node tanpa membaca TSV
+
+> Catatan: Skrip lama (`generate-db.js`, `sync-rtdb.js`, `execute-sync-students.js`) bersifat legacy/sekali pakai dan tidak disarankan untuk operasional data berjalan.

@@ -42,7 +42,7 @@ const App = {
       [AppConfig.ROLES.FACILITIES]: FacilitiesPages.renderDashboard,
       [AppConfig.ROLES.CURRICULUM]: CurriculumPages.renderDashboard,
       [AppConfig.ROLES.STUDENT_AFFAIRS]: StudentAffairsPages.renderDashboard,
-      [AppConfig.ROLES.IT_ADMIN]: ITAdminPages.renderDashboard
+      [AppConfig.ROLES.IT_ADMIN]: typeof ITAdminPages !== 'undefined' ? (c) => ITAdminPages.renderDashboard(c) : null
     };
     return renderers[role] || (async (container) => {
       container.innerHTML = `
@@ -59,7 +59,7 @@ const App = {
     if (!role) return false;
     let path = rawPath || '#/dashboard';
     if (path === '#/guru/attendance') path = '#/attendance';
-    if (path === '#/panduan' || path === '#/help/report-issue') return true;
+    if (path === '#/profile' || path === '#/panduan' || path === '#/help/report-issue') return true;
     if (path === '#/dashboard' || path === '#/ortu/dashboard') return !!this.getDashboardRenderer();
     if (role === AppConfig.ROLES.ADMIN) return true;
     if (path === '#/attendance' && role !== AppConfig.ROLES.ORTU && role !== AppConfig.ROLES.KOMITE) return true;
@@ -281,138 +281,21 @@ const App = {
     if (backdrop) backdrop.addEventListener('click', toggleMenu);
     const pageLogout = document.getElementById('page-user-logout');
     if (pageLogout) pageLogout.addEventListener('click', () => Auth.logout());
-    let pendingProfilePhotoDataUrl = null;
-    let pendingProfilePhotoAction = 'keep';
     const profileButton = document.getElementById('page-user-profile');
     if (profileButton) {
-      profileButton.addEventListener('click', async () => {
-        const u = await DB.getUser(Auth.currentUser.uid);
-        if (!u) return;
-        pendingProfilePhotoDataUrl = null;
-        pendingProfilePhotoAction = 'keep';
-        const nameEl = document.getElementById('profile-name');
-        const roleEl = document.getElementById('profile-role');
-        const emailEl = document.getElementById('profile-email');
-        const pwdEl = document.getElementById('profile-password');
-        const previewEl = document.getElementById('profile-avatar-preview');
-        const removeBtn = document.getElementById('btn-remove-photo');
-        const fileInput = document.getElementById('profile-photo-input');
-        if (nameEl) {
-          const val = AppConfig.formatUserName(u);
-          if (nameEl.tagName === 'INPUT') nameEl.value = val;
-          else nameEl.textContent = val;
+      profileButton.addEventListener('click', () => {
+        if (window.location.hash !== '#/profile') {
+          window.location.hash = '#/profile';
+        } else {
+          Router.handleRoute();
         }
-        if (roleEl) {
-          const val = AppConfig.getRoleAssignmentLabel(u || { role: Auth.currentRole });
-          if (roleEl.tagName === 'INPUT') roleEl.value = val;
-          else roleEl.textContent = val;
-        }
-        if (emailEl) emailEl.value = Auth.currentUser.email || '';
-        if (pwdEl) pwdEl.value = '';
-        if (fileInput) fileInput.value = '';
-        if (previewEl) {
-          const photoUrl = u.photoURL || Auth.userData?.photoURL || '';
-          if (photoUrl) {
-            const normalized = DriveBridge.normalizeDriveImageUrl(photoUrl, 'w200', '');
-            previewEl.innerHTML = `<img src="${normalized}" alt="Foto profil">`;
-            if (removeBtn) {
-              removeBtn.classList.remove('hidden');
-              removeBtn.style.display = 'inline-flex';
-            }
-          } else {
-            previewEl.innerHTML = '<i class="ph ph-user"></i>';
-            if (removeBtn) {
-              removeBtn.classList.add('hidden');
-              removeBtn.style.display = 'none';
-            }
-          }
-        }
-        App.openModal('modal-profile');
-      });
-    }
-    const changePhotoBtn = document.getElementById('btn-change-photo');
-    const photoInput = document.getElementById('profile-photo-input');
-    const removePhotoBtn = document.getElementById('btn-remove-photo');
-    if (changePhotoBtn && photoInput) {
-      changePhotoBtn.addEventListener('click', () => photoInput.click());
-      photoInput.addEventListener('change', async (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (!file) return;
-        if (!file.type.startsWith('image/')) {
-          alert('Harap pilih berkas foto/gambar (JPG/PNG).');
-          return;
-        }
-        try {
-          const previewEl = document.getElementById('profile-avatar-preview');
-          const dataUrl = await SmartFileCompressor.cropAndResizeAvatar(file, 320);
-          pendingProfilePhotoDataUrl = dataUrl;
-          pendingProfilePhotoAction = 'update';
-          if (previewEl) {
-            previewEl.innerHTML = `<img src="${dataUrl}" alt="Pratinjau foto baru">`;
-          }
-          if (removePhotoBtn) {
-            removePhotoBtn.classList.remove('hidden');
-            removePhotoBtn.style.display = 'inline-flex';
-          }
-        } catch (err) {
-          alert('Gagal memproses foto: ' + err.message);
-        }
-      });
-    }
-    if (removePhotoBtn) {
-      removePhotoBtn.addEventListener('click', () => {
-        pendingProfilePhotoDataUrl = null;
-        pendingProfilePhotoAction = 'remove';
-        const previewEl = document.getElementById('profile-avatar-preview');
-        const fileInput = document.getElementById('profile-photo-input');
-        if (previewEl) previewEl.innerHTML = '<i class="ph ph-user"></i>';
-        if (fileInput) fileInput.value = '';
-        removePhotoBtn.classList.add('hidden');
-        removePhotoBtn.style.display = 'none';
-      });
-    }
-    const formProfile = document.getElementById('form-profile');
-    if (formProfile) {
-      formProfile.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const btn = formProfile.querySelector('button[type="submit"]');
-        const email = document.getElementById('profile-email').value.trim();
-        const pwd = document.getElementById('profile-password').value;
-        btn.disabled = true;
-        btn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Menyimpan...';
-        try {
-          if (pendingProfilePhotoAction === 'update' && pendingProfilePhotoDataUrl) {
-            btn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Mengunggah foto...';
-            const uploadedUrl = await DB.saveProfilePhoto(Auth.currentUser.uid, pendingProfilePhotoDataUrl, 'image/jpeg');
-            if (uploadedUrl && Auth.userData) {
-              Auth.userData.photoURL = uploadedUrl;
-            }
-          } else if (pendingProfilePhotoAction === 'remove') {
-            await DB.removeProfilePhoto(Auth.currentUser.uid);
-            if (Auth.userData) Auth.userData.photoURL = '';
-          }
-          if (email !== (Auth.currentUser.email || '') || pwd) {
-            btn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Memperbarui akun...';
-            await Auth.updateProfileCredentials(email, pwd);
-          }
-          Auth.updateProfileUI();
-          alert('Profil berhasil diperbarui!');
-          App.closeModal('modal-profile');
-        } catch (err) {
-          alert('Gagal memperbarui profil: ' + err.message);
-        } finally {
-          btn.disabled = false;
-          btn.innerHTML = 'Simpan Profil';
+        const shell = document.getElementById('app-shell');
+        if (shell && shell.classList.contains('sidebar-mobile-open')) {
+          shell.classList.remove('sidebar-mobile-open');
         }
       });
     }
     this.initPWAUpdate();
-    const btnCheckUpdate = document.getElementById('btn-check-app-update');
-    if (btnCheckUpdate) {
-      btnCheckUpdate.addEventListener('click', () => {
-        this.checkForUpdates();
-      });
-    }
     Router.init();
     Router.add('#/dashboard', async (container) => {
       const renderer = this.getDashboardRenderer();
@@ -428,7 +311,7 @@ const App = {
         allRoutes.add(item.hash);
       });
     });
-    ['#/admin/students/:id', '#/guru/assess/:id', '#/guru/observe/:id', '#/guru/student-attendance/:id', '#/panduan', '#/help/report-issue', '#/kepsek/class/:id'].forEach(r => allRoutes.add(r));
+    ['#/profile', '#/admin/students/:id', '#/guru/assess/:id', '#/guru/observe/:id', '#/guru/student-attendance/:id', '#/panduan', '#/help/report-issue', '#/kepsek/class/:id'].forEach(r => allRoutes.add(r));
     allRoutes.forEach(path => {
       if (path === '#/dashboard') return;
       Router.add(path, async (container, routeParams) => {
@@ -446,6 +329,7 @@ const App = {
           return;
         }
         const renderers = {
+          '#/profile': typeof ProfilePages !== 'undefined' ? (c) => ProfilePages.render(c) : null,
           '#/panduan': typeof FeatureGuides !== 'undefined' ? FeatureGuides.renderGuidePage : null,
           '#/help/report-issue': typeof TechSupportModule !== 'undefined' ? TechSupportModule.renderPage : null,
           '#/admin/assignments': (c) => window.AdminAssignmentsModule?.render ? window.AdminAssignmentsModule.render(c) : null,
@@ -511,7 +395,8 @@ const App = {
           '#/student-affairs/attendance': typeof StudentAffairsPages !== 'undefined' ? StudentAffairsPages.renderAttendanceMonitoring : null,
           '#/personnel': typeof PersonnelPages !== 'undefined' ? PersonnelPages.renderDashboard : null,
           '#/facilities': typeof FacilitiesPages !== 'undefined' ? FacilitiesPages.renderDashboard : null,
-          '#/it-admin/dashboard': typeof ITAdminPages !== 'undefined' ? ITAdminPages.renderDashboard : null
+          '#/it-admin/dashboard': typeof ITAdminPages !== 'undefined' ? (c) => ITAdminPages.renderDashboard(c) : null,
+          '#/it-admin/sync': typeof ITAdminPages !== 'undefined' ? (c) => ITAdminPages.renderSyncCenter(c) : null
         };
         if (renderers[path]) {
           await renderers[path](container, routeParams);
@@ -541,6 +426,23 @@ const App = {
   closeModal(id) {
     const modal = document.getElementById(id);
     if (modal) modal.classList.remove('active');
+  },
+  showToast(message, type = 'info') {
+    let container = document.getElementById('app-toast-stack');
+    if (!container) {
+      container = document.createElement('div');
+      container.id = 'app-toast-stack';
+      container.className = 'app-toast-stack';
+      document.body.appendChild(container);
+    }
+    const toast = document.createElement('div');
+    toast.className = `app-toast app-toast--${type}`;
+    toast.textContent = String(message || '');
+    container.appendChild(toast);
+    setTimeout(() => {
+      toast.classList.add('fade-out');
+      setTimeout(() => toast.remove(), 250);
+    }, 3200);
   }
 };
 document.addEventListener('click', (e) => {

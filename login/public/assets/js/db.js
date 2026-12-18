@@ -99,16 +99,58 @@ const DB = {
     if (!isDBReady()) return;
     await db.ref(`users/${uid}`).update(this._sanitizeUserPayload(data));
   },
-  async saveProfilePhoto(uid, base64Data, mimeType = 'image/jpeg') {
+  async saveProfilePhoto(uid, base64Data, mimeType = 'image/jpeg', options = {}) {
     if (!uid || !base64Data) return null;
     const fileUrl = await DriveBridge.uploadProfilePhoto(uid, base64Data, mimeType);
     if (!fileUrl) return null;
-    await db.ref(`users/${uid}/photoURL`).set(fileUrl);
+    const updates = {};
+    updates[`users/${uid}/photoURL`] = fileUrl;
+    if (options.studentId) updates[`students/${options.studentId}/photoURL`] = fileUrl;
+    await db.ref().update(updates);
     return fileUrl;
   },
-  async removeProfilePhoto(uid) {
+  async removeProfilePhoto(uid, options = {}) {
     if (!uid || !isDBReady()) return;
-    await db.ref(`users/${uid}/photoURL`).remove();
+    const updates = {};
+    updates[`users/${uid}/photoURL`] = null;
+    if (options.studentId) updates[`students/${options.studentId}/photoURL`] = null;
+    await db.ref().update(updates);
+  },
+  async savePublicPhoto(uid, empId, base64Data, mimeType = 'image/jpeg') {
+    if (!uid || !base64Data || !isDBReady()) return null;
+    const cleanB64 = String(base64Data).includes(',') ? String(base64Data).split(',')[1] : String(base64Data);
+    const result = await DriveBridge.uploadBase64({
+      fileName: `public_gtk_${empId || uid}_${Date.now()}.jpg`,
+      mimeType,
+      base64Data: cleanB64,
+      folderKey: 'gtk_public'
+    });
+    const publicUrl = AppConfig.normalizePublicImageUrl(result?.fileUrl || '', 400, '');
+    if (!publicUrl) return null;
+    const updates = {};
+    updates[`users/${uid}/publicPhotoURL`] = publicUrl;
+    if (empId) {
+      updates[`personnel/directory/${empId}/publicPhotoURL`] = publicUrl;
+      updates[`personnel/directory/${empId}/updatedAt`] = new Date().toISOString();
+      updates[`public/gtk/${empId}/foto`] = publicUrl;
+      updates[`public/gtk/${empId}/updatedAt`] = new Date().toISOString();
+    }
+    await db.ref().update(updates);
+    return publicUrl;
+  },
+  async removePublicPhoto(uid, empId) {
+    if (!uid || !isDBReady()) return '/assets/img/logo/logo.webp';
+    const fallback = '/assets/img/logo/logo.webp';
+    const updates = {};
+    updates[`users/${uid}/publicPhotoURL`] = null;
+    if (empId) {
+      updates[`personnel/directory/${empId}/publicPhotoURL`] = '';
+      updates[`personnel/directory/${empId}/updatedAt`] = new Date().toISOString();
+      updates[`public/gtk/${empId}/foto`] = fallback;
+      updates[`public/gtk/${empId}/updatedAt`] = new Date().toISOString();
+    }
+    await db.ref().update(updates);
+    return fallback;
   },
   async uploadDriveFile(fileName, mimeType, base64Data, folderId = null) {
     if (!fileName || !mimeType || !base64Data) return null;
@@ -125,9 +167,56 @@ const DB = {
       createdAt: firebase.database.ServerValue.TIMESTAMP
     });
   },
+  async deleteGtkSafely(idOrUid) {
+    if (!isDBReady() || !idOrUid) return;
+    const [users, dir, lib] = await Promise.all([
+      this.getAllUsers().catch(() => ({})),
+      this.getPersonnelDirectory().catch(() => ({})),
+      this._readCollection('library/members', {}).catch(() => ({}))
+    ]);
+    let uid = users[idOrUid] ? idOrUid : '';
+    let empId = dir[idOrUid] ? idOrUid : '';
+    if (!uid && empId && dir[empId]?.userId) uid = dir[empId].userId;
+    if (!empId && uid) {
+      const matchedEmp = Object.entries(dir || {}).find(([, d]) => d && d.userId === uid);
+      if (matchedEmp) empId = matchedEmp[0];
+    }
+    const existingUser = uid ? (users[uid] || {}) : {};
+    const existingEmp = empId ? (dir[empId] || {}) : {};
+    const updates = {};
+    if (uid) updates[`users/${uid}`] = null;
+    if (empId) {
+      updates[`personnel/directory/${empId}`] = null;
+      updates[`public/gtk/${empId}`] = null;
+    }
+    const candidateNbm = String(existingEmp.nbm || existingUser.nbm || '').trim();
+    const candidateCodes = [candidateNbm, uid, empId].filter((c) => c && c !== '-' && lib[c]);
+    const nowIso = new Date().toISOString();
+    candidateCodes.forEach((code) => {
+      updates[`library/members/${code}/status`] = 'Nonaktif';
+      updates[`library/members/${code}/note`] = 'Keluar / Nonaktif';
+      updates[`library/members/${code}/updatedAt`] = nowIso;
+    });
+    if (Object.keys(updates).length) {
+      await db.ref().update(updates);
+    }
+    if (uid && this._getAuthWorkerUrl()) {
+      const email = existingUser.email || existingEmp.email || AppConfig.getDefaultEmailFromUid(uid);
+      await this._callAuthWorker({ action: 'delete_user', uid, email }, true).catch(() => {});
+    }
+  },
   async deleteUser(uid) {
-    if (!isDBReady()) return;
+    if (!isDBReady() || !uid) return;
+    const u = await this.getUser(uid);
+    if (u && AppConfig.isGTK(u)) {
+      await this.deleteGtkSafely(uid);
+      return;
+    }
     await db.ref(`users/${uid}`).remove();
+    if (this._getAuthWorkerUrl()) {
+      const email = u?.email || AppConfig.getDefaultEmailFromUid(uid);
+      await this._callAuthWorker({ action: 'delete_user', uid, email }, true).catch(() => {});
+    }
   },
   async getSettings() {
     const defaultSettings = AppConfig.DEFAULT_SETTINGS;
@@ -934,71 +1023,404 @@ const DB = {
   async getStudent(id) {
     return this._read(`students/${id}`, null);
   },
-  async saveStudent(id, data) {
+  _getAuthWorkerUrl() {
+    if (typeof AppConfig !== 'undefined' && AppConfig.getAuthWorkerUrl) {
+      return AppConfig.getAuthWorkerUrl();
+    }
+    const fbUrl = typeof firebaseConfig !== 'undefined' && firebaseConfig.authWorkerUrl ? firebaseConfig.authWorkerUrl : '';
+    return String(window.CLOUDFLARE_AUTH_WORKER_URL || fbUrl || '').trim();
+  },
+  async _callAuthWorker(payload = {}, requireAuth = true) {
+    const workerUrl = this._getAuthWorkerUrl();
+    if (!workerUrl) return null;
+    const headers = { 'Content-Type': 'application/json' };
+    if (requireAuth) {
+      if (typeof auth === 'undefined' || !auth.currentUser) {
+        throw new Error('Pengguna belum login.');
+      }
+      const idToken = await auth.currentUser.getIdToken();
+      headers.Authorization = `Bearer ${idToken}`;
+    }
+    const res = await fetch(workerUrl, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.status !== 'success') {
+      throw new Error(data.message || `Auth Worker HTTP ${res.status}`);
+    }
+    return data;
+  },
+  async _createSecondaryAuthAccount(email, password, displayName, desiredUid = null) {
+    if (!email || !password) {
+      return { uid: null, email, alreadyExists: false };
+    }
+    const workerUrl = this._getAuthWorkerUrl();
+    if (workerUrl && typeof auth !== 'undefined' && auth.currentUser) {
+      try {
+        const res = await this._callAuthWorker({
+          action: 'create_user',
+          uid: desiredUid || '',
+          email,
+          password,
+          displayName: displayName || ''
+        }, true);
+        if (res && res.uid) {
+          return { uid: res.uid, email: res.email || email, alreadyExists: Boolean(res.alreadyExists), viaWorker: true };
+        }
+      } catch (workerErr) {
+        console.warn('Auth Worker fallback to Client SDK:', workerErr?.message || workerErr);
+      }
+    }
+    if (typeof firebase === 'undefined' || typeof firebaseConfig === 'undefined') {
+      return { uid: null, email, alreadyExists: false };
+    }
+    const secApp = firebase.initializeApp(firebaseConfig, 'SecAuth_' + Date.now() + '_' + Math.floor(Math.random() * 1000));
+    try {
+      const cred = await secApp.auth().createUserWithEmailAndPassword(email, password);
+      if (displayName && cred.user) {
+        await cred.user.updateProfile({ displayName });
+      }
+      return { uid: cred.user ? cred.user.uid : null, email, alreadyExists: false, viaWorker: false };
+    } catch (err) {
+      if (err && err.code === 'auth/email-already-in-use') {
+        return { uid: null, email, alreadyExists: true };
+      }
+      throw err;
+    } finally {
+      await secApp.delete().catch(() => {});
+    }
+  },
+  _buildStudentMultiPathUpdates(studentId, data = {}, existingStudent = null, classesMap = null) {
+    const updates = {};
+    const cleanNis = AppConfig.normalizeNis(data.nis || existingStudent?.nis || String(studentId).replace(/^SISWA_/, ''));
+    const nextClassId = data.classId !== undefined ? data.classId : (existingStudent?.classId || '');
+    const nextUmmiClassId = data.ummiClassId !== undefined ? data.ummiClassId : (existingStudent?.ummiClassId || '');
+    const nextStatus = data.status || existingStudent?.status || (nextClassId === 'ALUMNI' ? 'Lulus' : 'Aktif');
+    const isActive = data.isActive !== undefined ? data.isActive !== false : (nextStatus !== 'Nonaktif' && nextStatus !== 'Keluar');
+    const parentId = data.parentId || existingStudent?.parentId || studentId;
+    const studentPayload = {
+      ...(existingStudent || {}),
+      ...data,
+      nis: cleanNis,
+      classId: nextClassId,
+      parentId,
+      status: nextStatus,
+      isActive,
+      updatedAt: new Date().toISOString()
+    };
+    if (nextUmmiClassId) studentPayload.ummiClassId = nextUmmiClassId;
+    updates[`students/${studentId}`] = studentPayload;
+    if (existingStudent?.classId && existingStudent.classId !== nextClassId && existingStudent.classId !== 'ALUMNI') {
+      updates[`classes/${existingStudent.classId}/students/${studentId}`] = null;
+    }
+    if (nextClassId && nextClassId !== 'ALUMNI' && isActive) {
+      updates[`classes/${nextClassId}/students/${studentId}`] = true;
+    } else if (nextClassId && nextClassId !== 'ALUMNI' && !isActive) {
+      updates[`classes/${nextClassId}/students/${studentId}`] = null;
+    }
+    if (existingStudent?.ummiClassId && existingStudent.ummiClassId !== nextUmmiClassId) {
+      updates[`ummi_classes/${existingStudent.ummiClassId}/students/${studentId}`] = null;
+    }
+    if (nextUmmiClassId && isActive && nextClassId !== 'ALUMNI') {
+      updates[`ummi_classes/${nextUmmiClassId}/students/${studentId}`] = true;
+    }
+    if (studentPayload.name) {
+      const targetUserId = parentId || studentId;
+      updates[`users/${targetUserId}/name`] = studentPayload.name;
+      updates[`users/${targetUserId}/role`] = 'ortu';
+      updates[`users/${targetUserId}/isActive`] = isActive;
+      updates[`users/${targetUserId}/nis`] = cleanNis;
+      updates[`users/${targetUserId}/studentId`] = studentId;
+      updates[`users/${targetUserId}/isPraSd`] = null;
+      updates[`users/${targetUserId}/status`] = nextStatus;
+      if (!existingStudent && !updates[`users/${targetUserId}/email`]) {
+        updates[`users/${targetUserId}/email`] = AppConfig.getStudentEmail(cleanNis);
+      }
+    }
+    if (cleanNis) {
+      const libPayload = AppConfig.buildLibraryMemberPayload('Siswa', studentPayload, studentId, classesMap);
+      Object.entries(libPayload).forEach(([k, v]) => {
+        updates[`library/members/${cleanNis}/${k}`] = v;
+      });
+    }
+    return updates;
+  },
+  async saveStudent(id, data, options = {}) {
     if (!isDBReady()) return null;
-    let studentId = id;
-    if (!studentId && data && data.nis) {
-      const cleanNis = String(data.nis).trim().padStart(4, '0');
-      studentId = 'SISWA_' + cleanNis;
-      data.nis = cleanNis;
-      data.parentId = studentId;
+    const cleanNis = AppConfig.normalizeNis(data?.nis || String(id || '').replace(/^SISWA_/, ''));
+    const studentId = cleanNis ? AppConfig.getStudentUid(cleanNis) : (id || db.ref('students').push().key);
+    const [existingStudent, classesMap] = await Promise.all([
+      this.getStudent(studentId),
+      options.classesMap ? Promise.resolve(options.classesMap) : this.getClasses().catch(() => ({}))
+    ]);
+    if (options.isCreate && existingStudent) {
+      const err = new Error(`NIS ${cleanNis} sudah terdaftar atas nama "${existingStudent.name || studentId}".`);
+      err.code = 'NIS_CONFLICT';
+      err.conflictName = existingStudent.name || studentId;
+      throw err;
     }
-    const ref = studentId ? db.ref(`students/${studentId}`) : db.ref('students').push();
-    await ref.set(data);
-    if (studentId && data && data.name) {
-      await db.ref(`users/${studentId}`).update({
-        name: data.name,
-        role: 'ortu',
-        isActive: true
-      });
+    let resolvedParentId = data?.parentId || existingStudent?.parentId || '';
+    if (!existingStudent && options.ensureAuth !== false && cleanNis && (!resolvedParentId || resolvedParentId === studentId)) {
+      const email = AppConfig.getStudentEmail(cleanNis);
+      try {
+        const authRes = await this._createSecondaryAuthAccount(email, options.password || 'Password123!', data?.name || '', studentId);
+        if (authRes.uid) resolvedParentId = authRes.uid;
+      } catch (err) {
+        console.warn('Auto Auth creation skipped:', err?.message || err);
+      }
     }
-    if (data && data.nis) {
-      const cleanNis = String(data.nis).trim().padStart(4, '0');
-      const cName = data.status === 'Lulus' || data.classId === 'ALUMNI' ? 'Alumni' : (data.classId || '').replace('CLASS_', 'Kelas ').replace(/_/g, ' ');
-      await db.ref(`library/members/${cleanNis}`).update({
-        code: cleanNis,
-        nis: cleanNis,
-        studentId: studentId || ('SISWA_' + cleanNis),
-        name: data.name || '',
-        gender: data.gender === 'L' ? 'Laki-Laki' : (data.gender === 'P' ? 'Perempuan' : (data.gender || '')),
-        type: 'Siswa',
-        note: cName || 'Siswa Aktif',
-        updatedAt: new Date().toISOString()
-      });
+    const payload = {
+      ...data,
+      nis: cleanNis,
+      parentId: resolvedParentId || studentId
+    };
+    const updates = this._buildStudentMultiPathUpdates(studentId, payload, existingStudent, classesMap);
+    await db.ref().update(updates);
+    await this._syncLastNisToActual().catch(() => {});
+    return studentId;
+  },
+  _computeActualMaxNis(students = {}, spmb = {}) {
+    let max = 0;
+    for (const s of Object.values(students || {})) {
+      const n = parseInt(s && s.nis, 10);
+      if (!isNaN(n) && n > max) max = n;
     }
-    return studentId || ref.key;
+    for (const r of Object.values(spmb || {})) {
+      const n = parseInt(r && r.nis, 10);
+      if (!isNaN(n) && n > max) max = n;
+    }
+    return max;
+  },
+  async _syncLastNisToActual() {
+    if (!isDBReady()) return 0;
+    const [studentsSnap, spmbSnap, lastNisSnap] = await Promise.all([
+      db.ref('students').once('value'),
+      db.ref('spmb_registrations').once('value'),
+      db.ref('settings/lastNis').once('value')
+    ]);
+    const actualMax = Math.max(this._computeActualMaxNis(studentsSnap.val() || {}, spmbSnap.val() || {}), 996);
+    const curLast = parseInt(lastNisSnap.val(), 10) || 0;
+    if (actualMax !== curLast) {
+      await db.ref('settings/lastNis').set(actualMax);
+    }
+    return actualMax;
   },
   async getNextNis() {
     if (!isDBReady()) return '0997';
-    const [settingsSnap, studentsSnap, spmbSnap] = await Promise.all([
-      db.ref('settings/lastNis').once('value'),
+    const [studentsSnap, spmbSnap] = await Promise.all([
       db.ref('students').once('value'),
       db.ref('spmb_registrations').once('value')
     ]);
-    let max = settingsSnap.val() ? parseInt(settingsSnap.val(), 10) : 0;
-    const students = studentsSnap.val() || {};
-    for (const s of Object.values(students)) {
-      if (s && s.nis) {
-        const n = parseInt(s.nis, 10);
-        if (!isNaN(n) && n > max) max = n;
-      }
-    }
-    const spmb = spmbSnap.val() || {};
-    for (const r of Object.values(spmb)) {
-      if (r && r.nis) {
-        const n = parseInt(r.nis, 10);
-        if (!isNaN(n) && n > max) max = n;
-      }
-    }
+    const max = this._computeActualMaxNis(studentsSnap.val() || {}, spmbSnap.val() || {});
     const nextNum = Math.max(max, 996) + 1;
-    const nextNis = String(nextNum).padStart(4, '0');
-    await db.ref('settings/lastNis').set(nextNum);
-    return nextNis;
+    return String(nextNum).padStart(4, '0');
+  },
+  async allocateNextNisAtomic() {
+    if (!isDBReady()) return '0997';
+    const [studentsSnap, spmbSnap] = await Promise.all([
+      db.ref('students').once('value'),
+      db.ref('spmb_registrations').once('value')
+    ]);
+    const studentsVal = studentsSnap.val() || {};
+    const spmbVal = spmbSnap.val() || {};
+    const usedNis = new Set();
+    Object.values(studentsVal).forEach((s) => s && s.nis && usedNis.add(AppConfig.normalizeNis(s.nis)));
+    Object.values(spmbVal).forEach((r) => r && r.nis && usedNis.add(AppConfig.normalizeNis(r.nis)));
+    const actualMax = Math.max(this._computeActualMaxNis(studentsVal, spmbVal), 996);
+    const txRes = await db.ref('settings/lastNis').transaction((cur) => {
+      const base = Math.max(parseInt(cur, 10) || 0, actualMax, 996);
+      let candidate = base + 1;
+      while (usedNis.has(String(candidate).padStart(4, '0'))) {
+        candidate += 1;
+      }
+      return candidate;
+    });
+    const claimed = parseInt(txRes?.snapshot?.val(), 10) || (actualMax + 1);
+    return String(claimed).padStart(4, '0');
   },
   async deleteStudent(id) {
-    if (!isDBReady()) return;
-    await db.ref(`students/${id}`).remove();
-    await db.ref(`users/${id}`).remove();
+    if (!isDBReady() || !id) return;
+    const [student, ekskuls, allStudents] = await Promise.all([
+      this.getStudent(id),
+      this.getExtracurriculars().catch(() => ({})),
+      this._readCollection('students', {}).catch(() => ({}))
+    ]);
+    const updates = {};
+    updates[`students/${id}`] = null;
+    updates[`users/${id}`] = null;
+    if (student) {
+      if (student.parentId && student.parentId !== id) {
+        const hasOtherChild = Object.entries(allStudents || {}).some(([sid, s]) => sid !== id && s && s.parentId === student.parentId);
+        if (!hasOtherChild) updates[`users/${student.parentId}`] = null;
+      }
+      if (student.classId && student.classId !== 'ALUMNI') {
+        updates[`classes/${student.classId}/students/${id}`] = null;
+      }
+      if (student.ummiClassId) {
+        updates[`ummi_classes/${student.ummiClassId}/students/${id}`] = null;
+      }
+      const cleanNis = AppConfig.getStudentNis(student);
+      if (cleanNis) {
+        updates[`library/members/${cleanNis}/status`] = 'Nonaktif';
+        updates[`library/members/${cleanNis}/note`] = 'Keluar / Nonaktif';
+        updates[`library/members/${cleanNis}/updatedAt`] = new Date().toISOString();
+      }
+    }
+    Object.entries(ekskuls || {}).forEach(([eid, eks]) => {
+      if (eks && eks.students && eks.students[id]) {
+        updates[`extracurriculars/${eid}/students/${id}`] = null;
+      }
+    });
+    await db.ref().update(updates);
+    await this._syncLastNisToActual().catch(() => {});
+    if (this._getAuthWorkerUrl()) {
+      const targetAuthUid = (student && student.parentId && !Object.entries(allStudents || {}).some(([sid, s]) => sid !== id && s && s.parentId === student.parentId))
+        ? student.parentId
+        : id;
+      const fallbackEmail = student ? AppConfig.getStudentEmail(AppConfig.getStudentNis(student)) : '';
+      await this._callAuthWorker({ action: 'delete_user', uid: targetAuthUid, email: fallbackEmail }, true).catch(() => {});
+    }
+  },
+  async promoteStudentsBatch({ fromClassId, toClassId, studentIds = [], actorUid = '', actorName = '' } = {}) {
+    if (!isDBReady() || !fromClassId || !toClassId || !studentIds.length) return null;
+    const [settings, classesMap, studentsMap, existingAlumni] = await Promise.all([
+      this.getSettings(),
+      this.getClasses(),
+      this._readCollection('students', {}),
+      toClassId === 'LULUS_ALUMNI' ? this._readCollection('student_affairs/alumni', {}).catch(() => ({})) : Promise.resolve({})
+    ]);
+    const currentYear = settings.currentAcademicYear || AppConfig.DEFAULT_SETTINGS.currentAcademicYear;
+    const timestamp = new Date().toISOString();
+    const fromClsName = classesMap[fromClassId]?.name || fromClassId;
+    const toClsName = toClassId === 'LULUS_ALUMNI' ? 'Lulus / Alumni' : (classesMap[toClassId]?.name || toClassId);
+    const promoKey = db.ref(`classes/${fromClassId}/promotion`).push().key;
+    const promoLog = {
+      id: promoKey,
+      date: timestamp,
+      academicYear: currentYear,
+      fromClassId,
+      fromClassName: fromClsName,
+      toClassId,
+      toClassName: toClsName,
+      totalStudents: studentIds.length,
+      studentIds,
+      executedBy: actorUid
+    };
+    const updates = {};
+    updates[`classes/${fromClassId}/promotion/${promoKey}`] = promoLog;
+    updates[`student_promotions/${promoKey}`] = promoLog;
+    studentIds.forEach((id) => {
+      const stu = studentsMap[id] || {};
+      const cleanNis = AppConfig.getStudentNis(stu);
+      updates[`classes/${fromClassId}/students/${id}`] = null;
+      if (toClassId === 'LULUS_ALUMNI') {
+        updates[`students/${id}/classId`] = 'ALUMNI';
+        updates[`students/${id}/status`] = 'Lulus';
+        updates[`students/${id}/graduationYear`] = currentYear;
+        const prev = existingAlumni[id] || {};
+        updates[`student_affairs/alumni/${id}`] = {
+          ...prev,
+          id,
+          studentId: id,
+          name: stu.name || prev.name || '',
+          gender: stu.gender || prev.gender || 'Laki-laki',
+          nisn: stu.nisn || prev.nisn || '',
+          graduationYear: currentYear,
+          destinationSchool: prev.destinationSchool || 'Belum terdata',
+          schoolType: prev.schoolType || 'SMP',
+          updatedAt: timestamp
+        };
+      } else {
+        updates[`students/${id}/classId`] = toClassId;
+        updates[`students/${id}/status`] = 'Aktif';
+        updates[`classes/${toClassId}/students/${id}`] = true;
+      }
+      if (cleanNis) {
+        updates[`library/members/${cleanNis}/note`] = toClassId === 'LULUS_ALUMNI' ? 'Alumni' : AppConfig.formatClassLabelFromId(toClassId, 'Aktif', classesMap);
+        updates[`library/members/${cleanNis}/updatedAt`] = timestamp;
+      }
+      updates[`students/${id}/promotionHistory/${promoKey}`] = {
+        promoId: promoKey,
+        date: timestamp,
+        academicYear: currentYear,
+        fromClassId,
+        fromClassName: fromClsName,
+        toClassId,
+        toClassName: toClsName,
+        executedBy: actorUid
+      };
+      updates[`students/${id}/lastPromotion`] = {
+        date: timestamp,
+        academicYear: currentYear,
+        fromClassId,
+        toClassId
+      };
+    });
+    const auditKey = db.ref('audit_logs').push().key;
+    updates[`audit_logs/${auditKey}`] = {
+      action: 'PROMOSI_KELAS',
+      actor: actorUid,
+      actorName: actorName || 'Admin/Kurikulum',
+      timestamp,
+      detail: `Kenaikan rombel dari ${fromClsName} ke ${toClsName} (${studentIds.length} siswa). Tahun Ajaran: ${currentYear}`
+    };
+    await db.ref().update(updates);
+    return promoLog;
+  },
+  async promoteSpmbToStudent(spmbId, { classId, nis } = {}) {
+    if (!isDBReady() || !spmbId) throw new Error('Data pendaftar SPMB tidak valid.');
+    if (!classId) throw new Error('Pilih kelas/rombel tujuan siswa.');
+    const reg = await this._read(`spmb_registrations/${spmbId}`, null);
+    if (!reg) throw new Error('Pendaftar SPMB tidak ditemukan.');
+    const cleanNis = AppConfig.normalizeNis(nis || reg.nis || await this.getNextNis());
+    if (!cleanNis) throw new Error('NIS siswa gagal ditentukan.');
+    const studentId = AppConfig.getStudentUid(cleanNis);
+    const name = reg.nama_lengkap || reg.nama_siswa || 'Siswa Baru';
+    const rawGender = String(reg.jenis_kelamin || reg.gender || '').trim().toUpperCase();
+    const gender = rawGender === 'P' || rawGender.startsWith('PEREMPUAN') ? 'P' : 'L';
+    const classesMap = await this.getClasses().catch(() => ({}));
+    let parentUid = reg.parentId || '';
+    if (!parentUid) {
+      const users = await this.getAllUsers().catch(() => ({}));
+      const matchedUser = Object.entries(users || {}).find(([, u]) => u && (AppConfig.normalizeNis(u.nis) === cleanNis || (reg.email_orangtua && u.email && u.email.toLowerCase() === String(reg.email_orangtua).toLowerCase())));
+      if (matchedUser) parentUid = matchedUser[0];
+    }
+    if (!parentUid) {
+      const email = AppConfig.getStudentEmail(cleanNis);
+      try {
+        const authRes = await this._createSecondaryAuthAccount(email, 'Password123!', name, studentId);
+        parentUid = authRes.uid || studentId;
+      } catch (err) {
+        parentUid = studentId;
+      }
+    }
+    const existingStudent = await this.getStudent(studentId);
+    const updates = this._buildStudentMultiPathUpdates(studentId, {
+      name,
+      nis: cleanNis,
+      nisn: reg.nisn || '',
+      nik: reg.nik || '',
+      gender,
+      classId,
+      parentId: parentUid,
+      phone: reg.wa_orangtua || reg.telepon_orangtua || '',
+      emailOrangtua: reg.email_orangtua || '',
+      registrationTrack: reg.registrationTrack || reg.jalur || 'Reguler',
+      spmbId,
+      status: 'Aktif',
+      isActive: true
+    }, existingStudent, classesMap);
+    const nowIso = new Date().toISOString();
+    updates[`spmb_registrations/${spmbId}/nis`] = cleanNis;
+    updates[`spmb_registrations/${spmbId}/status`] = 'Diterima';
+    updates[`spmb_registrations/${spmbId}/activatedStudentId`] = studentId;
+    updates[`spmb_registrations/${spmbId}/assignedClassId`] = classId;
+    updates[`spmb_registrations/${spmbId}/activatedAt`] = nowIso;
+    await db.ref().update(updates);
+    await this._syncLastNisToActual().catch(() => {});
+    return { studentId, parentUid, nis: cleanNis, classId };
   },
   _assessPath(year, sem) {
     return `assessments/${year.replace('/', '-')}_${sem}`;
@@ -1137,6 +1559,14 @@ const DB = {
       updates[`students/${sid}/extracurriculars/${id}`] = null;
     });
     await db.ref().update(updates);
+    await this._syncLastNisToActual().catch(() => {});
+    if (this._getAuthWorkerUrl()) {
+      const targetAuthUid = (student && student.parentId && !Object.entries(allStudents || {}).some(([sid, s]) => sid !== id && s && s.parentId === student.parentId))
+        ? student.parentId
+        : id;
+      const fallbackEmail = student ? AppConfig.getStudentEmail(AppConfig.getStudentNis(student)) : '';
+      await this._callAuthWorker({ action: 'delete_user', uid: targetAuthUid, email: fallbackEmail }, true).catch(() => {});
+    }
   },
   async getGtkLeaves() {
     return this._readCollection('personnel/leaves', {});
@@ -1197,6 +1627,437 @@ const DB = {
       }
     }
   },
+  async _chunkedUpdate(updates = {}, chunkSize = 400) {
+    if (!isDBReady()) return 0;
+    const entries = Object.entries(updates || {});
+    if (!entries.length) return 0;
+    for (let i = 0; i < entries.length; i += chunkSize) {
+      const chunk = Object.fromEntries(entries.slice(i, i + chunkSize));
+      await db.ref().update(chunk);
+    }
+    return entries.length;
+  },
+  async auditAndSyncMasterSSOT({ dryRun = false, actorName = '' } = {}) {
+    if (!isDBReady()) return null;
+    const [students, users, classes, ummiClasses, dir, libMembers, publicGtk, lastNisSnap, spmbRegs] = await Promise.all([
+      this._readCollection('students', {}),
+      this.getAllUsers(),
+      this.getClasses(),
+      this.getUmmiClasses(),
+      this.getPersonnelDirectory(),
+      this._readCollection('library/members', {}),
+      this._readCollection('public/gtk', {}),
+      db.ref('settings/lastNis').once('value').then((s) => s.val() || 0).catch(() => 0),
+      this.getPPDBRegistrations().catch(() => ({}))
+    ]);
+    const updates = {};
+    const issues = {
+      missingClassLinks: 0,
+      orphanClassLinks: 0,
+      missingUmmiLinks: 0,
+      orphanUmmiLinks: 0,
+      missingOrtuUsers: 0,
+      missingStudentLib: 0,
+      unlinkedDirectoryGtk: 0,
+      missingPublicGtk: 0,
+      missingGtkLib: 0,
+      staleLastNis: false
+    };
+    let maxNis = Math.max(this._computeActualMaxNis(students, spmbRegs), 996);
+    Object.entries(students || {}).forEach(([sid, s]) => {
+      if (!s) return;
+      const cleanNis = AppConfig.getStudentNis(s);
+      const isActive = s.isActive !== false && s.status !== 'Nonaktif' && s.status !== 'Lulus' && s.classId !== 'ALUMNI';
+      if (isActive && s.classId && classes[s.classId]) {
+        if (!classes[s.classId].students || classes[s.classId].students[sid] !== true) {
+          issues.missingClassLinks++;
+          updates[`classes/${s.classId}/students/${sid}`] = true;
+        }
+      }
+      if (isActive && s.ummiClassId && ummiClasses[s.ummiClassId]) {
+        if (!ummiClasses[s.ummiClassId].students || ummiClasses[s.ummiClassId].students[sid] !== true) {
+          issues.missingUmmiLinks++;
+          updates[`ummi_classes/${s.ummiClassId}/students/${sid}`] = true;
+        }
+      }
+      const pUid = s.parentId || sid;
+      if (s.name && (!users[pUid] || users[pUid].role !== 'ortu')) {
+        issues.missingOrtuUsers++;
+        updates[`users/${pUid}/name`] = s.name;
+        updates[`users/${pUid}/role`] = 'ortu';
+        updates[`users/${pUid}/isActive`] = s.isActive !== false;
+        updates[`users/${pUid}/nis`] = cleanNis;
+        updates[`users/${pUid}/studentId`] = sid;
+      }
+      if (cleanNis) {
+        const expectedLib = AppConfig.buildLibraryMemberPayload('Siswa', s, sid, classes);
+        const curLib = libMembers[cleanNis];
+        if (!curLib || curLib.studentId !== sid || curLib.note !== expectedLib.note || curLib.name !== expectedLib.name) {
+          issues.missingStudentLib++;
+          Object.entries(expectedLib).forEach(([k, v]) => {
+            updates[`library/members/${cleanNis}/${k}`] = v;
+          });
+        }
+      }
+    });
+    Object.entries(classes || {}).forEach(([cid, cls]) => {
+      Object.keys(cls?.students || {}).forEach((sid) => {
+        const s = students[sid];
+        const stillInClass = s && s.isActive !== false && s.status !== 'Lulus' && s.classId === cid;
+        if (!stillInClass) {
+          issues.orphanClassLinks++;
+          updates[`classes/${cid}/students/${sid}`] = null;
+        }
+      });
+    });
+    Object.entries(ummiClasses || {}).forEach(([ucid, ucls]) => {
+      Object.keys(ucls?.students || {}).forEach((sid) => {
+        const s = students[sid];
+        const stillInUmmi = s && s.isActive !== false && s.status !== 'Lulus' && s.ummiClassId === ucid;
+        if (!stillInUmmi) {
+          issues.orphanUmmiLinks++;
+          updates[`ummi_classes/${ucid}/students/${sid}`] = null;
+        }
+      });
+    });
+    const userByCleanName = {};
+    Object.entries(users || {}).forEach(([uid, u]) => {
+      if (u && u.role !== 'ortu' && u.name) {
+        const clean = AppConfig.cleanPersonName(u.name);
+        if (clean) userByCleanName[clean] = { id: uid, ...u };
+      }
+    });
+    const dirByUserId = {};
+    Object.entries(dir || {}).forEach(([empId, d]) => {
+      if (!d) return;
+      let linkedUid = d.userId && users[d.userId] ? d.userId : '';
+      if (!linkedUid && d.name) {
+        const matched = userByCleanName[AppConfig.cleanPersonName(d.name)];
+        if (matched) {
+          linkedUid = matched.id;
+          issues.unlinkedDirectoryGtk++;
+          updates[`personnel/directory/${empId}/userId`] = linkedUid;
+        }
+      }
+      if (linkedUid) dirByUserId[linkedUid] = empId;
+      const linkedUser = linkedUid ? { id: linkedUid, ...users[linkedUid] } : null;
+      if (!d.gender && linkedUser?.gender) {
+        updates[`personnel/directory/${empId}/gender`] = linkedUser.gender;
+        issues.unlinkedDirectoryGtk++;
+      }
+      const isEmpInactive = d.status === 'Nonaktif' || linkedUser?.isActive === false;
+      if (isEmpInactive) {
+        if (publicGtk[empId]) {
+          updates[`public/gtk/${empId}`] = null;
+          issues.missingPublicGtk++;
+        }
+      } else {
+        const expectedPublic = AppConfig.buildGtkPublicRecord(empId, { ...d, userId: linkedUid }, linkedUser);
+        const curPublic = publicGtk[empId];
+        if (!curPublic || curPublic.nama !== expectedPublic.nama || curPublic.jabatan !== expectedPublic.jabatan || curPublic.foto !== expectedPublic.foto || curPublic.ttl !== expectedPublic.ttl) {
+          issues.missingPublicGtk++;
+          updates[`public/gtk/${empId}`] = expectedPublic;
+        }
+      }
+      if (linkedUid && linkedUser) {
+        if (d.nik && linkedUser.nik !== d.nik) updates[`users/${linkedUid}/nik`] = d.nik;
+        if (d.nbm && linkedUser.nbm !== d.nbm) updates[`users/${linkedUid}/nbm`] = d.nbm;
+        if (d.nuptk && linkedUser.nuptk !== d.nuptk) updates[`users/${linkedUid}/nuptk`] = d.nuptk;
+        if (d.phone && linkedUser.phone !== d.phone) updates[`users/${linkedUid}/phone`] = d.phone;
+        if (d.position && linkedUser.position !== d.position) updates[`users/${linkedUid}/position`] = d.position;
+        if (d.employmentStatus && linkedUser.employmentStatus !== d.employmentStatus) updates[`users/${linkedUid}/employmentStatus`] = d.employmentStatus;
+      }
+      const libPayload = AppConfig.buildLibraryMemberPayload('GTK', { ...(linkedUser || {}), ...d, userId: linkedUid }, linkedUid || empId);
+      const curLib = libMembers[libPayload.code];
+      if (libPayload.code && (!curLib || curLib.name !== libPayload.name || curLib.note !== libPayload.note)) {
+        issues.missingGtkLib++;
+        Object.entries(libPayload).forEach(([k, v]) => {
+          updates[`library/members/${libPayload.code}/${k}`] = v;
+        });
+      }
+    });
+    Object.entries(users || {}).forEach(([uid, u]) => {
+      if (!u || !AppConfig.isGTK(u) || dirByUserId[uid]) return;
+      const empId = AppConfig.getGtkEmpId(uid);
+      if (!dir[empId]) {
+        issues.unlinkedDirectoryGtk++;
+        const newEmp = {
+          id: empId,
+          name: u.name || uid,
+          nik: u.nik || '',
+          nbm: u.nbm || '',
+          nuptk: u.nuptk || '',
+          position: u.position || u.jabatan || AppConfig.PRIMARY_ROLES[u.role] || 'GTK',
+          employmentStatus: u.employmentStatus || 'GTY',
+          phone: u.phone || '',
+          email: u.email || AppConfig.getDefaultEmailFromUid(uid),
+          gender: u.gender || '',
+          userId: uid,
+          status: u.isActive === false ? 'Nonaktif' : 'Aktif',
+          updatedAt: new Date().toISOString()
+        };
+        updates[`personnel/directory/${empId}`] = newEmp;
+        updates[`public/gtk/${empId}`] = AppConfig.buildGtkPublicRecord(empId, newEmp, { id: uid, ...u });
+      }
+    });
+    if (maxNis !== (parseInt(lastNisSnap, 10) || 0)) {
+      issues.staleLastNis = true;
+      updates['settings/lastNis'] = maxNis;
+    }
+    const updateCount = Object.keys(updates).length;
+    if (!dryRun && updateCount > 0) {
+      await this._chunkedUpdate(updates);
+      await db.ref('it_admin/sync_logs').push({
+        date: AppConfig.getLocalDateStr ? AppConfig.getLocalDateStr() : new Date().toISOString().slice(0, 10),
+        type: 'Sinkronisasi SSOT Lintas Node',
+        records: updateCount,
+        status: 'Berhasil',
+        notes: `Audit & perbaikan relasi lintas-modul oleh ${actorName || 'Tim IT'}.`,
+        createdAt: firebase.database.ServerValue.TIMESTAMP
+      }).catch(() => {});
+    }
+    return {
+      updateCount,
+      issues,
+      totals: {
+        students: Object.keys(students || {}).length,
+        classes: Object.keys(classes || {}).length,
+        users: Object.keys(users || {}).length,
+        directory: Object.keys(dir || {}).length,
+        libraryMembers: Object.keys(libMembers || {}).length,
+        publicGtk: Object.keys(publicGtk || {}).length,
+        lastNis: maxNis
+      }
+    };
+  },
+  async importMasterBatch(kind = 'students', rows = [], { dryRun = true, createAuth = false, actorName = '' } = {}) {
+    if (!isDBReady()) return null;
+    const findVal = (row, ...keys) => {
+      for (const k of keys) {
+        const target = String(k).trim().toLowerCase();
+        const foundKey = Object.keys(row || {}).find((rk) => rk.trim().toLowerCase() === target);
+        if (foundKey && row[foundKey] !== undefined && String(row[foundKey]).trim() !== '') {
+          return String(row[foundKey]).trim();
+        }
+      }
+      return '';
+    };
+    const [students, users, classes, dir] = await Promise.all([
+      this._readCollection('students', {}),
+      this.getAllUsers(),
+      this.getClasses(),
+      this.getPersonnelDirectory()
+    ]);
+    const updates = {};
+    const previewRows = [];
+    const summary = { inserted: 0, updated: 0, unchanged: 0, skipped: 0, authCreated: 0 };
+    if (kind === 'students') {
+      const classByName = {};
+      Object.entries(classes || {}).forEach(([cid, c]) => {
+        if (c?.name) classByName[c.name.trim().toLowerCase()] = cid;
+        classByName[cid.toLowerCase()] = cid;
+      });
+      const studentByNisn = {};
+      Object.entries(students || {}).forEach(([sid, s]) => {
+        if (s?.nisn) studentByNisn[String(s.nisn).trim()] = sid;
+      });
+      const spmbRegs = await this.getPPDBRegistrations().catch(() => ({}));
+      let maxNis = Math.max(this._computeActualMaxNis(students, spmbRegs), 996);
+      for (const row of rows) {
+        const name = findVal(row, 'NAMA', 'Nama Lengkap', 'Nama Siswa', 'name');
+        const rawNis = findVal(row, 'NO INDUK', 'NIS', 'nis');
+        const nisn = findVal(row, 'NISN', 'nisn');
+        const rawClass = findVal(row, 'KELAS/ROMBEL', 'KELAS', 'Kelas', 'classId');
+        const rawGender = findVal(row, 'JENIS KELAMIN', 'L/P', 'JK', 'gender').toUpperCase();
+        if (!name || name.toLowerCase() === 'nama') {
+          summary.skipped++;
+          continue;
+        }
+        const cleanNis = AppConfig.normalizeNis(rawNis);
+        if (!cleanNis) {
+          summary.skipped++;
+          previewRows.push({ key: nisn || name, name, action: 'SKIP', detail: 'NIS kosong' });
+          continue;
+        }
+        const matchedByNisn = nisn ? studentByNisn[nisn] : '';
+        const sid = matchedByNisn || AppConfig.getStudentUid(cleanNis);
+        const existing = students[sid] || null;
+        const resolvedClassId = classByName[rawClass.toLowerCase()] || (rawClass ? ('CLASS_' + rawClass.replace(/[^a-zA-Z0-9]/g, '_').replace(/_+/g, '_').toUpperCase()) : (existing?.classId || ''));
+        const gender = rawGender.startsWith('P') ? 'P' : (rawGender.startsWith('L') ? 'L' : (existing?.gender || 'L'));
+        const n = parseInt(cleanNis, 10);
+        if (!isNaN(n) && n > maxNis) maxNis = n;
+        if (!existing) {
+          summary.inserted++;
+          previewRows.push({ key: sid, name, action: 'BARU', detail: `${cleanNis} · ${rawClass || resolvedClassId}` });
+          let parentUid = sid;
+          if (!dryRun && createAuth) {
+            try {
+              const authRes = await this._createSecondaryAuthAccount(AppConfig.getStudentEmail(cleanNis), 'Password123!', name, sid);
+              if (authRes.uid) {
+                parentUid = authRes.uid;
+                summary.authCreated++;
+              }
+            } catch (_) {}
+          }
+          Object.assign(updates, this._buildStudentMultiPathUpdates(sid, {
+            name,
+            nis: cleanNis,
+            nisn: nisn || '',
+            gender,
+            classId: resolvedClassId,
+            parentId: parentUid,
+            status: 'Aktif',
+            isActive: true
+          }, null, classes));
+          if (resolvedClassId && !classes[resolvedClassId] && rawClass) {
+            updates[`classes/${resolvedClassId}/name`] = rawClass;
+            updates[`classes/${resolvedClassId}/students/${sid}`] = true;
+          }
+        } else {
+          const changedFields = [];
+          if (name && existing.name !== name) changedFields.push('nama');
+          if (nisn && existing.nisn !== nisn) changedFields.push('nisn');
+          if (resolvedClassId && existing.classId !== resolvedClassId) changedFields.push('kelas');
+          if (gender && existing.gender !== gender) changedFields.push('L/P');
+          if (!changedFields.length) {
+            summary.unchanged++;
+          } else {
+            summary.updated++;
+            previewRows.push({ key: sid, name, action: 'UPDATE', detail: changedFields.join(', ') });
+            Object.assign(updates, this._buildStudentMultiPathUpdates(sid, {
+              name,
+              nis: cleanNis,
+              nisn: nisn || existing.nisn || '',
+              gender,
+              classId: resolvedClassId || existing.classId
+            }, existing, classes));
+          }
+        }
+      }
+      updates['settings/lastNis'] = maxNis;
+    } else if (kind === 'gtk') {
+      const userByClean = {};
+      Object.entries(users || {}).forEach(([uid, u]) => {
+        if (u && u.role !== 'ortu' && u.name) userByClean[AppConfig.cleanPersonName(u.name)] = { id: uid, ...u };
+      });
+      const dirByClean = {};
+      Object.entries(dir || {}).forEach(([empId, d]) => {
+        if (d?.name) dirByClean[AppConfig.cleanPersonName(d.name)] = { id: empId, ...d };
+      });
+      for (const row of rows) {
+        const name = findVal(row, 'Nama', 'Nama Lengkap', 'name');
+        if (!name || name.toLowerCase() === 'nama') {
+          summary.skipped++;
+          continue;
+        }
+        const jabatan = findVal(row, 'Jabatan', 'Posisi / Tugas Mengajar', 'position', 'Jenis PTK') || 'Guru';
+        const genderRaw = findVal(row, 'Jenis Kelamin', 'JK', 'L/P', 'gender').toUpperCase();
+        const gender = genderRaw.startsWith('P') ? 'P' : (genderRaw.startsWith('L') ? 'L' : '');
+        const nik = findVal(row, 'NIK', 'nik');
+        const nbm = findVal(row, 'NBM', 'NIP', 'nbm');
+        const nuptk = findVal(row, 'NUPTK', 'nuptk');
+        const phone = findVal(row, 'HP', 'Telepon', 'No. HP / WA', 'phone');
+        const email = findVal(row, 'Email', 'email');
+        const empStatus = findVal(row, 'Status Kepegawaian', 'employmentStatus') || 'GTY';
+        const rawAssign = findVal(row, 'Tugas Tambahan', 'assignments');
+        const cleanName = AppConfig.cleanPersonName(name);
+        const existingUser = userByClean[cleanName] || null;
+        const existingEmp = dirByClean[cleanName] || null;
+        const uid = existingUser?.id || AppConfig.getGtkUid(name);
+        const empId = existingEmp?.id || AppConfig.getGtkEmpId(uid);
+        let role = existingUser?.role || 'guru';
+        if (!existingUser) {
+          if (jabatan === 'Tenaga Kependidikan') role = 'tendik';
+          else if (jabatan === 'Kepala Sekolah') role = 'kepsek';
+          else if (jabatan === 'Guru Ekstrakurikuler') role = 'guruEkskul';
+          else if (jabatan === 'Guru UMMI') role = 'guruUmmi';
+        }
+        const assignList = rawAssign && rawAssign !== '-' ? AppConfig.normalizeAssignments(rawAssign.split(',').map((s) => s.trim()).filter(Boolean)) : (existingUser?.assignments || []);
+        if (!existingUser && !existingEmp) {
+          summary.inserted++;
+          previewRows.push({ key: uid, name, action: 'BARU', detail: `${jabatan}` });
+        } else {
+          const diffs = [];
+          if (name && (existingEmp?.name !== name || existingUser?.name !== name)) diffs.push('nama');
+          if (jabatan && existingEmp?.position !== jabatan) diffs.push('jabatan');
+          if (nbm && existingEmp?.nbm !== nbm) diffs.push('nbm');
+          if (nuptk && existingEmp?.nuptk !== nuptk) diffs.push('nuptk');
+          if (nik && existingEmp?.nik !== nik) diffs.push('nik');
+          if (phone && existingEmp?.phone !== phone) diffs.push('hp');
+          if (!diffs.length) {
+            summary.unchanged++;
+            continue;
+          }
+          summary.updated++;
+          previewRows.push({ key: uid, name, action: 'UPDATE', detail: diffs.join(', ') });
+        }
+        let resolvedUid = uid;
+        if (!dryRun && createAuth && !existingUser) {
+          try {
+            const authRes = await this._createSecondaryAuthAccount(email || AppConfig.getDefaultEmailFromUid(uid), 'Password123!', name, uid);
+            if (authRes.uid) {
+              resolvedUid = authRes.uid;
+              summary.authCreated++;
+            }
+          } catch (_) {}
+        }
+        const userPayload = this._sanitizeUserPayload({
+          ...(existingUser || {}),
+          name,
+          email: email || existingUser?.email || AppConfig.getDefaultEmailFromUid(resolvedUid),
+          role,
+          jabatan,
+          position: jabatan,
+          gender: gender || existingUser?.gender || '',
+          nik: nik || existingUser?.nik || '',
+          nbm: nbm || existingUser?.nbm || '',
+          nuptk: nuptk || existingUser?.nuptk || '',
+          phone: phone || existingUser?.phone || '',
+          employmentStatus: empStatus,
+          assignments: assignList,
+          isActive: true
+        });
+        if (!existingUser) userPayload.createdAt = firebase.database.ServerValue.TIMESTAMP;
+        updates[`users/${resolvedUid}`] = userPayload;
+        const empPayload = {
+          ...(existingEmp || {}),
+          id: empId,
+          name,
+          nik: nik || existingEmp?.nik || '',
+          nbm: nbm || existingEmp?.nbm || '',
+          nuptk: nuptk || existingEmp?.nuptk || '',
+          position: jabatan,
+          employmentStatus: empStatus,
+          phone: phone || existingEmp?.phone || '',
+          email: email || existingEmp?.email || userPayload.email,
+          gender: gender || existingEmp?.gender || '',
+          userId: resolvedUid,
+          status: existingEmp?.status || 'Aktif',
+          updatedAt: new Date().toISOString()
+        };
+        updates[`personnel/directory/${empId}`] = empPayload;
+        updates[`public/gtk/${empId}`] = AppConfig.buildGtkPublicRecord(empId, empPayload, { ...userPayload, id: resolvedUid });
+        const libPayload = AppConfig.buildLibraryMemberPayload('GTK', { ...userPayload, ...empPayload }, resolvedUid);
+        if (libPayload.code) {
+          Object.entries(libPayload).forEach(([k, v]) => {
+            updates[`library/members/${libPayload.code}/${k}`] = v;
+          });
+        }
+      }
+    }
+    if (!dryRun && Object.keys(updates).length) {
+      await this._chunkedUpdate(updates);
+      await db.ref('it_admin/sync_logs').push({
+        date: AppConfig.getLocalDateStr ? AppConfig.getLocalDateStr() : new Date().toISOString().slice(0, 10),
+        type: kind === 'students' ? 'Siswa & Rombel' : 'Pegawai & PTK',
+        records: summary.inserted + summary.updated,
+        status: 'Berhasil',
+        notes: `Impor Upsert (${summary.inserted} baru, ${summary.updated} update, ${summary.unchanged} sama) oleh ${actorName || 'Tim IT'}.`,
+        createdAt: firebase.database.ServerValue.TIMESTAMP
+      }).catch(() => {});
+    }
+    return { summary, previewRows, updateCount: Object.keys(updates).length };
+  },
   async getFacilityAssets() {
     return this._readCollection('facilities/assets', {});
   },
@@ -1251,23 +2112,149 @@ const DB = {
     await ref.set(normalized);
     return ref.key;
   },
-  async getPersonnelDirectory() {
-    return this._readCollection('personnel/employees', {});
-  },
   async savePersonnelMember(data, id = null) {
+    return this.saveGtkProfile(id, data);
+  },
+  async syncGtkDirectoryToLinkedNodes(empId, empData = {}, userRecord = null) {
+    if (!isDBReady() || !empId) return;
+    const updates = {};
+    const linkedUid = empData.userId || userRecord?.id || '';
+    if (linkedUid) {
+      if (empData.name) updates[`users/${linkedUid}/name`] = empData.name;
+      if (empData.gender !== undefined) updates[`users/${linkedUid}/gender`] = empData.gender;
+      if (empData.nbm !== undefined) updates[`users/${linkedUid}/nbm`] = empData.nbm;
+      if (empData.nuptk !== undefined) updates[`users/${linkedUid}/nuptk`] = empData.nuptk;
+      if (empData.nik !== undefined) updates[`users/${linkedUid}/nik`] = empData.nik;
+      if (empData.phone !== undefined) updates[`users/${linkedUid}/phone`] = empData.phone;
+      if (empData.position !== undefined) updates[`users/${linkedUid}/position`] = empData.position;
+      if (empData.employmentStatus !== undefined) updates[`users/${linkedUid}/employmentStatus`] = empData.employmentStatus;
+      if (empData.status !== undefined) updates[`users/${linkedUid}/isActive`] = empData.status !== 'Nonaktif';
+    }
+    if (empData.status === 'Nonaktif') {
+      updates[`public/gtk/${empId}`] = null;
+    } else {
+      const publicRec = AppConfig.buildGtkPublicRecord(empId, empData, userRecord);
+      updates[`public/gtk/${empId}`] = publicRec;
+    }
+    const libPayload = AppConfig.buildLibraryMemberPayload('GTK', { ...(userRecord || {}), ...empData }, linkedUid || empId);
+    if (libPayload.code) {
+      Object.entries(libPayload).forEach(([k, v]) => {
+        updates[`library/members/${libPayload.code}/${k}`] = v;
+      });
+    }
+    if (Object.keys(updates).length) {
+      await db.ref().update(updates);
+    }
+  },
+  async saveGtkProfile(idOrUid, data = {}, options = {}) {
     if (!isDBReady()) return null;
-    const normalized = {
-      name: data.name || 'Pegawai baru',
-      position: data.position || 'Staf',
-      department: data.department || 'Umum',
-      email: data.email || '',
-      phone: data.phone || '',
-      status: data.status || 'Aktif',
-      createdAt: data.createdAt || firebase.database.ServerValue.TIMESTAMP
+    const [users, dir] = await Promise.all([
+      this.getAllUsers().catch(() => ({})),
+      this.getPersonnelDirectory().catch(() => ({}))
+    ]);
+    const cleanTargetName = AppConfig.cleanPersonName(data.name || '');
+    let uid = data.userId || (idOrUid && users[idOrUid] ? idOrUid : '');
+    let empId = idOrUid && dir[idOrUid] ? idOrUid : '';
+    if (!empId && uid) {
+      const matchedDir = Object.entries(dir || {}).find(([, d]) => d && (d.userId === uid || (cleanTargetName && AppConfig.cleanPersonName(d.name) === cleanTargetName)));
+      if (matchedDir) empId = matchedDir[0];
+    }
+    if (!uid && empId && dir[empId]?.userId) {
+      uid = dir[empId].userId;
+    }
+    if (!uid && cleanTargetName) {
+      const matchedUser = Object.entries(users || {}).find(([, u]) => u && u.role !== 'ortu' && AppConfig.cleanPersonName(u.name) === cleanTargetName);
+      if (matchedUser) uid = matchedUser[0];
+    }
+    if (!uid && options.createAuth && (data.name || data.password)) {
+      const desiredGtkUid = AppConfig.getGtkUid(data.name || 'gtk');
+      const authEmail = AppConfig.getDefaultEmailFromUid(desiredGtkUid);
+      const pwd = data.password || 'Password123!';
+      try {
+        const authRes = await this._createSecondaryAuthAccount(authEmail, pwd, data.name || '', desiredGtkUid);
+        uid = authRes.uid || desiredGtkUid;
+      } catch (err) {
+        uid = desiredGtkUid;
+      }
+      if (!data.email) data.email = authEmail;
+      if (!data.role) {
+        const posLower = String(data.position || '').toLowerCase();
+        if (posLower.includes('kepala sekolah')) data.role = AppConfig.ROLES.KEPSEK;
+        else if (posLower.includes('tenaga kependidikan') || posLower.includes('tendik') || posLower.includes('kantor')) data.role = AppConfig.ROLES.TENDIK;
+        else if (posLower.includes('ummi')) data.role = AppConfig.ROLES.GURU_UMMI;
+        else if (posLower.includes('ekstra')) data.role = AppConfig.ROLES.GURU_EKSKUL;
+        else data.role = AppConfig.ROLES.GURU;
+      }
+    }
+    if (!empId) {
+      empId = uid ? AppConfig.getGtkEmpId(uid) : (idOrUid || AppConfig.getGtkEmpId(data.name || ('EMP_' + Date.now())));
+    }
+    const existingEmp = dir[empId] || {};
+    const existingUser = uid ? (users[uid] || {}) : {};
+    const updates = {};
+    const empPayload = {
+      ...existingEmp,
+      id: empId,
+      name: data.name || existingEmp.name || existingUser.name || '',
+      nik: data.nik !== undefined ? data.nik : (existingEmp.nik || ''),
+      nbm: data.nbm !== undefined ? data.nbm : (existingEmp.nbm || ''),
+      nuptk: data.nuptk !== undefined ? data.nuptk : (existingEmp.nuptk || ''),
+      structuralAmanah: data.structuralAmanah !== undefined ? data.structuralAmanah : (existingEmp.structuralAmanah || ''),
+      position: data.position || existingEmp.position || existingUser.jabatan || 'Guru',
+      employmentStatus: data.employmentStatus || existingEmp.employmentStatus || 'GTY',
+      golongan: data.golongan !== undefined ? data.golongan : (existingEmp.golongan || ''),
+      functionalSalary: data.functionalSalary !== undefined ? Number(data.functionalSalary || 0) : (existingEmp.functionalSalary || 0),
+      structuralSalary: data.structuralSalary !== undefined ? Number(data.structuralSalary || 0) : (existingEmp.structuralSalary || 0),
+      birthPlace: data.birthPlace !== undefined ? data.birthPlace : (existingEmp.birthPlace || ''),
+      birthDate: data.birthDate !== undefined ? data.birthDate : (existingEmp.birthDate || ''),
+      phone: data.phone !== undefined ? data.phone : (existingEmp.phone || ''),
+      email: data.email !== undefined ? data.email : (existingEmp.email || existingUser.email || ''),
+      education: data.education !== undefined ? data.education : (existingEmp.education || ''),
+      graduationYear: data.graduationYear !== undefined ? data.graduationYear : (existingEmp.graduationYear || ''),
+      joinDate: data.joinDate !== undefined ? data.joinDate : (existingEmp.joinDate || ''),
+      address: data.address !== undefined ? data.address : (existingEmp.address || ''),
+      gender: data.gender !== undefined ? data.gender : (existingEmp.gender || existingUser.gender || ''),
+      publicPhotoURL: data.publicPhotoURL !== undefined ? data.publicPhotoURL : (existingEmp.publicPhotoURL || ''),
+      ktpUrl: data.ktpUrl !== undefined ? data.ktpUrl : (existingEmp.ktpUrl || ''),
+      userId: uid || existingEmp.userId || '',
+      status: data.status || existingEmp.status || 'Aktif',
+      updatedAt: new Date().toISOString()
     };
-    const ref = id ? db.ref(`personnel/employees/${id}`) : db.ref('personnel/employees').push();
-    await ref.set(normalized);
-    return ref.key;
+    updates[`personnel/directory/${empId}`] = empPayload;
+    if (uid) {
+      const nextAssignments = Array.isArray(data.assignments) ? data.assignments : (existingUser.assignments || []);
+      const userPayload = this._sanitizeUserPayload({
+        ...existingUser,
+        name: empPayload.name,
+        email: empPayload.email || existingUser.email || AppConfig.getDefaultEmailFromUid(uid),
+        role: data.role || existingUser.role || 'guru',
+        jabatan: empPayload.position,
+        gender: empPayload.gender || existingUser.gender || '',
+        nbm: empPayload.nbm,
+        nuptk: empPayload.nuptk,
+        nik: empPayload.nik,
+        phone: empPayload.phone,
+        position: empPayload.position,
+        employmentStatus: empPayload.employmentStatus,
+        assignments: nextAssignments,
+        isActive: empPayload.status !== 'Nonaktif'
+      });
+      if (!existingUser.createdAt) userPayload.createdAt = firebase.database.ServerValue.TIMESTAMP;
+      updates[`users/${uid}`] = userPayload;
+    }
+    if (empPayload.status === 'Nonaktif') {
+      updates[`public/gtk/${empId}`] = null;
+    } else {
+      updates[`public/gtk/${empId}`] = AppConfig.buildGtkPublicRecord(empId, empPayload, { ...existingUser, id: uid });
+    }
+    const libPayload = AppConfig.buildLibraryMemberPayload('GTK', { ...existingUser, ...empPayload }, uid || empId);
+    if (libPayload.code) {
+      Object.entries(libPayload).forEach(([k, v]) => {
+        updates[`library/members/${libPayload.code}/${k}`] = v;
+      });
+    }
+    await db.ref().update(updates);
+    return { uid, empId };
   },
   async getPersonnelAnnouncements() {
     return this._readCollection('personnel/announcements', {});
@@ -1330,11 +2317,21 @@ const DB = {
     await ref.set(normalized);
     const key = ref.key;
     if (normalized.studentId) {
-      const syncPayload = { ...normalized, id: key };
-      await db.ref(`students/${normalized.studentId}/achievements/${key}`).set(syncPayload).catch(() => {});
-      await db.ref(`users/${normalized.studentId}/achievements/${key}`).set(syncPayload).catch(() => {});
+      await this.syncStudentAchievement(normalized.studentId, key, { ...normalized, id: key });
     }
     return key;
+  },
+  async syncStudentAchievement(studentId, recordId, syncData = null) {
+    if (!isDBReady() || !studentId || !recordId) return;
+    const stu = await this.getStudent(studentId).catch(() => null);
+    const parentUid = stu?.parentId || studentId;
+    const updates = {};
+    updates[`students/${studentId}/achievements/${recordId}`] = syncData;
+    updates[`users/${parentUid}/achievements/${recordId}`] = syncData;
+    if (parentUid !== studentId) {
+      updates[`users/${studentId}/achievements/${recordId}`] = syncData;
+    }
+    await db.ref().update(updates).catch(() => {});
   },
   async getStudentViolations() {
     return this._readCollection('student_affairs/violations', {});
@@ -1724,6 +2721,69 @@ const DB = {
     await ref.set(item);
     return ref.key;
   },
+  async findRandomAuthUidTargets() {
+    if (!isDBReady()) return [];
+    const [students, users, dir] = await Promise.all([
+      this._readCollection('students', {}),
+      this.getAllUsers(),
+      this.getPersonnelDirectory()
+    ]);
+    const targets = [];
+    Object.entries(students || {}).forEach(([sid, s]) => {
+      if (!s || !sid.startsWith('SISWA_')) return;
+      const pUid = s.parentId || '';
+      if (pUid && pUid !== sid && !pUid.startsWith('SISWA_') && users[pUid]) {
+        const cleanNis = AppConfig.getStudentNis(s);
+        targets.push({
+          kind: 'student',
+          oldUid: pUid,
+          targetUid: sid,
+          studentId: sid,
+          name: s.name || sid,
+          email: users[pUid]?.email || AppConfig.getStudentEmail(cleanNis)
+        });
+      }
+    });
+    Object.entries(dir || {}).forEach(([empId, d]) => {
+      if (!d || !d.userId || !d.name) return;
+      const u = users[d.userId];
+      if (!u || u.role === 'ortu' || u.role === 'admin') return;
+      if (!d.userId.startsWith('GTK_')) {
+        const targetUid = AppConfig.getGtkUid(d.name);
+        if (targetUid && targetUid !== d.userId) {
+          targets.push({
+            kind: 'gtk',
+            oldUid: d.userId,
+            targetUid,
+            empId,
+            name: d.name,
+            email: u.email || d.email || AppConfig.getDefaultEmailFromUid(targetUid)
+          });
+        }
+      }
+    });
+    return targets;
+  },
+  async normalizeRandomAuthUidsViaWorker() {
+    if (!this._getAuthWorkerUrl()) {
+      throw new Error('URL Auth Worker belum dikonfigurasi pada firebase-config.js.');
+    }
+    const targets = await this.findRandomAuthUidTargets();
+    const results = [];
+    for (const t of targets) {
+      const res = await this._callAuthWorker({
+        action: 'normalize_uid',
+        oldUid: t.oldUid,
+        targetUid: t.targetUid,
+        email: t.email,
+        displayName: t.name,
+        studentId: t.studentId || '',
+        empId: t.empId || ''
+      }, true);
+      results.push(res);
+    }
+    return results;
+  },
   async getPersonnelDirectory() {
     return this._readCollection('personnel/directory', {});
   },
@@ -1733,8 +2793,96 @@ const DB = {
   async getMyEmployeeProfile(uid, userName) {
     const dir = await this.getPersonnelDirectory();
     const list = this.toArray(dir);
-    const cleanUser = (userName || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-    return list.find(d => (d.userId && d.userId === uid) || (d.id && d.id === uid) || (d.name && d.name.toLowerCase().replace(/[^a-z0-9]/g, '') === cleanUser)) || null;
+    const cleanUser = AppConfig.cleanPersonName(userName || '');
+    return list.find(d => (d.userId && d.userId === uid) || (d.id && d.id === uid) || (cleanUser && d.name && AppConfig.cleanPersonName(d.name) === cleanUser)) || null;
+  },
+  async saveMyGtkProfile(uid, editablePayload = {}) {
+    if (!isDBReady() || !uid) throw new Error('Koneksi database tidak siap.');
+    const [existingUser, matchedEmp] = await Promise.all([
+      this.getUser(uid),
+      this.getMyEmployeeProfile(uid, editablePayload._fallbackName || editablePayload.name || '')
+    ]);
+    const allowed = new Set(AppConfig.GTK_SELF_EDITABLE_FIELDS || []);
+    const cleanData = {};
+    Object.entries(editablePayload || {}).forEach(([k, v]) => {
+      if (allowed.has(k) && v !== undefined) {
+        cleanData[k] = typeof v === 'string' ? v.trim() : v;
+      }
+    });
+    const nowIso = new Date().toISOString();
+    const updates = {};
+    if (cleanData.name) updates[`users/${uid}/name`] = cleanData.name;
+    if (cleanData.gender !== undefined) updates[`users/${uid}/gender`] = cleanData.gender;
+    if (cleanData.nik !== undefined) updates[`users/${uid}/nik`] = cleanData.nik;
+    if (cleanData.nbm !== undefined) updates[`users/${uid}/nbm`] = cleanData.nbm;
+    if (cleanData.nuptk !== undefined) updates[`users/${uid}/nuptk`] = cleanData.nuptk;
+    if (cleanData.phone !== undefined) updates[`users/${uid}/phone`] = cleanData.phone;
+    if (cleanData.publicPhotoURL !== undefined) {
+      updates[`users/${uid}/publicPhotoURL`] = AppConfig.normalizePublicImageUrl(cleanData.publicPhotoURL, 400, '');
+    }
+    updates[`users/${uid}/updatedAt`] = nowIso;
+    const empId = matchedEmp?.id || '';
+    if (empId) {
+      Object.entries(cleanData).forEach(([k, v]) => {
+        updates[`personnel/directory/${empId}/${k}`] = v;
+      });
+      updates[`personnel/directory/${empId}/updatedAt`] = nowIso;
+      const mergedEmp = { ...matchedEmp, ...cleanData };
+      const publicRec = AppConfig.buildGtkPublicRecord(empId, mergedEmp, { ...(existingUser || {}), id: uid });
+      updates[`public/gtk/${empId}/nama`] = publicRec.nama;
+      updates[`public/gtk/${empId}/ttl`] = publicRec.ttl;
+      updates[`public/gtk/${empId}/jenis_kelamin`] = publicRec.jenis_kelamin;
+      updates[`public/gtk/${empId}/foto`] = publicRec.foto;
+      updates[`public/gtk/${empId}/updatedAt`] = nowIso;
+      const oldLibPayload = AppConfig.buildLibraryMemberPayload('GTK', { ...(existingUser || {}), ...matchedEmp }, uid);
+      const libPayload = AppConfig.buildLibraryMemberPayload('GTK', { ...(existingUser || {}), ...mergedEmp }, uid);
+      if (oldLibPayload.code && libPayload.code && oldLibPayload.code !== libPayload.code) {
+        updates[`library/members/${oldLibPayload.code}`] = null;
+        Object.entries(libPayload).forEach(([k, v]) => {
+          updates[`library/members/${libPayload.code}/${k}`] = v;
+        });
+      } else if (libPayload.code) {
+        updates[`library/members/${libPayload.code}/name`] = libPayload.name;
+        updates[`library/members/${libPayload.code}/gender`] = libPayload.gender;
+        updates[`library/members/${libPayload.code}/updatedAt`] = nowIso;
+      }
+    }
+    await db.ref().update(updates);
+    return { uid, empId };
+  },
+  async saveMyStudentDapodikProfile(studentId, parentUid, payload = {}, options = {}) {
+    if (!isDBReady() || !studentId || !parentUid) throw new Error('Data siswa tidak valid.');
+    const existing = await this._read(`students/${studentId}`, null);
+    if (!existing) throw new Error('Data siswa tidak ditemukan.');
+    const allowed = new Set(AppConfig.STUDENT_DAPODIK_FIELDS || []);
+    const cleanData = {};
+    Object.entries(payload || {}).forEach(([k, v]) => {
+      if (allowed.has(k) && v !== undefined) {
+        cleanData[k] = typeof v === 'string' ? v.trim() : v;
+      }
+    });
+    const nowIso = new Date().toISOString();
+    const updates = {};
+    Object.entries(cleanData).forEach(([k, v]) => {
+      updates[`students/${studentId}/${k}`] = v;
+    });
+    updates[`students/${studentId}/updatedAt`] = nowIso;
+    updates[`students/${studentId}/dapodikUpdatedAt`] = nowIso;
+    if (cleanData.phone !== undefined) updates[`users/${parentUid}/phone`] = cleanData.phone;
+    if (cleanData.photoURL !== undefined) updates[`users/${parentUid}/photoURL`] = cleanData.photoURL;
+    if (cleanData.name && options.syncUserName !== false) {
+      updates[`users/${parentUid}/name`] = cleanData.name;
+    }
+    const mergedStudent = { ...existing, ...cleanData };
+    const cleanNis = AppConfig.getStudentNis(mergedStudent) || AppConfig.normalizeNis(String(studentId).replace(/^SISWA_/, ''));
+    if (cleanNis) {
+      const g = String(mergedStudent.gender || '').trim().toUpperCase();
+      updates[`library/members/${cleanNis}/name`] = mergedStudent.name || existing.name || 'Siswa';
+      updates[`library/members/${cleanNis}/gender`] = g === 'L' || g.startsWith('LAKI') ? 'Laki-Laki' : (g === 'P' || g.startsWith('PEREMPUAN') ? 'Perempuan' : '');
+      updates[`library/members/${cleanNis}/updatedAt`] = nowIso;
+    }
+    await db.ref().update(updates);
+    return { studentId };
   },
   async getMyEvaluation(uid, userName) {
     const [evals, empProfile] = await Promise.all([
@@ -1749,15 +2897,6 @@ const DB = {
       profile: empProfile,
       evaluations: matches.sort((a, b) => (b.date || '').localeCompare(a.date || ''))
     };
-  },
-  async getFacilityAssets() {
-    return this._readCollection('facilities/assets', {});
-  },
-  async getFacilityRooms() {
-    return this._readCollection('facilities/rooms', {});
-  },
-  async getFacilityMaintenance() {
-    return this._readCollection('facilities/maintenance', {});
   }
 };
 Object.assign(DB, {

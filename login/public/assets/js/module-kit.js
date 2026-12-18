@@ -482,6 +482,7 @@ const ModuleKit = {
         <tr>
           ${listFields.map((f) => `<td${f.type === 'money' ? ' class="text-right"' : ''}>${this.cell(def, f, row, refs)}</td>`).join('')}
           ${writable ? `<td class="action-cell text-right">
+            ${(def.node === 'spmb_registrations' && !row.activatedStudentId && row.status !== 'Ditolak') ? `<button type="button" class="btn btn-sm btn-success" data-spmb-activate="${row.id}" title="Aktifkan Siswa &amp; Masukkan ke Rombel"><i class="ph ph-user-check"></i></button>` : ''}
             ${(def.node === 'student_affairs/achievements' || def.canPrintCertificate) ? `<a href="print.html?type=certificate&id=${row.id}" target="_blank" class="btn btn-sm btn-primary" title="Cetak Sertifikat Apresiasi Resmi"><i class="ph ph-printer"></i></a>` : ''}
             ${(def.node === 'student_affairs/leaves' && this.isApprover(def) && row.status === 'Diajukan') ? `
               <button type="button" class="btn btn-sm btn-success" data-leave-approve="${row.id}" title="Setujui Perizinan"><i class="ph ph-check"></i></button>
@@ -739,6 +740,9 @@ const ModuleKit = {
             return;
           }
           await db.ref().update(updates);
+          if (def.node === 'personnel/directory' && typeof DB !== 'undefined' && DB.auditAndSyncMasterSSOT) {
+            await DB.auditAndSyncMasterSSOT({ dryRun: false, actorName: Auth.userData?.name || 'Personalia' }).catch(() => {});
+          }
           alert(`Sukses mengimpor ${totalValid} data!`);
           importFile.value = '';
           state.rows = await ModuleKit.fetchRows(def.node);
@@ -1202,6 +1206,81 @@ const ModuleKit = {
     container.querySelector('#mk-close').addEventListener('click', closeForm);
     container.querySelector('#mk-cancel').addEventListener('click', closeForm);
     body.addEventListener('click', async (e) => {
+      const spmbActivateBtn = e.target.closest('[data-spmb-activate]');
+      if (spmbActivateBtn) {
+        const spmbId = spmbActivateBtn.dataset.spmbActivate;
+        const targetRow = state.rows.find((r) => r.id === spmbId);
+        if (!targetRow) return;
+        const classes = await DB.getClasses();
+        const classList = DB.toArray(classes).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'id', { numeric: true }));
+        if (!classList.length) {
+          alert('Belum ada data rombel/kelas di master data.');
+          return;
+        }
+        let spmbModal = document.getElementById('mk-spmb-activate-modal');
+        if (!spmbModal) {
+          spmbModal = document.createElement('div');
+          spmbModal.id = 'mk-spmb-activate-modal';
+          spmbModal.className = 'modal-overlay';
+          spmbModal.innerHTML = `
+            <div class="modal">
+              <div class="modal-header">
+                <h3 class="modal-title"><i class="ph ph-user-check"></i> Aktivasi Siswa Baru ke Rombel</h3>
+                <button type="button" class="btn-icon" id="mk-spmb-close"><i class="ph ph-x"></i></button>
+              </div>
+              <form id="mk-spmb-form">
+                <div class="modal-body">
+                  <p class="text-muted" id="mk-spmb-info"></p>
+                  <div class="form-group">
+                    <label for="mk-spmb-nis">NIS Siswa (4 Digit)</label>
+                    <input type="text" id="mk-spmb-nis" required>
+                  </div>
+                  <div class="form-group">
+                    <label for="mk-spmb-class">Pilih Kelas / Rombel Tujuan</label>
+                    <select id="mk-spmb-class" required></select>
+                  </div>
+                </div>
+                <div class="modal-footer">
+                  <button type="button" class="btn btn-outline" id="mk-spmb-cancel">Batal</button>
+                  <button type="submit" class="btn btn-primary" id="mk-spmb-submit"><i class="ph ph-check"></i> Aktifkan &amp; Sinkronkan SSOT</button>
+                </div>
+              </form>
+            </div>`;
+          document.body.appendChild(spmbModal);
+          const closeSpmbModal = () => spmbModal.classList.remove('active');
+          spmbModal.querySelector('#mk-spmb-close').onclick = closeSpmbModal;
+          spmbModal.querySelector('#mk-spmb-cancel').onclick = closeSpmbModal;
+        }
+        const stuName = targetRow.nama_lengkap || targetRow.nama_siswa || 'Calon Siswa';
+        spmbModal.querySelector('#mk-spmb-info').textContent = `Calon Siswa: ${stuName} (${targetRow.registrationTrack || 'Reguler'})`;
+        spmbModal.querySelector('#mk-spmb-nis').value = targetRow.nis || await DB.getNextNis();
+        const clsSel = spmbModal.querySelector('#mk-spmb-class');
+        clsSel.innerHTML = '<option value="">— Pilih Kelas / Rombel —</option>' + classList.map((c) => `<option value="${this.esc(c.id)}">${this.esc(c.name)}</option>`).join('');
+        const formSpmb = spmbModal.querySelector('#mk-spmb-form');
+        formSpmb.onsubmit = async (ev) => {
+          ev.preventDefault();
+          const submitBtn = spmbModal.querySelector('#mk-spmb-submit');
+          submitBtn.disabled = true;
+          submitBtn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Mengaktifkan...';
+          try {
+            const res = await DB.promoteSpmbToStudent(spmbId, {
+              classId: clsSel.value,
+              nis: spmbModal.querySelector('#mk-spmb-nis').value.trim()
+            });
+            spmbModal.classList.remove('active');
+            alert(`Berhasil! ${stuName} aktif di sistem (ID: ${res.studentId}) dan tersinkron ke kelas & perpustakaan.`);
+            state.rows = await loadRows();
+            paint();
+          } catch (err) {
+            alert('Gagal mengaktifkan siswa: ' + (err.message || err));
+          } finally {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = '<i class="ph ph-check"></i> Aktifkan &amp; Sinkronkan SSOT';
+          }
+        };
+        spmbModal.classList.add('active');
+        return;
+      }
       const approveGtkBtn = e.target.closest('[data-gtk-leave-approve]');
       if (approveGtkBtn) {
         const id = approveGtkBtn.dataset.gtkLeaveApprove;
@@ -1318,10 +1397,13 @@ const ModuleKit = {
       }
       if (!confirm('Yakin ingin menghapus data ini?')) return;
       try {
-        await db.ref(`${def.node}/${delBtn.dataset.mkDel}`).remove();
+        if (def.node === 'personnel/directory' && typeof DB !== 'undefined' && DB.deleteGtkSafely) {
+          await DB.deleteGtkSafely(delBtn.dataset.mkDel);
+        } else {
+          await db.ref(`${def.node}/${delBtn.dataset.mkDel}`).remove();
+        }
         if (def.node === 'student_affairs/achievements' && targetRow && targetRow.studentId) {
-          await db.ref(`students/${targetRow.studentId}/achievements/${delBtn.dataset.mkDel}`).remove().catch(() => {});
-          await db.ref(`users/${targetRow.studentId}/achievements/${delBtn.dataset.mkDel}`).remove().catch(() => {});
+          await DB.syncStudentAchievement(targetRow.studentId, delBtn.dataset.mkDel, null);
         }
         this.audit('delete', def.node, delBtn.dataset.mkDel);
         state.rows = state.rows.filter((r) => r.id !== delBtn.dataset.mkDel);
@@ -1489,7 +1571,10 @@ const ModuleKit = {
         const derived = def.derive ? def.derive(payload, ctx) : {};
         const stamp = firebase.database.ServerValue.TIMESTAMP;
         let recordId = state.editing;
-        if (state.editing) {
+        if (def.node === 'personnel/directory' && typeof DB !== 'undefined' && DB.saveGtkProfile) {
+          const gtkRes = await DB.saveGtkProfile(state.editing || null, { ...payload, ...derived }, { createAuth: !state.editing });
+          recordId = gtkRes?.empId || state.editing;
+        } else if (state.editing) {
           await db.ref(`${def.node}/${state.editing}`).update({ ...payload, ...derived, updatedAt: stamp, updatedBy: uid });
         } else {
           const ref = db.ref(def.node).push();
@@ -1501,9 +1586,7 @@ const ModuleKit = {
           await ref.set({ ...payload, ...derived, createdAt: stamp, createdBy: uid, createdByName: (Auth.userData && Auth.userData.name) || '' });
         }
         if (def.node === 'student_affairs/achievements' && payload.studentId) {
-          const syncData = { ...payload, ...derived, id: recordId, updatedAt: stamp };
-          await db.ref(`students/${payload.studentId}/achievements/${recordId}`).set(syncData).catch(() => {});
-          await db.ref(`users/${payload.studentId}/achievements/${recordId}`).set(syncData).catch(() => {});
+          await DB.syncStudentAchievement(payload.studentId, recordId, { ...payload, ...derived, id: recordId, updatedAt: stamp });
         }
         if (def.node === 'student_affairs/leaves') {
           await DB.syncLeaveToAttendance({ ...payload, ...derived, id: recordId });
@@ -1517,7 +1600,7 @@ const ModuleKit = {
             reviewNote: payload.reviewerFeedback || ''
           });
         }
-        if (def.after) await def.after({ ...payload, ...derived }, ctx, recordId);
+        if (def.after && def.node !== 'personnel/directory') await def.after({ ...payload, ...derived }, ctx, recordId);
         this.audit(state.editing ? 'update' : 'create', def.node, recordId);
         if (typeof NotificationService !== 'undefined') {
           NotificationService.notifyModuleChange({

@@ -5,9 +5,9 @@
       ".read": "auth != null",
       "$uid": {
         ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('unitFlags').child('TIM_IT').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('WAKA_HUMAS_PERSONALIA').val() === true || auth.uid === $uid)",
-        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('unitFlags').child('TIM_IT').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('WAKA_HUMAS_PERSONALIA').val() === true || auth.uid === $uid)",
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('unitFlags').child('TIM_IT').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('WAKA_HUMAS_PERSONALIA').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('STAF_HUMAS_PERSONALIA').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('WAKA_KURIKULUM').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('STAF_KURIKULUM').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('WAKA_KESISWAAN').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('STAF_KESISWAAN').val() === true || auth.uid === $uid)",
         "role": {
-          ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('unitFlags').child('TIM_IT').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('WAKA_HUMAS_PERSONALIA').val() === true)"
+          ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('unitFlags').child('TIM_IT').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('WAKA_HUMAS_PERSONALIA').val() === true || ((root.child('users').child(auth.uid).child('unitFlags').child('WAKA_KURIKULUM').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('STAF_KURIKULUM').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('WAKA_KESISWAAN').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('STAF_KESISWAAN').val() === true) && newData.val() === 'ortu'))"
         },
         "assignments": {
           ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('unitFlags').child('TIM_IT').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('WAKA_HUMAS_PERSONALIA').val() === true)"
@@ -35,7 +35,12 @@
     },
     "classes": {
       ".read": "auth != null",
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'curriculum' || root.child('users').child(auth.uid).child('unitFlags').child('WAKA_KURIKULUM').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('STAF_KURIKULUM').val() === true)"
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'curriculum' || root.child('users').child(auth.uid).child('unitFlags').child('WAKA_KURIKULUM').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('STAF_KURIKULUM').val() === true)",
+      "$classId": {
+        "students": {
+          ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('unitFlags').child('TIM_IT').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('WAKA_KESISWAAN').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('STAF_KESISWAAN').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('WAKA_KURIKULUM').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('STAF_KURIKULUM').val() === true)"
+        }
+      }
     },
     "ummi_classes": {
       ".read": "auth != null",
@@ -64,7 +69,13 @@
       ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu' || (query.orderByChild == 'parentId' && query.equalTo == auth.uid))",
       "$studentId": {
         ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu' || data.child('parentId').val() === auth.uid)",
-        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu')"
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu' || (data.exists() && data.child('parentId').val() === auth.uid))",
+        "nis": { ".validate": "root.child('users').child(auth.uid).child('role').val() !== 'ortu' || newData.val() === data.val()" },
+        "classId": { ".validate": "root.child('users').child(auth.uid).child('role').val() !== 'ortu' || newData.val() === data.val()" },
+        "parentId": { ".validate": "root.child('users').child(auth.uid).child('role').val() !== 'ortu' || newData.val() === data.val()" },
+        "status": { ".validate": "root.child('users').child(auth.uid).child('role').val() !== 'ortu' || newData.val() === data.val()" },
+        "isActive": { ".validate": "root.child('users').child(auth.uid).child('role').val() !== 'ortu' || newData.val() === data.val()" },
+        "registrationTrack": { ".validate": "root.child('users').child(auth.uid).child('role').val() !== 'ortu' || newData.val() === data.val()" }
       }
     },
     "assessments": {
@@ -285,6 +296,24 @@
     "personnel": {
       ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu')",
       ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu')",
+      "directory": {
+        ".indexOn": [
+          "userId",
+          "nbm",
+          "status"
+        ],
+        "$empId": {
+          "position": { ".validate": "root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'it_admin' || root.child('users').child(auth.uid).child('role').val() === 'personnel' || root.child('users').child(auth.uid).child('unitFlags').child('TIM_IT').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('WAKA_HUMAS_PERSONALIA').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('STAF_HUMAS_PERSONALIA').val() === true || newData.val() === data.val()" },
+          "structuralAmanah": { ".validate": "root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'it_admin' || root.child('users').child(auth.uid).child('role').val() === 'personnel' || root.child('users').child(auth.uid).child('unitFlags').child('TIM_IT').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('WAKA_HUMAS_PERSONALIA').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('STAF_HUMAS_PERSONALIA').val() === true || newData.val() === data.val()" },
+          "employmentStatus": { ".validate": "root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'it_admin' || root.child('users').child(auth.uid).child('role').val() === 'personnel' || root.child('users').child(auth.uid).child('unitFlags').child('TIM_IT').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('WAKA_HUMAS_PERSONALIA').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('STAF_HUMAS_PERSONALIA').val() === true || newData.val() === data.val()" },
+          "golongan": { ".validate": "root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'it_admin' || root.child('users').child(auth.uid).child('role').val() === 'personnel' || root.child('users').child(auth.uid).child('unitFlags').child('TIM_IT').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('WAKA_HUMAS_PERSONALIA').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('STAF_HUMAS_PERSONALIA').val() === true || newData.val() === data.val()" },
+          "functionalSalary": { ".validate": "root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'it_admin' || root.child('users').child(auth.uid).child('role').val() === 'personnel' || root.child('users').child(auth.uid).child('unitFlags').child('TIM_IT').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('WAKA_HUMAS_PERSONALIA').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('STAF_HUMAS_PERSONALIA').val() === true || newData.val() === data.val()" },
+          "structuralSalary": { ".validate": "root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'it_admin' || root.child('users').child(auth.uid).child('role').val() === 'personnel' || root.child('users').child(auth.uid).child('unitFlags').child('TIM_IT').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('WAKA_HUMAS_PERSONALIA').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('STAF_HUMAS_PERSONALIA').val() === true || newData.val() === data.val()" },
+          "joinDate": { ".validate": "root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'it_admin' || root.child('users').child(auth.uid).child('role').val() === 'personnel' || root.child('users').child(auth.uid).child('unitFlags').child('TIM_IT').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('WAKA_HUMAS_PERSONALIA').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('STAF_HUMAS_PERSONALIA').val() === true || newData.val() === data.val()" },
+          "status": { ".validate": "root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'it_admin' || root.child('users').child(auth.uid).child('role').val() === 'personnel' || root.child('users').child(auth.uid).child('unitFlags').child('TIM_IT').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('WAKA_HUMAS_PERSONALIA').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('STAF_HUMAS_PERSONALIA').val() === true || newData.val() === data.val()" },
+          "userId": { ".validate": "root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'it_admin' || root.child('users').child(auth.uid).child('role').val() === 'personnel' || root.child('users').child(auth.uid).child('unitFlags').child('TIM_IT').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('WAKA_HUMAS_PERSONALIA').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('STAF_HUMAS_PERSONALIA').val() === true || newData.val() === data.val()" }
+        }
+      },
       "announcements": {
         ".read": "auth != null",
         ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu')"
@@ -372,7 +401,12 @@
     },
     "spmb_registrations": {
       ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu')",
-      ".write": "true"
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu' || newData.child('parentId').val() === auth.uid)",
+      ".indexOn": [
+        "nis",
+        "nisn",
+        "status"
+      ]
     },
     "ekskul": {
       ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu')",
@@ -445,6 +479,15 @@
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
         ".write": "auth != null"
+      }
+    },
+    "public": {
+      "gtk": {
+        ".read": "true",
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'it_admin' || root.child('users').child(auth.uid).child('role').val() === 'personnel' || root.child('users').child(auth.uid).child('unitFlags').child('TIM_IT').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('WAKA_HUMAS_PERSONALIA').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('STAF_HUMAS_PERSONALIA').val() === true)",
+        "$empId": {
+          ".write": "auth != null && (data.child('userId').val() === auth.uid || root.child('personnel').child('directory').child($empId).child('userId').val() === auth.uid)"
+        }
       }
     },
     "mart": {

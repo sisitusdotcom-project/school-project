@@ -1,14 +1,24 @@
 (function () {
   const RTDB_SCHEMA = Object.freeze({
     master: {
-      label: 'Master data sekolah',
+      label: 'Master data sekolah (SSOT)',
       collections: {
-        classes: 'master/classes',
-        subjects: 'master/subjects',
-        academicYears: 'master/academicYears',
-        semesters: 'master/semesters',
-        rooms: 'master/rooms',
-        assets: 'master/assets'
+        users: 'users',
+        students: 'students',
+        classes: 'classes',
+        subjects: 'subjects',
+        ummiClasses: 'ummi_classes',
+        extracurriculars: 'extracurriculars',
+        characters: 'characters',
+        settings: 'settings',
+        publicGtk: 'public/gtk'
+      }
+    },
+    admissions: {
+      label: 'Penerimaan Siswa Baru',
+      collections: {
+        spmbRegistrations: 'spmb_registrations',
+        promotions: 'student_promotions'
       }
     },
     finance: {
@@ -17,7 +27,7 @@
         invoices: 'finance/invoices',
         payments: 'finance/payments',
         studentBills: 'finance/student_bills',
-        budgets: 'finance/budgets',
+        rkas: 'finance/rkas',
         ledger: 'finance/ledger'
       }
     },
@@ -25,28 +35,32 @@
       label: 'Kurikulum',
       collections: {
         schedules: 'curriculum/schedules',
-        learningPlans: 'curriculum/learningPlans',
-        teachingAssignments: 'curriculum/teachingAssignments',
+        settings: 'curriculum/settings',
+        cocurricular: 'curriculum/cocurricular',
+        academicGrades: 'academic_grades',
+        assessments: 'assessments',
         reports: 'curriculum/reports'
       }
     },
     studentAffairs: {
       label: 'Kesiswaan',
       collections: {
-        attendance: 'student_affairs/attendance',
+        attendanceDaily: 'student_attendance_daily',
+        leaves: 'student_affairs/leaves',
         violations: 'student_affairs/violations',
         achievements: 'student_affairs/achievements',
-        extracurriculars: 'student_affairs/extracurriculars',
         alumni: 'student_affairs/alumni',
-        reports: 'student_affairs/reports'
+        scholarships: 'student_affairs/scholarships'
       }
     },
     personnel: {
       label: 'Humas & Personalia',
       collections: {
-        attendance: 'personnel/attendance',
-        leaveRequests: 'personnel/leaveRequests',
-        duties: 'personnel/duties',
+        directory: 'personnel/directory',
+        attendance: 'teacher_attendance',
+        leaves: 'personnel/leaves',
+        evaluations: 'personnel/evaluations',
+        officialTravel: 'personnel/official_travel',
         announcements: 'personnel/announcements',
         documents: 'personnel/documents'
       }
@@ -54,10 +68,26 @@
     facilities: {
       label: 'Sarana & Prasarana',
       collections: {
-        maintenance: 'facilities/maintenance',
-        loans: 'facilities/loans',
-        stocktakes: 'facilities/stocktakes',
-        reports: 'facilities/reports'
+        assets: 'facilities/assets',
+        rooms: 'facilities/rooms',
+        maintenance: 'facilities/maintenance'
+      }
+    },
+    library: {
+      label: 'Perpustakaan',
+      collections: {
+        books: 'library/books',
+        members: 'library/members',
+        transactions: 'library/transactions',
+        visits: 'library/visits'
+      }
+    },
+    itAdmin: {
+      label: 'IT & Audit',
+      collections: {
+        syncLogs: 'it_admin/sync_logs',
+        backups: 'it_admin/backups',
+        auditLogs: 'audit_logs'
       }
     }
   });

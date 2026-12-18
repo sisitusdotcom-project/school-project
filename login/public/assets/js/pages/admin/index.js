@@ -252,10 +252,11 @@ DB.getExtracurriculars()
 ]);
 let userArr = DB.toArray(users);
 const renderTable = () => {
-const q = (document.getElementById('search-user')?.value || '').toLowerCase();
+const q = (document.getElementById('search-user')?.value || '').trim().toLowerCase();
 const roleFilter = document.getElementById('filter-role')?.value || '';
 const filtered = userArr.filter(u => {
-const matchSearch = (u.name || '').toLowerCase().includes(q) || (u.email || '').toLowerCase().includes(q);
+const resolvedEmail = (u.email || AppConfig.getDefaultEmailFromUid(u.id)).toLowerCase();
+const matchSearch = !q || (u.name || '').toLowerCase().includes(q) || resolvedEmail.includes(q) || (u.id || '').toLowerCase().includes(q) || String(u.nis || '').toLowerCase().includes(q);
 const matchRole = AppConfig.isUserInRole(u, roleFilter);
 return matchSearch && matchRole;
 });
@@ -278,7 +279,7 @@ return `
 <td class="user-cell">
 <strong>${AppConfig.escapeHtml(u.name)}</strong><br>
 <small class="text-muted">
-<span class="user-id-subtext">Email Login: ${AppConfig.escapeHtml(u.email || (u.id.toLowerCase().replace(/[^a-z0-9]/g, '') + '@musada.sch.id'))}</span>
+<span class="user-id-subtext">Email Login: ${AppConfig.escapeHtml(u.email || AppConfig.getDefaultEmailFromUid(u.id))}</span>
 </small>
 ${teachingHtml}
 </td>
@@ -305,7 +306,7 @@ container.querySelectorAll('[data-edit-usr]').forEach(btn => {
 btn.onclick = () => {
 const u = userArr.find(x => x.id === btn.dataset.editUsr);
 if (!u) return;
-const defaultEmail = `${u.id.toLowerCase().replace(/[^a-z0-9]/g, '')}@musada.sch.id`;
+const defaultEmail = AppConfig.getDefaultEmailFromUid(u.id);
 document.getElementById('usr-modal-title').innerText = 'Edit pengguna';
 document.getElementById('usr-id').value = u.id;
 document.getElementById('usr-name').value = u.name;
@@ -317,6 +318,12 @@ if (hintEl) hintEl.classList.remove('hidden');
 document.getElementById('usr-password').value = '';
 document.getElementById('usr-password').placeholder = '(Kosongkan jika tidak diubah)';
 document.getElementById('usr-role').value = u.role;
+const ortuOpt = document.querySelector('#usr-role option[value="ortu"]');
+if (ortuOpt) {
+  ortuOpt.hidden = false;
+  ortuOpt.disabled = false;
+}
+document.getElementById('usr-ortu-notice')?.classList.add('hidden');
 const selectedAssignments = AppConfig.normalizeAssignments(u.assignments || []);
 Array.from(document.querySelectorAll('#usr-assignments-group input[type="checkbox"]')).forEach((cb) => {
 cb.checked = selectedAssignments.includes(cb.value);
@@ -369,7 +376,7 @@ ${Object.entries(AppConfig.PRIMARY_ROLES).map(([val, label]) => `<option value="
 <div class="form-group"><label>Password</label><input type="password" id="usr-password" required minlength="6"></div>
 <div class="form-group"><label>Peran utama</label><select id="usr-role" required>
 ${Object.entries(AppConfig.PRIMARY_ROLES).map(([val, label]) => `<option value="${val}">${label}</option>`).join('')}
-</select></div>
+</select><small id="usr-ortu-notice" class="text-muted">Akun Siswa / Orang Tua dibuat otomatis melalui Pembagian Rombel → Tambah Siswa atau Aktivasi PPDB.</small></div>
 <div class="form-group">
 <label>Tugas / unit kerja tambahan</label>
 <div id="usr-assignments-group">
@@ -435,6 +442,12 @@ if (hintEl) hintEl.classList.add('hidden');
 document.getElementById('usr-password').value = '';
 document.getElementById('usr-password').placeholder = '';
 document.getElementById('usr-role').value = 'guru';
+const ortuOpt = document.querySelector('#usr-role option[value="ortu"]');
+if (ortuOpt) {
+  ortuOpt.hidden = true;
+  ortuOpt.disabled = true;
+}
+document.getElementById('usr-ortu-notice')?.classList.remove('hidden');
 Array.from(document.querySelectorAll('#usr-assignments-group input[type="checkbox"]')).forEach((cb) => {
 cb.checked = false;
 });
@@ -452,41 +465,46 @@ const assignments = Array.from(document.querySelectorAll('#usr-assignments-group
 const name = document.getElementById('usr-name').value.trim();
 let email = document.getElementById('usr-email').value.trim();
 try {
+const roleVal = document.getElementById('usr-role').value;
+if (!id && roleVal === AppConfig.ROLES.ORTU) {
+  throw new Error('Akun Siswa / Orang Tua wajib dibuat melalui Pembagian Rombel atau PPDB agar NIS tertaut otomatis.');
+}
+const isGtkRole = roleVal !== 'ortu' && roleVal !== 'komite' && roleVal !== 'admin';
 if (!id) {
+const desiredUid = isGtkRole ? AppConfig.getGtkUid(name) : null;
 if (!email) {
-email = `${name.toLowerCase().replace(/[^a-z0-9]/g, '')}@musada.sch.id`;
+email = desiredUid ? AppConfig.getDefaultEmailFromUid(desiredUid) : `${name.toLowerCase().replace(/[^a-z0-9]/g, '')}@musada.sch.id`;
 }
 if (!pwd || pwd.length < 6) throw new Error('Password minimal 6 karakter.');
 const data = {
 name,
 email,
-role: document.getElementById('usr-role').value,
+role: roleVal,
 assignments: assignments
 };
-const secApp = firebase.initializeApp(firebaseConfig, 'SecAuth_' + Date.now());
-let newUid = null;
-try {
-const cred = await secApp.auth().createUserWithEmailAndPassword(email, pwd);
-newUid = cred.user.uid;
-await cred.user.updateProfile({ displayName: name });
-} finally {
-await secApp.delete();
-}
+const authRes = await DB._createSecondaryAuthAccount(email, pwd, name, desiredUid);
+const newUid = authRes.uid;
 if (newUid) {
 await DB.createUserInDB(newUid, data);
+if (isGtkRole && DB.saveGtkProfile) {
+await DB.saveGtkProfile(newUid, { ...data, userId: newUid, status: 'Aktif' });
+}
 }
 } else {
 const existingUser = userArr.find(x => x.id === id);
-const defaultEmail = existingUser ? `${existingUser.id.toLowerCase().replace(/[^a-z0-9]/g, '')}@musada.sch.id` : '';
+const defaultEmail = existingUser ? AppConfig.getDefaultEmailFromUid(existingUser.id) : '';
 const safeEmail = (existingUser && existingUser.email) ? existingUser.email : (email || defaultEmail);
 const data = {
 name,
 email: safeEmail,
-role: document.getElementById('usr-role').value,
+role: roleVal,
 assignments: assignments
 };
 if (pwd) data.password = pwd;
 await DB.saveUser(id, data);
+if (isGtkRole && DB.saveGtkProfile) {
+await DB.saveGtkProfile(id, { ...data, userId: id });
+}
 }
 App.closeModal('modal-usr');
 AdminPages.renderUsers(container);
@@ -954,81 +972,13 @@ const submitBtn = document.getElementById('btn-submit-promo');
 submitBtn.disabled = true;
 submitBtn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Memproses...';
 try {
-const settings = await DB.getSettings();
-const currentYear = settings.currentAcademicYear || AppConfig.DEFAULT_SETTINGS.currentAcademicYear;
-const timestamp = new Date().toISOString();
-const updates = {};
-let existingAlumni = {};
-if (toId === 'LULUS_ALUMNI') {
-try {
-const snap = await firebase.database().ref('student_affairs/alumni').once('value');
-existingAlumni = snap.val() || {};
-} catch (alumniErr) {}
-}
-const promoKey = firebase.database().ref(`classes/${fromId}/promotion`).push().key;
-const promoLog = {
-id: promoKey,
-date: timestamp,
-academicYear: currentYear,
+await DB.promoteStudentsBatch({
 fromClassId: fromId,
-fromClassName: fromClsName,
 toClassId: toId,
-toClassName: toClsName,
-totalStudents: selectedIds.length,
 studentIds: selectedIds,
-executedBy: Auth.currentUser.uid
-};
-updates[`classes/${fromId}/promotion/${promoKey}`] = promoLog;
-updates[`student_promotions/${promoKey}`] = promoLog;
-selectedIds.forEach(id => {
-const stu = studentArr.find(s => s.id === id) || {};
-if (toId === 'LULUS_ALUMNI') {
-updates[`students/${id}/classId`] = 'ALUMNI';
-updates[`students/${id}/status`] = 'Lulus';
-updates[`students/${id}/graduationYear`] = currentYear;
-const prev = existingAlumni[id] || {};
-updates[`student_affairs/alumni/${id}`] = {
-...prev,
-id: id,
-studentId: id,
-name: stu.name || prev.name || '',
-gender: stu.gender || prev.gender || 'Laki-laki',
-nisn: stu.nisn || prev.nisn || '',
-graduationYear: currentYear,
-destinationSchool: prev.destinationSchool || 'Belum terdata',
-schoolType: prev.schoolType || 'SMP',
-updatedAt: timestamp
-};
-} else {
-updates[`students/${id}/classId`] = toId;
-updates[`students/${id}/status`] = 'Aktif';
-}
-updates[`students/${id}/promotionHistory/${promoKey}`] = {
-promoId: promoKey,
-date: timestamp,
-academicYear: currentYear,
-fromClassId: fromId,
-fromClassName: fromClsName,
-toClassId: toId,
-toClassName: toClsName,
-executedBy: Auth.currentUser.uid
-};
-updates[`students/${id}/lastPromotion`] = {
-date: timestamp,
-academicYear: currentYear,
-fromClassId: fromId,
-toClassId: toId
-};
+actorUid: Auth.currentUser.uid,
+actorName: Auth.currentUser.displayName || Auth.currentUser.email || 'Admin/Kurikulum'
 });
-const auditKey = firebase.database().ref('audit_logs').push().key;
-updates[`audit_logs/${auditKey}`] = {
-action: 'PROMOSI_KELAS',
-actor: Auth.currentUser.uid,
-actorName: Auth.currentUser.displayName || Auth.currentUser.email || 'Admin/Kurikulum',
-timestamp: timestamp,
-detail: `Kenaikan rombel dari ${fromClsName} ke ${toClsName} (${selectedIds.length} siswa). Tahun Ajaran: ${currentYear}`
-};
-await firebase.database().ref().update(updates);
 alert(`Sukses mempromosikan ${selectedIds.length} siswa ke ${toClsName}!`);
 App.closeModal('modal-promo');
 AdminPages.renderClasses(container);
@@ -1055,10 +1005,10 @@ DB.getAllUsers()
 const studentArr = DB.toArray(studentData).sort((a,b) => a.name.localeCompare(b.name));
 const ortuArr = DB.toArray(users).filter(u => u.role === AppConfig.ROLES.ORTU);
 const renderTable = () => {
-const q = (document.getElementById('search-student')?.value || '').toLowerCase();
+const q = (document.getElementById('search-student')?.value || '').trim().toLowerCase();
 const genderFilter = document.getElementById('filter-gender')?.value || '';
 const filtered = studentArr.filter(s => {
-const matchSearch = (s.name || '').toLowerCase().includes(q) || (s.nis || '').toLowerCase().includes(q);
+const matchSearch = !q || (s.name || '').toLowerCase().includes(q) || (s.nis || '').toLowerCase().includes(q) || (s.nisn || '').toLowerCase().includes(q) || (s.id || '').toLowerCase().includes(q);
 const matchGender = genderFilter ? s.gender === genderFilter : true;
 return matchSearch && matchGender;
 });
@@ -1167,18 +1117,36 @@ App.openModal('modal-stu');
 };
 document.getElementById('form-stu').onsubmit = async (e) => {
 e.preventDefault();
-const nis = document.getElementById('stu-nis').value.trim();
-const id = document.getElementById('stu-id').value || ('SISWA_' + nis);
-await DB.saveStudent(id, {
+const existingId = document.getElementById('stu-id').value;
+const nis = AppConfig.normalizeNis(document.getElementById('stu-nis').value);
+const id = existingId || AppConfig.getStudentUid(nis);
+const parentVal = document.getElementById('stu-parent').value;
+const payload = {
 classId: classId,
 nis: nis,
 nisn: document.getElementById('stu-nisn').value.trim(),
 name: document.getElementById('stu-name').value.trim(),
 gender: document.getElementById('stu-gender').value,
-parentId: document.getElementById('stu-parent').value || id
-});
+...(parentVal ? { parentId: parentVal } : {})
+};
+try {
+await DB.saveStudent(id, payload, { ensureAuth: true, isCreate: !existingId });
 App.closeModal('modal-stu');
 AdminPages.renderStudents(container, classId);
+} catch (err) {
+if (err && err.code === 'NIS_CONFLICT' && !existingId) {
+const nextAvailable = await DB.allocateNextNisAtomic();
+document.getElementById('stu-nis').value = nextAvailable;
+if (confirm(`${err.message}\n\nGunakan NIS tersedia berikutnya (${nextAvailable}) dan simpan sekarang?`)) {
+const retryId = AppConfig.getStudentUid(nextAvailable);
+await DB.saveStudent(retryId, { ...payload, nis: nextAvailable }, { ensureAuth: true, isCreate: true });
+App.closeModal('modal-stu');
+AdminPages.renderStudents(container, classId);
+}
+return;
+}
+alert(err.message || 'Gagal menyimpan data siswa.');
+}
 };
 },
 async renderSubjects(container) {

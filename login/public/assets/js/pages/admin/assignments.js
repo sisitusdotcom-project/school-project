@@ -17,11 +17,12 @@ window.AdminAssignmentsModule = {
     let activeFilter = 'ALL';
     let searchQuery = '';
     const renderTable = () => {
-      const q = searchQuery.toLowerCase();
+      const q = searchQuery.trim().toLowerCase();
       const filtered = gtkList.filter(u => {
         const assigns = AppConfig.getRoleAssignments(u);
         const waliClasses = classList.filter(c => c.teacherId === u.id);
-        const matchSearch = (u.name || '').toLowerCase().includes(q) || (u.email || '').toLowerCase().includes(q) || assigns.some(a => a.toLowerCase().includes(q)) || waliClasses.some(c => (c.name || '').toLowerCase().includes(q));
+        const resolvedEmail = (u.email || AppConfig.getDefaultEmailFromUid(u.id)).toLowerCase();
+        const matchSearch = !q || (u.name || '').toLowerCase().includes(q) || resolvedEmail.includes(q) || (u.id || '').toLowerCase().includes(q) || assigns.some(a => a.toLowerCase().includes(q)) || waliClasses.some(c => (c.name || '').toLowerCase().includes(q));
         if (!matchSearch) return false;
         if (activeFilter === 'ALL') return true;
         if (activeFilter === 'WAKA') return assigns.some(a => a.startsWith('WAKA_'));

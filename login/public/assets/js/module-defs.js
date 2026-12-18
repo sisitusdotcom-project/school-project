@@ -358,7 +358,7 @@
       ]
     },
     '#/personnel/data': {
-      node: 'personnel/directory', noun: 'Data Kepegawaian', writeRoles: PE, allowImport: true, statusField: 'status', badges: { ...badges, Cuti: 'warning' },
+      node: 'personnel/directory', noun: 'Data Kepegawaian', writeRoles: PE, allowImport: false, statusField: 'status', badges: { ...badges, Cuti: 'warning' },
       subtitle: 'Direktori resmi SDM GTK SD Muhammadiyah 1 Sedati bersumber Dapodik & Arsip Sekolah.',
       summary: [
         { label: 'Total Pegawai', icon: 'ph-folder-user', tone: 'primary' },
@@ -367,6 +367,7 @@
       ],
       fields: [
         t('name', 'Nama Lengkap', { required: true }),
+        sel('gender', 'Jenis Kelamin', ['L', 'P']),
         t('nik', 'NIK (Nomor Induk Kependudukan)'),
         t('nbm', 'NBM (Nomor Baku Muhammadiyah)'),
         t('nuptk', 'NUPTK'),
@@ -384,9 +385,16 @@
         t('graduationYear', 'Tahun Lulus'),
         date('joinDate', 'TMT Pengangkatan / Bergabung'),
         area('address', 'Alamat Domisili'),
+        file('publicPhotoURL', 'Foto Resmi Halaman Publik (Background Biru)', 'gtk_public', { list: false, accept: 'image/*' }),
+        file('ktpUrl', 'Scan / Foto KTP', 'gtk_ktp', { list: false, accept: '.pdf,image/*' }),
         ref('userId', 'Akun Sistem (opsional)', 'user'),
         sel('status', 'Status', ['Aktif', 'Cuti', 'Nonaktif'], { required: true, default: 'Aktif' })
-      ]
+      ],
+      after: async (payload, ctx, recordId) => {
+        if (typeof DB !== 'undefined' && DB.syncGtkDirectoryToLinkedNodes) {
+          await DB.syncGtkDirectoryToLinkedNodes(recordId, payload);
+        }
+      }
     },
     '#/personnel/leaves': {
       own: true,

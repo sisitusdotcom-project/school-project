@@ -1028,8 +1028,9 @@
         });
         const merged = [...baseNav, ...unitNav];
         const unique = merged.filter((item, index, arr) => arr.findIndex((entry) => entry.hash === item.hash) === index);
-        unique.push({ hash: '#/panduan', icon: 'ph-book-open', text: 'Panduan Aplikasi', group: 'Bantuan' });
-        unique.push({ hash: '#/help/report-issue', icon: 'ph-lifebuoy', text: 'Lapor Kendala', group: 'Bantuan' });
+        unique.push({ hash: '#/profile', icon: 'ph-user-circle', text: 'Profil & Biodata', group: 'Akun & Bantuan' });
+        unique.push({ hash: '#/panduan', icon: 'ph-book-open', text: 'Panduan Aplikasi', group: 'Akun & Bantuan' });
+        unique.push({ hash: '#/help/report-issue', icon: 'ph-lifebuoy', text: 'Lapor Kendala', group: 'Akun & Bantuan' });
         return unique;
     }
     function getRoleBadgeClass(role) {
@@ -1100,9 +1101,24 @@
             .filter((u) => u && (u.role === ROLES.GURU || u.role === ROLES.GURU_EKSKUL || u.role === ROLES.TENDIK || u.role === ROLES.GURU_UMMI || isTeacher(u) || isUserEkstra(u)))
             .sort((a, b) => (a.name || a.displayName || '').localeCompare(b.name || b.displayName || '', 'id'));
     }
+    const S = typeof window !== 'undefined' && window.MusadaSSOT ? window.MusadaSSOT : {};
+    const normalizeNis = (v) => S.normalizeNis(v);
+    const getStudentUid = (v) => S.getStudentUid(v);
+    const getStudentEmail = (v) => S.getStudentEmail(v);
+    const cleanPersonName = (v) => S.cleanPersonName(v);
+    const getGtkUid = (v) => S.getGtkUid(v);
+    const getGtkEmpId = (v) => S.getGtkEmpId(v);
+    const getDefaultEmailFromUid = (v) => S.getDefaultEmailFromUid(v);
+    const formatClassLabelFromId = (c, st, cm) => S.formatClassLabelFromId(c, st, cm);
+    const normalizePublicImageUrl = (u, sz, fb) => S.normalizePublicImageUrl(u, sz, fb);
+    const buildLibraryMemberPayload = (t, e, id, cm) => S.buildLibraryMemberPayload(t, e, id, cm);
+    const buildGtkPublicRecord = (empId, emp, u) => S.buildGtkPublicRecord(empId, emp, u);
+    const DAPODIK_OPTIONS = S.DAPODIK_OPTIONS || {};
+    const GTK_SELF_EDITABLE_FIELDS = S.GTK_SELF_EDITABLE_FIELDS || [];
+    const STUDENT_DAPODIK_FIELDS = S.STUDENT_DAPODIK_FIELDS || [];
     function getStudentNis(student = {}) {
         if (!student) return '';
-        return String(student.nis || student.noInduk || student.nomorInduk || '').trim();
+        return normalizeNis(student.nis || student.noInduk || student.nomorInduk || '');
     }
     function getStudentNisn(student = {}) {
         if (!student) return '';
@@ -1775,11 +1791,17 @@
     const APP_DEFAULTS = Object.freeze({
         googleDriveUploadUrl: 'https://script.google.com/macros/s/AKfycbxk4PM_VNZt__dwfXuk5v3pI366vHDFG31HZNx2t_4jpmomd-2aUXgKkEHimB8DfJQcrg/exec',
         attendanceWorkerUrl: 'https://musada-absensi.sisitusdotcom.workers.dev/',
+        authWorkerUrl: 'https://musada-auth.sisitusdotcom.workers.dev/',
         attendanceGeofence: SCHOOL_GEOFENCE
     });
+    function getAuthWorkerUrl() {
+        const fbUrl = typeof firebaseConfig !== 'undefined' && firebaseConfig.authWorkerUrl ? firebaseConfig.authWorkerUrl : '';
+        return String(window.CLOUDFLARE_AUTH_WORKER_URL || fbUrl || APP_DEFAULTS.authWorkerUrl || '').trim();
+    }
     const runtimeConfig = {
         googleDriveUploadUrl: window.GOOGLE_DRIVE_UPLOAD_URL || APP_DEFAULTS.googleDriveUploadUrl,
         attendanceWorkerUrl: window.CLOUDFLARE_ATTENDANCE_WORKER_URL || APP_DEFAULTS.attendanceWorkerUrl,
+        authWorkerUrl: getAuthWorkerUrl(),
         attendanceGeofence: SCHOOL_GEOFENCE
     };
     window.APP_ATTENDANCE_GEOFENCE = SCHOOL_GEOFENCE;
@@ -2462,7 +2484,22 @@
         isPureGuruEkstra,
         isPureGuruUmmi,
         formatUserName,
+        normalizeNis,
+        getStudentUid,
+        getStudentEmail,
+        cleanPersonName,
+        getGtkUid,
+        getGtkEmpId,
+        getDefaultEmailFromUid,
+        formatClassLabelFromId,
+        normalizePublicImageUrl,
+        DAPODIK_OPTIONS,
+        GTK_SELF_EDITABLE_FIELDS,
+        STUDENT_DAPODIK_FIELDS,
+        buildLibraryMemberPayload,
+        buildGtkPublicRecord,
         getStudentNis,
+        getAuthWorkerUrl,
         getStudentNisn,
         formatStudentIdentity,
         getClassPhase,

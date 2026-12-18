@@ -45,6 +45,34 @@ btnSubmit.disabled = true;
 btnSubmit.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Mendaftarkan & Menerbitkan Akun...';
 }
 try {
+const formData = new FormData(spmbForm);
+const payload = Object.fromEntries(formData.entries());
+const authWorkerUrl = String(window.CLOUDFLARE_AUTH_WORKER_URL || (typeof firebaseConfig !== 'undefined' && firebaseConfig.authWorkerUrl) || '').trim();
+let nextNisStr = '';
+let emailLogin = '';
+const namaSiswaDisplay = payload.nama_siswa || payload.nama_lengkap || 'Calon Siswa';
+let workerDone = false;
+if (authWorkerUrl) {
+try {
+const workerRes = await fetch(authWorkerUrl, {
+method: 'POST',
+headers: { 'Content-Type': 'application/json' },
+body: JSON.stringify({ action: 'register_spmb', payload })
+});
+const workerData = await workerRes.json().catch(() => ({}));
+if (workerRes.ok && workerData.status === 'success') {
+nextNisStr = workerData.nis;
+emailLogin = workerData.email;
+workerDone = true;
+} else if (workerRes.status >= 400 && workerRes.status < 500) {
+throw new Error(workerData.message || 'Pendaftaran gagal divalidasi.');
+}
+} catch (workerErr) {
+if (workerErr && workerErr.message && workerErr.message.includes('validasi')) throw workerErr;
+console.warn('SPMB Auth Worker fallback to Client SDK:', workerErr);
+}
+}
+if (!workerDone) {
 const apiKey = (typeof firebaseConfig !== 'undefined' && firebaseConfig.apiKey) || 'AIzaSyC9csv8TECoXln6CiAhRoj2tBJ8p3-sN-0';
 const defaultPwd = 'Password123!';
 const tempEmail = 'spmb_temp_' + Date.now() + '@musada.sch.id';
@@ -75,7 +103,7 @@ if (!isNaN(n) && n > maxNis) maxNis = n;
 }
 });
 const nextNum = maxNis + 1;
-const nextNisStr = String(nextNum).padStart(4, '0');
+nextNisStr = String(nextNum).padStart(4, '0');
 if (tempToken) {
 fetch('https://identitytoolkit.googleapis.com/v1/accounts:delete?key=' + apiKey, {
 method: 'POST',
@@ -83,7 +111,7 @@ headers: { 'Content-Type': 'application/json' },
 body: JSON.stringify({ idToken: tempToken })
 }).catch(() => {});
 }
-const emailLogin = 'siswa' + nextNisStr + '@musada.sch.id';
+emailLogin = 'siswa' + nextNisStr + '@musada.sch.id';
 const officialRes = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=' + apiKey, {
 method: 'POST',
 headers: { 'Content-Type': 'application/json' },
@@ -92,9 +120,7 @@ body: JSON.stringify({ email: emailLogin, password: defaultPwd, returnSecureToke
 const officialData = await officialRes.json();
 const officialToken = officialData.idToken;
 const officialUid = officialData.localId;
-const formData = new FormData(spmbForm);
-const payload = Object.fromEntries(formData.entries());
-payload.nama_lengkap = payload.nama_siswa || '';
+payload.nama_lengkap = namaSiswaDisplay;
 payload.nis = nextNisStr;
 payload.status = 'Calon Siswa';
 payload.isPraSd = true;
@@ -111,7 +137,7 @@ fetch('https://musada-sd-default-rtdb.firebaseio.com/users/' + officialUid + '.j
 method: 'PUT',
 headers: { 'Content-Type': 'application/json' },
 body: JSON.stringify({
-name: payload.nama_siswa,
+name: namaSiswaDisplay,
 role: 'ortu',
 isActive: true,
 isPraSd: true,
@@ -126,8 +152,9 @@ createdAt: Date.now()
 })
 })
 ]);
+}
 if (successContainer) {
-successContainer.innerHTML = '<div class="spmb-success-card"><div class="spmb-success-icon"><i class="ph ph-check-circle"></i></div><h4>Pendaftaran Berhasil! Akun Pra SD Siap Digunakan</h4><p>Data pendaftaran ananda <strong>' + payload.nama_siswa + '</strong> telah berhasil tersimpan dengan NIS unik resmi sekolah:</p><div class="spmb-cred-box"><div><strong>NIS Calon Siswa:</strong> <span class="badge badge-primary">' + nextNisStr + '</span></div><div><strong>Username Login:</strong> <code>' + nextNisStr + '</code> atau <code>' + emailLogin + '</code></div><div><strong>Password Standar:</strong> <code>Password123!</code></div></div><p class="small text-muted">Gunakan NIS dan password di atas untuk masuk langsung ke Dashboard Akun Pra SD tanpa menunggu.</p><a href="/login/#/dashboard" class="btn-view-more-inline spmb-button spmb-button--primary"><i class="ph ph-sign-in"></i> Buka Dashboard Akun Pra SD Sekarang</a></div>';
+successContainer.innerHTML = '<div class="spmb-success-card"><div class="spmb-success-icon"><i class="ph ph-check-circle"></i></div><h4>Pendaftaran Berhasil! Akun Pra SD Siap Digunakan</h4><p>Data pendaftaran ananda <strong>' + namaSiswaDisplay + '</strong> telah berhasil tersimpan dengan NIS unik resmi sekolah:</p><div class="spmb-cred-box"><div><strong>NIS Calon Siswa:</strong> <span class="badge badge-primary">' + nextNisStr + '</span></div><div><strong>Username Login:</strong> <code>' + nextNisStr + '</code> atau <code>' + emailLogin + '</code></div><div><strong>Password Standar:</strong> <code>Password123!</code></div></div><p class="small text-muted">Gunakan NIS dan password di atas untuk masuk langsung ke Dashboard Akun Pra SD tanpa menunggu.</p><a href="/login/#/dashboard" class="btn-view-more-inline spmb-button spmb-button--primary"><i class="ph ph-sign-in"></i> Buka Dashboard Akun Pra SD Sekarang</a></div>';
 successContainer.scrollIntoView({ behavior: 'smooth' });
 } else {
 alert('Pendaftaran Berhasil! Nomor NIS: ' + nextNisStr + '. Password: Password123!');

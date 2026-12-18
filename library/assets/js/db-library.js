@@ -394,75 +394,94 @@ const DBLibrary = {
   },
   async syncMembersFromMaster() {
     this.init();
-    const [studentsSnap, usersSnap, personnelSnap, currentMembers] = await Promise.all([
+    const ssot = typeof window !== 'undefined' && window.MusadaSSOT ? window.MusadaSSOT : null;
+    if (!ssot) throw new Error('Modul MusadaSSOT belum dimuat.');
+    const [studentsSnap, usersSnap, dirSnap, classesSnap, currentMembers] = await Promise.all([
       this.db.ref('students').once('value'),
       this.db.ref('users').once('value'),
-      this.db.ref('personnel').once('value'),
+      this.db.ref('personnel/directory').once('value'),
+      this.db.ref('classes').once('value'),
       this.getMembers()
     ]);
     const students = studentsSnap.val() || {};
     const users = usersSnap.val() || {};
-    const personnel = personnelSnap.val() || {};
+    const directory = dirSnap.val() || {};
+    const classesMap = classesSnap.val() || {};
     const existingMap = new Map();
     currentMembers.forEach(m => {
       if (m.code) existingMap.set(m.code, m);
       if (m.nis) existingMap.set(m.nis, m);
       if (m.nbm) existingMap.set(m.nbm, m);
       if (m.studentId) existingMap.set(m.studentId, m);
+      if (m.userId) existingMap.set(m.userId, m);
       if (m.name) existingMap.set(m.name.toLowerCase().trim(), m);
     });
     const updates = {};
     for (const [id, s] of Object.entries(students)) {
-      const nis = (s.nis || '').trim();
-      const code = nis || id;
-      const found = existingMap.get(code) || existingMap.get(nis) || existingMap.get(id) || existingMap.get((s.name || '').toLowerCase().trim());
-      const cName = s.status === 'Lulus' || s.classId === 'ALUMNI' ? 'Alumni' : (s.classId || '').replace('CLASS_', 'Kelas ').replace(/_/g, ' ');
+      if (!s) continue;
+      const expected = ssot.buildLibraryMemberPayload('Siswa', s, id, classesMap);
+      const found = existingMap.get(expected.code) || (expected.nis && existingMap.get(expected.nis)) || existingMap.get(id) || existingMap.get((s.name || '').toLowerCase().trim());
       if (!found) {
-        updates[`library/members/${code}`] = {
-          code,
-          nis,
-          studentId: id,
-          name: s.name || 'Siswa',
-          gender: s.gender === 'L' ? 'Laki-Laki' : 'Perempuan',
-          type: 'Siswa',
-          note: cName || 'Siswa Aktif',
-          printStatus: '',
-          updatedAt: new Date().toISOString()
-        };
-      } else if (found.studentId === id || found.nis === nis || found.code === code) {
+        updates[`library/members/${expected.code}`] = { ...expected, printStatus: '' };
+      } else {
+        const targetCode = found.code || expected.code;
         let changed = false;
-        if (cName && found.note !== cName) {
-          updates[`library/members/${found.code}/note`] = cName;
+        if (found.studentId !== id) {
+          updates[`library/members/${targetCode}/studentId`] = id;
           changed = true;
         }
-        if (s.name && found.name !== s.name) {
-          updates[`library/members/${found.code}/name`] = s.name;
+        if (expected.note && found.note !== expected.note) {
+          updates[`library/members/${targetCode}/note`] = expected.note;
+          changed = true;
+        }
+        if (expected.name && found.name !== expected.name) {
+          updates[`library/members/${targetCode}/name`] = expected.name;
+          changed = true;
+        }
+        if (found.status !== expected.status) {
+          updates[`library/members/${targetCode}/status`] = expected.status;
           changed = true;
         }
         if (changed) {
-          updates[`library/members/${found.code}/updatedAt`] = new Date().toISOString();
+          updates[`library/members/${targetCode}/updatedAt`] = expected.updatedAt;
         }
       }
     }
-    const allPersonnel = { ...users, ...personnel };
-    for (const [id, u] of Object.entries(allPersonnel)) {
-      if (['guru', 'tendik', 'admin', 'kepsek', 'staff'].includes(u.role) || u.position) {
-        let nbm = (u.nbm || '').trim();
-        if (nbm === '-') nbm = '';
-        const code = nbm || id;
-        const found = existingMap.get(code) || (nbm && existingMap.get(nbm)) || existingMap.get(id) || existingMap.get((u.name || '').toLowerCase().trim());
-        if (!found) {
-          updates[`library/members/${code}`] = {
-            code,
-            nbm,
-            userId: id,
-            name: u.name || 'GTK',
-            gender: u.gender === 'L' ? 'Laki-Laki' : 'Perempuan',
-            type: u.role === 'guru' || (u.position && u.position.toLowerCase().includes('guru')) ? 'Guru' : 'Tenaga Kependidikan',
-            note: u.position || u.role || 'GTK MUSADA',
-            printStatus: '',
-            updatedAt: new Date().toISOString()
-          };
+    const mergedGtk = new Map();
+    Object.entries(users).forEach(([uid, u]) => {
+      if (u && (ssot.isGtkRole(u.role) || u.role === 'admin')) {
+        mergedGtk.set(uid, { ...u, userId: uid });
+      }
+    });
+    Object.entries(directory).forEach(([empId, d]) => {
+      if (!d) return;
+      const key = d.userId && mergedGtk.has(d.userId) ? d.userId : empId;
+      const prev = mergedGtk.get(key) || {};
+      mergedGtk.set(key, { ...prev, ...d, userId: d.userId || prev.userId || '' });
+    });
+    for (const [id, u] of mergedGtk.entries()) {
+      const expected = ssot.buildLibraryMemberPayload('GTK', u, id, classesMap);
+      const found = existingMap.get(expected.code) || (expected.nbm && existingMap.get(expected.nbm)) || (u.userId && existingMap.get(u.userId)) || existingMap.get(id) || existingMap.get((u.name || '').toLowerCase().trim());
+      if (!found) {
+        if (expected.status === 'Nonaktif') continue;
+        updates[`library/members/${expected.code}`] = { ...expected, printStatus: '' };
+      } else {
+        const targetCode = found.code || expected.code;
+        let changed = false;
+        if (expected.name && found.name !== expected.name) {
+          updates[`library/members/${targetCode}/name`] = expected.name;
+          changed = true;
+        }
+        if (expected.note && found.note !== expected.note) {
+          updates[`library/members/${targetCode}/note`] = expected.note;
+          changed = true;
+        }
+        if (found.status !== expected.status) {
+          updates[`library/members/${targetCode}/status`] = expected.status;
+          changed = true;
+        }
+        if (changed) {
+          updates[`library/members/${targetCode}/updatedAt`] = expected.updatedAt;
         }
       }
     }

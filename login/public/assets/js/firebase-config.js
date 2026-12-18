@@ -1,4 +1,5 @@
-const firebaseConfig = { apiKey: "AIzaSyC9csv8TECoXln6CiAhRoj2tBJ8p3-sN-0", authDomain: "musada-sd.firebaseapp.com", databaseURL: "https://musada-sd-default-rtdb.firebaseio.com", projectId: "musada-sd", storageBucket: "musada-sd.firebasestorage.app", messagingSenderId: "579185454529", appId: "1:579185454529:web:d131622d53d79211369340" };
+const firebaseConfig = { apiKey: "AIzaSyC9csv8TECoXln6CiAhRoj2tBJ8p3-sN-0", authDomain: "musada-sd.firebaseapp.com", databaseURL: "https://musada-sd-default-rtdb.firebaseio.com", projectId: "musada-sd", storageBucket: "musada-sd.firebasestorage.app", messagingSenderId: "579185454529", appId: "1:579185454529:web:d131622d53d79211369340", authWorkerUrl: "https://musada-auth.sisitusdotcom.workers.dev/" };
+window.CLOUDFLARE_AUTH_WORKER_URL = window.CLOUDFLARE_AUTH_WORKER_URL || firebaseConfig.authWorkerUrl || '';
 let auth;
 let db;
 let _dbWarningShown = false;
