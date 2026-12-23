@@ -45,7 +45,7 @@ attendanceRecord: myAtt,
 position: teacherPosition,
 date: today
 });
-const studentCount = DB.toArray(students).filter(s => classArr.some(c => c.id === s.classId)).length;
+const studentCount = DB.toArray(students).filter(s => AppConfig.isActiveStudent(s) && classArr.some(c => c.id === s.classId)).length;
 const dayNames = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const todayDayName = dayNames[today.getDay()];
 const tomorrowDate = new Date(today);
@@ -288,7 +288,7 @@ return;
 }
 const cards = classArr.map(c => {
 const isWali = c.teacherId === uid;
-const count = studentArr.filter(s => s.classId === c.id).length;
+const count = studentArr.filter(s => AppConfig.isActiveStudent(s) && s.classId === c.id).length;
 const mySubjectIds = Object.keys(c.subjectTeachers || {}).filter(subId => c.subjectTeachers[subId] === uid);
 const mySubjectNames = mySubjectIds.map(sid => (subjects[sid] && subjects[sid].name) || sid);
 const firstSubId = mySubjectIds[0] || '';
@@ -305,7 +305,7 @@ actionButtons = `
 <a href="#/guru/assess/${c.id}" class="btn btn-outline btn-sm"><i class="ph ph-star"></i> Nilai Karakter (P3)</a>
 </div>
 <div class="card-actions-row">
-<a href="#/guru/observe/${c.id}" class="btn btn-outline btn-sm"><i class="ph ph-note-pencil"></i> Catatan Rapor</a>
+<a href="#/guru/additional?classId=${c.id}" class="btn btn-outline btn-sm"><i class="ph ph-note-pencil"></i> Catatan Rapor</a>
 <a href="#/guru/leger?classId=${c.id}" class="btn btn-outline btn-sm"><i class="ph ph-table"></i> Buku Leger</a>
 <button type="button" class="btn btn-outline btn-sm btn-print-modal-cls" data-print-cls="${c.id}"><i class="ph ph-printer"></i> Cetak Rapor Murid</button>
 </div>
@@ -348,8 +348,8 @@ container.innerHTML = `
 <div class="form-group">
 <label class="small text-muted">Pilih Semester</label>
 <select id="rapor-modal-sem" class="form-control">
-<option value="1">Semester 1 (Ganjil)</option>
-<option value="2">Semester 2 (Genap)</option>
+<option value="1" ${String(settings?.currentSemester || '1') === '1' ? 'selected' : ''}>Semester 1 (Ganjil)</option>
+<option value="2" ${String(settings?.currentSemester || '1') === '2' ? 'selected' : ''}>Semester 2 (Genap)</option>
 </select>
 </div>
 <div class="form-group">
@@ -392,7 +392,7 @@ btn.onclick = async () => {
 const classId = btn.dataset.printCls;
 const targetClass = classArr.find(c => c.id === classId);
 if (!targetClass) return;
-const classStudents = studentArr.filter(s => s.classId === classId).sort((a, b) => a.name.localeCompare(b.name));
+const classStudents = studentArr.filter(s => AppConfig.isActiveStudent(s) && s.classId === classId).sort((a, b) => a.name.localeCompare(b.name));
 document.getElementById('rapor-modal-title').textContent = `Cetak Rapor Kelas ${targetClass.name}`;
 const listContainer = document.getElementById('rapor-students-list');
 const batchBar = document.getElementById('rapor-batch-bar');
@@ -406,8 +406,9 @@ listContainer.innerHTML = '<div class="card text-center text-muted p-3"><i class
 document.getElementById('modal-rapor-print').classList.add('active');
 const year = settings?.currentAcademicYear || AppConfig.DEFAULT_SETTINGS.currentAcademicYear;
 const semSelect = document.getElementById('rapor-modal-sem');
-let currentModalSem = parseInt(semSelect ? semSelect.value : settings?.currentSemester, 10) || settings?.currentSemester || 1;
-if (semSelect) semSelect.value = String(currentModalSem);
+const defaultModalSem = AppConfig.normalizeSemesterCode ? AppConfig.normalizeSemesterCode(settings?.currentSemester || '1') : (String(settings?.currentSemester || '1') === '2' ? '2' : '1');
+if (semSelect) semSelect.value = defaultModalSem;
+let currentModalSem = parseInt(semSelect ? semSelect.value : defaultModalSem, 10) || 1;
 const renderStudentPrintRows = async (chosenSem) => {
 if (batchBtn) {
 batchBtn.href = AppConfig.getReportPrintUrl({ classId, sem: chosenSem, year });
@@ -500,9 +501,9 @@ if (!cls) {
 container.innerHTML = '<div class="card"><p class="error-text">Kelas tidak ditemukan.</p></div>';
 return;
 }
-Router.setTitle(`Penilaian ${AppConfig.escapeHtml(cls.name)}`, `${settings.currentAcademicYear} — Semester ${settings.currentSemester}`);
+Router.setTitle(`Penilaian ${cls.name}`, `${settings.currentAcademicYear} — Semester ${settings.currentSemester}`);
 const studentData = await DB.getStudentsByClass(classId);
-const studentArr = DB.toArray(studentData).sort((a, b) => a.name.localeCompare(b.name));
+const studentArr = DB.toArray(studentData).filter(s => AppConfig.isActiveStudent(s)).sort((a, b) => a.name.localeCompare(b.name));
 const charArr = DB.toArray(charData).filter(c => c.active !== false).sort((a, b) => (a.order || 0) - (b.order || 0));
 if (!studentArr.length) {
 container.innerHTML = `<div class="card"><p class="text-muted">Belum ada siswa di kelas ini. Minta admin menambahkan data siswa.</p></div>`;
@@ -512,8 +513,14 @@ if (!charArr.length) {
 container.innerHTML = `<div class="card"><p class="text-muted">Belum ada indikator karakter aktif. Minta admin untuk menambahkan indikator.</p></div>`;
 return;
 }
+const hashQuery = window.location.hash.includes('?') ? window.location.hash.split('?')[1] : '';
+const assessParams = new URLSearchParams(hashQuery);
 const year = settings.currentAcademicYear;
-const sem = settings.currentSemester;
+const sem = AppConfig.normalizeSemesterCode ? AppConfig.normalizeSemesterCode(assessParams.get('sem') || settings.currentSemester || '1') : (assessParams.get('sem') || settings.currentSemester || '1');
+const finalization = await DB.getRaporFinalization(year, sem, classId);
+const isAdminOrCurrAssess = DB._currentUserIsAdmin() || Auth.hasRole(AppConfig.ROLES.CURRICULUM) || Auth.hasUnit('WAKA_KURIKULUM') || Auth.hasUnit('STAF_KURIKULUM');
+const isAssessLocked = Boolean(finalization?.finalized) && !isAdminOrCurrAssess;
+Router.setTitle(`Penilaian ${cls.name}`, `${year} — Semester ${sem}`);
 const allScores = {};
 await Promise.all(studentArr.map(async s => {
 allScores[s.id] = await DB.getAssessments(year, sem, s.id);
@@ -539,7 +546,7 @@ const previewText = getRowPreview(existing, teacherShort, ch);
 const btns = gradeScale.map(g => `
 <button type="button" class="rating-btn ${existing === g ? 'active' : ''}"
 data-score="${g}" data-stu="${s.id}" data-char="${ch.id}"
-title="${AppConfig.escapeHtml(`${g} — ${AppConfig.getCharacterScorePredicate(g)}`)}">${g}</button>
+title="${AppConfig.escapeHtml(`${g} — ${AppConfig.getCharacterScorePredicate(g)}`)}" ${isAssessLocked ? 'disabled' : ''}>${g}</button>
 `).join('');
 return `
 <div class="rating-row" data-stu="${s.id}" data-char="${ch.id}" data-score="${existing}">
@@ -548,7 +555,7 @@ return `
 <div class="rating-options">${btns}</div>
 </div>
 <div class="rating-detail-box">
-<input type="text" class="rating-short-input" data-stu="${s.id}" data-char="${ch.id}" value="${AppConfig.escapeHtml(teacherShort)}" placeholder="${AppConfig.escapeHtml(placeholderText)}">
+<input type="text" class="rating-short-input" data-stu="${s.id}" data-char="${ch.id}" value="${AppConfig.escapeHtml(teacherShort)}" placeholder="${AppConfig.escapeHtml(placeholderText)}" ${isAssessLocked ? 'disabled' : ''}>
 <div class="rating-auto-desc ${previewText ? '' : 'is-empty'}">${previewText ? AppConfig.escapeHtml(previewText) : 'Pilih predikat A–D untuk membuat deskripsi otomatis.'}</div>
 </div>
 </div>`;
@@ -571,11 +578,27 @@ ${ratingRows}
 }).join('');
 container.innerHTML = `
 <div class="card assess-guide-card">
+<div class="inline-form">
+<div class="form-group filter-group-compact">
+<label>Semester Penilaian</label>
+<select id="assess-sem-select">
+<option value="1" ${String(sem) === '1' ? 'selected' : ''}>Semester 1 (Ganjil)</option>
+<option value="2" ${String(sem) === '2' ? 'selected' : ''}>Semester 2 (Genap)</option>
+</select>
+</div>
+${isAssessLocked ? '<span class="badge badge-warning"><i class="ph ph-lock"></i> Rapor Sudah Difinalisasi (Terkunci)</span>' : '<span class="badge badge-success"><i class="ph ph-lock-open"></i> Siap Dinilai</span>'}
+</div>
 <p class="text-muted assess-guide-text">Ketuk huruf untuk memberi predikat: <strong>A</strong> (Sangat Baik) · <strong>B</strong> (Baik) · <strong>C</strong> (Mulai Berkembang) · <strong>D</strong> (Perlu Bimbingan). Deskripsi rapor otomatis terbentuk dari predikat dan aspek karakter atau keterangan singkat opsional, dan tersimpan otomatis.</p>
 </div>
 <div class="card-grid">${studentCards}</div>
 ${GuruPages._obsModal(charArr)}
 `;
+const assessSemEl = document.getElementById('assess-sem-select');
+if (assessSemEl) {
+assessSemEl.onchange = (ev) => {
+window.location.hash = `#/guru/assess/${classId}?sem=${ev.target.value}`;
+};
+}
 const persistRow = async (row, gradeCode) => {
 const stuId = row.dataset.stu;
 const charId = row.dataset.char;
@@ -612,6 +635,8 @@ btn.classList.add('active');
 try {
 await persistRow(row, gradeCode);
 } catch (err) {
+if (typeof App !== 'undefined' && App.showToast) App.showToast(err.message || 'Gagal menyimpan nilai karakter.', 'error');
+else alert(err.message || 'Gagal menyimpan nilai karakter.');
 }
 };
 container.oninput = (e) => {
@@ -635,6 +660,8 @@ const gradeCode = AppConfig.normalizeCharacterGrade(row.dataset.score);
 try {
 await persistRow(row, gradeCode);
 } catch (err) {
+if (typeof App !== 'undefined' && App.showToast) App.showToast(err.message || 'Gagal menyimpan deskripsi karakter.', 'error');
+else alert(err.message || 'Gagal menyimpan deskripsi karakter.');
 }
 };
 },
@@ -649,8 +676,8 @@ if (!cls) {
 container.innerHTML = '<div class="card"><p class="error-text">Kelas tidak ditemukan.</p></div>';
 return;
 }
-Router.setTitle(`Catatan observasi — ${AppConfig.escapeHtml(cls.name)}`, 'Catat perilaku positif atau yang perlu bimbingan.');
-const studentArr = DB.toArray(studentData).sort((a, b) => a.name.localeCompare(b.name));
+Router.setTitle(`Catatan observasi — ${cls.name}`, 'Catat perilaku positif atau yang perlu bimbingan.');
+const studentArr = DB.toArray(studentData).filter(s => AppConfig.isActiveStudent(s)).sort((a, b) => a.name.localeCompare(b.name));
 const charArr = DB.toArray(charData).filter(c => c.active !== false);
 const stuOpts = studentArr.map(s => `<option value="${s.id}">${AppConfig.escapeHtml(s.name)}</option>`).join('');
 const charOpts = charArr.map(c => `<option value="${c.id}">${AppConfig.escapeHtml(c.name)}</option>`).join('');
@@ -775,8 +802,8 @@ ${classOpts}
 <div class="form-group filter-group-compact">
 <label>Semester</label>
 <select id="ac-semester" required>
-<option value="1" ${(settings?.currentSemester === 1 || !settings?.currentSemester) ? 'selected' : ''}>Semester 1 (Ganjil)</option>
-<option value="2" ${settings?.currentSemester === 2 ? 'selected' : ''}>Semester 2 (Genap)</option>
+<option value="1" ${String(settings?.currentSemester || '1') === '1' ? 'selected' : ''}>Semester 1 (Ganjil)</option>
+<option value="2" ${String(settings?.currentSemester || '1') === '2' ? 'selected' : ''}>Semester 2 (Genap)</option>
 </select>
 </div>
 <button type="submit" class="btn btn-primary"><i class="ph ph-arrows-clockwise"></i> Muat Ulang</button>
@@ -883,6 +910,19 @@ const confirmDiscardIfDirty = () => {
 if (!isDirty || !loadedContext) return true;
 return confirm(`Anda memiliki perubahan CP atau nilai pada ${loadedContext.subjectName} (${loadedContext.className}) yang belum disimpan. Pindah tanpa menyimpan?`);
 };
+const handleBeforeUnload = (ev) => {
+if (!isDirty || !loadedContext) return;
+ev.preventDefault();
+ev.returnValue = '';
+};
+window.addEventListener('beforeunload', handleBeforeUnload);
+const handleHashGuard = () => {
+if (!window.location.hash.startsWith('#/guru/academic')) {
+window.removeEventListener('beforeunload', handleBeforeUnload);
+window.removeEventListener('hashchange', handleHashGuard);
+}
+};
+window.addEventListener('hashchange', handleHashGuard);
 const loadAcademicContext = async ({ force = false } = {}) => {
 const { classId, subjectId, sem } = getFilterValues();
 if (!classId || !subjectId) {
@@ -901,7 +941,8 @@ const cls = classArr.find(c => c.id === classId);
 const isWali = cls && cls.teacherId === uid;
 const subjectTeacherUid = cls?.subjectTeachers?.[subjectId];
 const isSubjectTeacher = subjectTeacherUid === uid || (!subjectTeacherUid && isWali);
-const isReadOnly = isWali && !isSubjectTeacher && Boolean(subjectTeacherUid);
+const isAdminOrCurr = DB._currentUserIsAdmin() || Auth.hasRole(AppConfig.ROLES.CURRICULUM) || Auth.hasUnit('WAKA_KURIKULUM') || Auth.hasUnit('STAF_KURIKULUM');
+const isReadOnly = !isAdminOrCurr && isWali && !isSubjectTeacher && Boolean(subjectTeacherUid);
 const subjectTeacherName = subjectTeacherUid && allUsers[subjectTeacherUid] ? allUsers[subjectTeacherUid].name : 'Guru Pengampu';
 const subObj = subArr.find(s => s.id === subjectId);
 const year = settings.currentAcademicYear;
@@ -911,7 +952,9 @@ DB.getSubjectChapters(year, sem, classId, subjectId),
 DB.getRaporFinalization(year, sem, classId)
 ]);
 if (myToken !== activeLoadToken) return;
-const studentArr = DB.toArray(students).sort((a, b) => a.name.localeCompare(b.name));
+const isFinalizedLocked = Boolean(finalization && finalization.finalized) && !isAdminOrCurr;
+const isInputLocked = isReadOnly || isFinalizedLocked;
+const studentArr = DB.toArray(students).filter(s => AppConfig.isActiveStudent(s)).sort((a, b) => a.name.localeCompare(b.name));
 if (!studentArr.length) {
 loadedContext = null;
 isDirty = false;
@@ -923,17 +966,18 @@ let currentChapters = Array.isArray(rawChapters) && rawChapters.length ? rawChap
 { chapterNo: 2, title: 'Bab 2', cp: 'Mampu menyelesaikan latihan dan penerapan materi bab 2 secara mandiri' }
 ];
 const grades = {};
-for (const s of studentArr) {
+await Promise.all(studentArr.map(async (s) => {
 const studentGrades = await DB.getAcademicGrades(year, sem, s.id);
 if (myToken !== activeLoadToken) return;
 grades[s.id] = studentGrades[subjectId] || {};
-}
+}));
+if (myToken !== activeLoadToken) return;
 loadedContext = {
 classId,
 subjectId,
 sem,
 year,
-isReadOnly,
+isReadOnly: isInputLocked,
 className: cls?.name || classId,
 subjectName: subObj?.name || subjectId
 };
@@ -1000,39 +1044,33 @@ const bestBadge = card.querySelector('.ac-best-badge');
 const chScores = [];
 chScoreInputs.forEach(inp => {
 const chNo = Number(inp.getAttribute('data-chno'));
-const v = Number(inp.value);
-if (inp.value && Number.isFinite(v) && v >= 75) {
-chScores.push({ chapterNo: chNo, score: v });
+const rawVal = String(inp.value ?? '').trim();
+if (rawVal === '') return;
+const v = Number(rawVal);
+if (Number.isFinite(v) && v >= 0 && v <= 100) {
+const foundCh = currentChapters.find(c => c.chapterNo === chNo);
+chScores.push({
+chapterNo: chNo,
+score: v,
+title: foundCh?.title || `Bab ${chNo}`,
+cp: foundCh?.cp || ''
+});
 }
 });
-let phAvg = null;
-let bestCh = null;
-if (chScores.length) {
-phAvg = Math.round(chScores.reduce((acc, c) => acc + c.score, 0) / chScores.length);
-chScores.sort((a, b) => b.score - a.score);
-const foundCh = currentChapters.find(c => c.chapterNo === chScores[0].chapterNo);
-bestCh = {
-chapterNo: chScores[0].chapterNo,
-score: chScores[0].score,
-title: foundCh?.title || `Bab ${chScores[0].chapterNo}`,
-cp: foundCh?.cp || ''
-};
-}
-if (phAvgInp) phAvgInp.value = phAvg || '';
+const stsValRaw = sem === 1 ? sts1Inp?.value : sts2Inp?.value;
+const sasValRaw = sem === 1 ? sasInp?.value : satInp?.value;
+const summary = AppConfig.calculateGradeSummary(chScores, stsValRaw, sasValRaw, null, null, { sem, minScore: 0 });
+if (phAvgInp) phAvgInp.value = summary.ph !== null ? summary.ph : '';
 if (bestBadge) {
-bestBadge.innerHTML = bestCh ? `<i class="ph ph-trend-up"></i> Terbaik: ${AppConfig.escapeHtml(bestCh.title)} (${bestCh.score})` : '<i class="ph ph-trend-up"></i> Belum diisi';
+bestBadge.innerHTML = summary.bestChapter
+? `<i class="ph ph-trend-up"></i> Terbaik: ${AppConfig.escapeHtml(summary.bestChapter.title)} (${summary.bestChapter.score})`
+: '<i class="ph ph-trend-up"></i> Belum diisi';
 }
-const sts1Val = Number(sts1Inp?.value);
-const sasVal = Number(sasInp?.value);
-const sts2Val = Number(sts2Inp?.value);
-const satVal = Number(satInp?.value);
-const examValues = sem === 1 ? [phAvg, sts1Val, sasVal] : [phAvg, sts2Val, satVal];
-const validExams = examValues.filter(v => Number.isFinite(v) && v >= 75);
-if (validExams.length && scoreInp && !scoreInp.disabled && !preserveFinalScore) {
-scoreInp.value = Math.round(validExams.reduce((a, b) => a + b, 0) / validExams.length);
+if (scoreInp && !scoreInp.disabled && !preserveFinalScore) {
+scoreInp.value = summary.finalScore !== null ? summary.finalScore : '';
 }
-if (bestCh && compText && !compText.disabled && !preserveCompText && (!compText.value.trim() || compText.value.startsWith('Menunjukkan penguasaan'))) {
-compText.value = bestCh.cp ? `Menunjukkan penguasaan materi yang sangat baik dalam ${bestCh.cp}.` : `Menunjukkan penguasaan materi yang sangat baik pada ${bestCh.title}.`;
+if (summary.bestChapter && compText && !compText.disabled && !preserveCompText && (!compText.value.trim() || compText.value.startsWith('Menunjukkan penguasaan') || compText.value.startsWith('Perlu pendampingan'))) {
+compText.value = summary.defaultCp;
 }
 };
 const contextBannerHtml = `
@@ -1045,8 +1083,8 @@ const contextBannerHtml = `
 </div>
 </div>
 <div class="academic-context-badges">
-<span id="ac-dirty-badge" class="badge ${isReadOnly ? 'badge-warning' : (isDirty ? 'badge-warning' : 'badge-success')}">
-<i class="ph ${isReadOnly ? 'ph-lock' : (isDirty ? 'ph-warning-circle' : 'ph-check-circle')}"></i> ${isReadOnly ? 'Read-Only Wali Kelas' : (isDirty ? 'Perubahan Belum Disimpan' : 'Tersimpan')}
+<span id="ac-dirty-badge" class="badge ${isInputLocked ? 'badge-warning' : (isDirty ? 'badge-warning' : 'badge-success')}">
+<i class="ph ${isInputLocked ? 'ph-lock' : (isDirty ? 'ph-warning-circle' : 'ph-check-circle')}"></i> ${isFinalizedLocked ? 'Terkunci (Finalisasi Rapor)' : (isReadOnly ? 'Read-Only Wali Kelas' : (isDirty ? 'Perubahan Belum Disimpan' : 'Tersimpan'))}
 </span>
 </div>
 </div>
@@ -1076,7 +1114,7 @@ chManageHtml = `
 <div class="card section-block" style="margin-bottom:14px; border-left:4px solid var(--primary,#2563eb);">
 <div class="card-header mk-header" style="padding:10px 14px;">
 <h4 style="margin:0;font-size:13.5px;"><i class="ph ph-list-numbers"></i> Bab & Capaian Pembelajaran (CP/TP) yang Diujikan</h4>
-<button type="button" class="btn btn-xs btn-outline" id="btn-add-chapter"><i class="ph ph-plus"></i> Tambah Bab</button>
+<button type="button" class="btn btn-xs btn-outline" id="btn-add-chapter" ${isInputLocked ? 'disabled' : ''}><i class="ph ph-plus"></i> Tambah Bab</button>
 </div>
 <div class="card-body" style="padding:12px 14px;">
 <p class="text-muted" style="font-size:12px; margin:0 0 10px 0;">Input judul bab dan kalimat Capaian Pembelajaran (CP/TP). Nilai per bab akan ditampilkan pada laporan wali kelas dan orang tua murid. CP pada bab bernilai terbaik otomatis disarankan sebagai deskripsi rapor.</p>
@@ -1084,9 +1122,9 @@ chManageHtml = `
 ${currentChapters.map((ch, idx) => `
 <div class="chapter-config-row" data-idx="${idx}" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; background:var(--bg-subtle,#f8fafc); padding:8px 10px; border-radius:8px; border:1px solid var(--border-color,#e2e8f0);">
 <strong style="font-size:12px; min-width:55px;">Bab ${ch.chapterNo}:</strong>
-<input type="text" class="ch-title-inp" data-idx="${idx}" value="${AppConfig.escapeHtml(ch.title || '')}" placeholder="Judul / Materi Bab" style="flex:1; min-width:140px; font-size:12px; padding:4px 8px; border-radius:6px; border:1px solid var(--border-color);">
-<input type="text" class="ch-cp-inp" data-idx="${idx}" value="${AppConfig.escapeHtml(ch.cp || '')}" placeholder="Deskripsi Capaian Pembelajaran (CP/TP)" style="flex:2; min-width:200px; font-size:12px; padding:4px 8px; border-radius:6px; border:1px solid var(--border-color);">
-${currentChapters.length > 1 ? `<button type="button" class="btn-icon btn-remove-ch" data-idx="${idx}" style="color:var(--danger,#ef4444);"><i class="ph ph-trash"></i></button>` : ''}
+<input type="text" class="ch-title-inp" data-idx="${idx}" value="${AppConfig.escapeHtml(ch.title || '')}" placeholder="Judul / Materi Bab" ${isInputLocked ? 'disabled' : ''} style="flex:1; min-width:140px; font-size:12px; padding:4px 8px; border-radius:6px; border:1px solid var(--border-color);">
+<input type="text" class="ch-cp-inp" data-idx="${idx}" value="${AppConfig.escapeHtml(ch.cp || '')}" placeholder="Deskripsi Capaian Pembelajaran (CP/TP)" ${isInputLocked ? 'disabled' : ''} style="flex:2; min-width:200px; font-size:12px; padding:4px 8px; border-radius:6px; border:1px solid var(--border-color);">
+${currentChapters.length > 1 && !isInputLocked ? `<button type="button" class="btn-icon btn-remove-ch" data-idx="${idx}" style="color:var(--danger,#ef4444);"><i class="ph ph-trash"></i></button>` : ''}
 </div>
 `).join('')}
 </div>
@@ -1120,36 +1158,28 @@ const g = grades[s.id] || {};
 const existingStudentChapters = g.chapters || [];
 const chInputs = currentChapters.map((ch) => {
 const chScoreObj = existingStudentChapters.find(sc => sc.chapterNo === ch.chapterNo);
-const val = chScoreObj ? chScoreObj.score : (ch.chapterNo === 1 && g.ph ? g.ph : '');
+const val = chScoreObj && chScoreObj.score !== undefined && chScoreObj.score !== null && chScoreObj.score !== '' ? chScoreObj.score : (ch.chapterNo === 1 && g.ph !== undefined && g.ph !== null && g.ph !== '' ? g.ph : '');
 return `
 <div class="form-group" style="margin-bottom:0; min-width:85px; flex:1;">
 <label style="font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${AppConfig.escapeHtml(ch.title || 'Bab ' + ch.chapterNo)}">${AppConfig.escapeHtml(ch.title || 'Bab ' + ch.chapterNo)}</label>
-<input type="number" class="ac-ch-score" data-stu="${s.id}" data-chno="${ch.chapterNo}" value="${val || ''}" placeholder="75-100" min="75" max="100" ${isReadOnly ? 'disabled' : ''}>
+<input type="number" class="ac-ch-score" data-stu="${s.id}" data-chno="${ch.chapterNo}" value="${val !== '' ? val : ''}" placeholder="0-100" min="0" max="100" ${isInputLocked ? 'disabled' : ''}>
 </div>
 `;
 }).join('');
-const validChScores = currentChapters.map(ch => {
-const found = existingStudentChapters.find(sc => sc.chapterNo === ch.chapterNo);
-return found && Number.isFinite(Number(found.score)) && Number(found.score) >= 75 ? Number(found.score) : null;
-}).filter(v => v !== null);
-const computedPh = validChScores.length ? Math.round(validChScores.reduce((a, b) => a + b, 0) / validChScores.length) : (g.ph || '');
-let bestChText = 'Belum diisi';
-if (validChScores.length) {
-let maxScore = -1;
-let maxCh = null;
-currentChapters.forEach(ch => {
-const found = existingStudentChapters.find(sc => sc.chapterNo === ch.chapterNo);
-const scoreNum = found ? Number(found.score) : null;
-if (Number.isFinite(scoreNum) && scoreNum > maxScore) {
-maxScore = scoreNum;
-maxCh = ch;
-}
-});
-if (maxCh) {
-bestChText = `${maxCh.title || 'Bab ' + maxCh.chapterNo} (${maxScore})`;
-}
-}
-const defaultCpText = g.competency || (bestChText !== 'Belum diisi' ? `Menunjukkan penguasaan sangat baik pada materi ${bestChText}.` : 'Menunjukkan penguasaan materi yang baik.');
+const initSummary = AppConfig.calculateGradeSummary(
+existingStudentChapters.map(sc => {
+const chMeta = currentChapters.find(c => c.chapterNo === sc.chapterNo);
+return { ...sc, title: sc.title || chMeta?.title || `Bab ${sc.chapterNo}`, cp: sc.cp || chMeta?.cp || '' };
+}),
+sem === 1 ? g.sts1 : g.sts2,
+sem === 1 ? g.sas : g.sat,
+null,
+null,
+{ sem, minScore: 0 }
+);
+const computedPh = initSummary.ph !== null ? initSummary.ph : (g.ph !== undefined && g.ph !== null && g.ph !== '' ? g.ph : '');
+const bestChText = initSummary.bestChapter ? `${initSummary.bestChapter.title || 'Bab ' + initSummary.bestChapter.chapterNo} (${initSummary.bestChapter.score})` : 'Belum diisi';
+const defaultCpText = g.competency || initSummary.defaultCp || '';
 return `
 <div class="card section-block stu-grade-card" data-stu="${s.id}" style="margin-bottom:12px; padding:12px;">
 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:6px;">
@@ -1165,7 +1195,7 @@ return `
 ${chInputs}
 <div class="form-group" style="margin-bottom:0; min-width:85px;">
 <label style="font-size:11px; font-weight:700; color:var(--primary);">Rata-rata PH</label>
-<input type="number" class="ac-ph-avg" data-stu="${s.id}" value="${computedPh || ''}" placeholder="PH" readonly style="background:var(--bg-subtle,#f1f5f9); font-weight:700;">
+<input type="number" class="ac-ph-avg" data-stu="${s.id}" value="${computedPh !== '' ? computedPh : ''}" placeholder="PH" readonly style="background:var(--bg-subtle,#f1f5f9); font-weight:700;">
 </div>
 </div>
 </div>
@@ -1173,43 +1203,49 @@ ${chInputs}
 ${sem === 1 ? `
 <div class="form-group" style="margin-bottom:0;">
 <label style="font-size:11px;">STS 1 (Ganjil)</label>
-<input type="number" class="ac-sts1" data-stu="${s.id}" value="${g.sts1 || ''}" placeholder="75-100" min="75" max="100" ${isReadOnly ? 'disabled' : ''}>
+<input type="number" class="ac-sts1" data-stu="${s.id}" value="${g.sts1 !== undefined && g.sts1 !== null && g.sts1 !== '' ? g.sts1 : ''}" placeholder="0-100" min="0" max="100" ${isInputLocked ? 'disabled' : ''}>
 </div>
 <div class="form-group" style="margin-bottom:0;">
 <label style="font-size:11px;">SAS (Semester 1)</label>
-<input type="number" class="ac-sas" data-stu="${s.id}" value="${g.sas || ''}" placeholder="75-100" min="75" max="100" ${isReadOnly ? 'disabled' : ''}>
+<input type="number" class="ac-sas" data-stu="${s.id}" value="${g.sas !== undefined && g.sas !== null && g.sas !== '' ? g.sas : ''}" placeholder="0-100" min="0" max="100" ${isInputLocked ? 'disabled' : ''}>
 </div>
 <div class="form-group mb-0">
 <label class="grade-final-label">Nilai Akhir Rapor Sem 1</label>
-<input type="number" class="ac-score" data-stu="${s.id}" value="${g.score || ''}" placeholder="75-100" min="75" max="100" ${isReadOnly ? 'disabled' : ''}>
+<input type="number" class="ac-score" data-stu="${s.id}" value="${g.score !== undefined && g.score !== null && g.score !== '' ? g.score : ''}" placeholder="0-100" min="0" max="100" ${isInputLocked ? 'disabled' : ''}>
 </div>
 ` : `
 <div class="form-group" style="margin-bottom:0;">
 <label style="font-size:11px;">STS 2 (Genap)</label>
-<input type="number" class="ac-sts2" data-stu="${s.id}" value="${g.sts2 || ''}" placeholder="75-100" min="75" max="100" ${isReadOnly ? 'disabled' : ''}>
+<input type="number" class="ac-sts2" data-stu="${s.id}" value="${g.sts2 !== undefined && g.sts2 !== null && g.sts2 !== '' ? g.sts2 : ''}" placeholder="0-100" min="0" max="100" ${isInputLocked ? 'disabled' : ''}>
 </div>
 <div class="form-group" style="margin-bottom:0;">
 <label style="font-size:11px;">SAT (Akhir Tahun)</label>
-<input type="number" class="ac-sat" data-stu="${s.id}" value="${g.sat || ''}" placeholder="75-100" min="75" max="100" ${isReadOnly ? 'disabled' : ''}>
+<input type="number" class="ac-sat" data-stu="${s.id}" value="${g.sat !== undefined && g.sat !== null && g.sat !== '' ? g.sat : ''}" placeholder="0-100" min="0" max="100" ${isInputLocked ? 'disabled' : ''}>
 </div>
 <div class="form-group mb-0">
 <label class="grade-final-label">Nilai Akhir Rapor Sem 2</label>
-<input type="number" class="ac-score" data-stu="${s.id}" value="${g.score || ''}" placeholder="75-100" min="75" max="100" ${isReadOnly ? 'disabled' : ''}>
+<input type="number" class="ac-score" data-stu="${s.id}" value="${g.score !== undefined && g.score !== null && g.score !== '' ? g.score : ''}" placeholder="0-100" min="0" max="100" ${isInputLocked ? 'disabled' : ''}>
 </div>
 `}
 </div>
 <div class="form-group" style="margin-bottom:0;">
 <label style="font-size:11.5px; display:flex; justify-content:space-between; align-items:center;">
 <span><strong>Capaian Kompetensi (CP Rapor Siswa)</strong></span>
-<span class="text-muted" style="font-size:11px;">${isReadOnly ? 'Dikelola oleh Guru Pengampu (Read-Only)' : 'Otomatis dari Bab Tertinggi (Bisa Diedit)'}</span>
+<span class="text-muted" style="font-size:11px;">${isFinalizedLocked ? 'Terkunci (Finalisasi Rapor)' : (isReadOnly ? 'Dikelola oleh Guru Pengampu (Read-Only)' : 'Otomatis dari Bab Tertinggi (Bisa Diedit)')}</span>
 </label>
-<textarea class="ac-comp-text" data-stu="${s.id}" rows="2" style="width:100%; font-size:12.5px; border-radius:6px; border:1px solid var(--border-color); padding:6px 8px;" ${isReadOnly ? 'disabled' : ''}>${AppConfig.escapeHtml(defaultCpText)}</textarea>
+<textarea class="ac-comp-text" data-stu="${s.id}" rows="2" style="width:100%; font-size:12.5px; border-radius:6px; border:1px solid var(--border-color); padding:6px 8px;" ${isInputLocked ? 'disabled' : ''}>${AppConfig.escapeHtml(defaultCpText)}</textarea>
 </div>
 </div>
 `;
 }).join('');
 let bottomActionHtml = '';
-if (isReadOnly) {
+if (isFinalizedLocked) {
+bottomActionHtml = `
+<div style="background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:14px; text-align:center; margin-bottom:20px;">
+<p style="margin:0; font-size:13px; color:#92400e;"><i class="ph ph-lock"></i> Rapor kelas ini telah difinalisasi. Edit nilai dikunci (gunakan tombol Batalkan Finalisasi oleh Wali Kelas / Kurikulum jika perlu revisi).</p>
+</div>
+`;
+} else if (isReadOnly) {
 bottomActionHtml = `
 <div style="background:var(--bg-subtle,#f8fafc); border:1px solid var(--border-color,#e2e8f0); border-radius:8px; padding:14px; text-align:center; margin-bottom:20px;">
 <p style="margin:0 0 8px 0; font-size:13px; color:var(--text-muted);"><i class="ph ph-lock"></i> Nilai mata pelajaran ini bersifat Read-Only untuk Wali Kelas guna menjaga integritas data (SSOT).</p>
@@ -1229,7 +1265,7 @@ const academicExcelBarHtml = `
 </div>
 <div class="academic-excel-actions">
 <button type="button" class="btn btn-outline btn-sm" id="btn-export-academic-xls"><i class="ph ph-file-arrow-down"></i> Unduh Format Excel</button>
-${!isReadOnly ? `<button type="button" class="btn btn-primary btn-sm" id="btn-import-academic-xls"><i class="ph ph-file-arrow-up"></i> Impor Nilai Excel</button><input type="file" id="inp-import-academic-file" accept=".xlsx,.xls,.csv" class="hidden">` : ''}
+${!isInputLocked ? `<button type="button" class="btn btn-primary btn-sm" id="btn-import-academic-xls"><i class="ph ph-file-arrow-up"></i> Impor Nilai Excel</button><input type="file" id="inp-import-academic-file" accept=".xlsx,.xls,.csv" class="hidden">` : ''}
 </div>
 </div>
 `;
@@ -1323,9 +1359,10 @@ if (!currentFin && typeof NotificationService !== 'undefined') {
 const parents = await DB.getStudentsByClass(classId);
 const parentArr = DB.toArray(parents);
 parentArr.forEach(st => {
-if (st.parentUid) {
+const parentId = st.parentId || '';
+if (parentId) {
 NotificationService.send({
-recipientUid: st.parentUid,
+recipientUid: parentId,
 title: 'Rapor Digital Siswa Siap',
 message: `Rapor semester ${sem} T.A ${year} untuk ananda ${st.name} telah difinalisasi dan siap dicetak.`,
 link: '#/parent/report-card',
@@ -1370,9 +1407,11 @@ for (const card of acContainer.querySelectorAll('.stu-grade-card')) {
 const inputs = card.querySelectorAll('input[type="number"]');
 for (const inp of inputs) {
 if (inp.readOnly || inp.disabled) continue;
-const v = Number(inp.value);
-if (inp.value && (v < 75 || v > 100)) {
-alert('Skala nilai harus berada di rentang 75 sampai 100.');
+const rawStr = String(inp.value ?? '').trim();
+if (!rawStr) continue;
+const v = Number(rawStr);
+if (!Number.isFinite(v) || v < 0 || v > 100) {
+alert('Skala nilai harus berupa angka di rentang 0 sampai 100.');
 inp.focus();
 return;
 }
@@ -1383,54 +1422,65 @@ btn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Menyimpan...';
 try {
 syncChaptersFromDom();
 syncGradesFromDom();
-if (!isReadOnly) {
+if (!isInputLocked) {
 await DB.saveSubjectChapters(year, sem, classId, subjectId, currentChapters);
 }
 const promises = [];
+const roundScore = (rawVal) => {
+const s = String(rawVal ?? '').trim();
+if (s === '') return null;
+const n = Number(s);
+return Number.isFinite(n) ? Math.round(n) : null;
+};
 for (const s of studentArr) {
 const card = acContainer.querySelector(`.stu-grade-card[data-stu="${s.id}"]`);
 if (!card) continue;
 const studentChapters = [];
 card.querySelectorAll('.ac-ch-score').forEach(inp => {
 const chNo = Number(inp.getAttribute('data-chno'));
-const val = Number(inp.value);
+const rawStr = String(inp.value ?? '').trim();
+if (rawStr === '') return;
+const val = Number(rawStr);
 const chObj = currentChapters.find(c => c.chapterNo === chNo);
-if (inp.value && Number.isFinite(val)) {
+if (Number.isFinite(val)) {
 studentChapters.push({
 chapterNo: chNo,
 title: chObj?.title || `Bab ${chNo}`,
 cp: chObj?.cp || '',
-score: val
+score: Math.round(val)
 });
 }
 });
-const phVal = card.querySelector('.ac-ph-avg')?.value;
-const sts1Val = card.querySelector('.ac-sts1')?.value;
-const sasVal = card.querySelector('.ac-sas')?.value;
-const sts2Val = card.querySelector('.ac-sts2')?.value;
-const satVal = card.querySelector('.ac-sat')?.value;
-const scoreVal = card.querySelector('.ac-score')?.value;
-const compVal = card.querySelector('.ac-comp-text')?.value.trim();
+const phVal = roundScore(card.querySelector('.ac-ph-avg')?.value);
+const sts1Val = roundScore(card.querySelector('.ac-sts1')?.value);
+const sasVal = roundScore(card.querySelector('.ac-sas')?.value);
+const sts2Val = roundScore(card.querySelector('.ac-sts2')?.value);
+const satVal = roundScore(card.querySelector('.ac-sat')?.value);
+const scoreVal = roundScore(card.querySelector('.ac-score')?.value);
+const compVal = card.querySelector('.ac-comp-text')?.value.trim() || '';
 let bestCh = null;
 if (studentChapters.length) {
 const sorted = [...studentChapters].sort((a, b) => b.score - a.score);
 bestCh = sorted[0];
 }
-if (scoreVal || phVal || sts1Val || sasVal || sts2Val || satVal || compVal || studentChapters.length) {
+const hasAnyValue = [scoreVal, phVal, sts1Val, sasVal, sts2Val, satVal].some(v => v !== null) || Boolean(compVal) || studentChapters.length > 0;
+if (hasAnyValue) {
 promises.push(DB.saveAcademicGrade(year, sem, s.id, subjectId, {
 chapters: studentChapters,
-ph: phVal ? parseInt(phVal) : null,
+ph: phVal,
 bestChapter: bestCh,
-sts1: sts1Val ? parseInt(sts1Val) : null,
-sas: sasVal ? parseInt(sasVal) : null,
-sts2: sts2Val ? parseInt(sts2Val) : null,
-sat: satVal ? parseInt(satVal) : null,
-score: scoreVal ? parseInt(scoreVal) : null,
+sts1: sts1Val,
+sas: sasVal,
+sts2: sts2Val,
+sat: satVal,
+score: scoreVal,
 competency: compVal,
 descPositive: compVal,
 updatedBy: uid,
 updatedByRole: isReadOnly ? 'WALI_KELAS' : 'GURU_MAPEL'
-}));
+}, { classId }));
+} else if (grades[s.id] && Object.keys(grades[s.id]).length) {
+promises.push(DB.saveAcademicGrade(year, sem, s.id, subjectId, {}, { clear: true, classId }));
 }
 }
 await Promise.all(promises);
@@ -1548,6 +1598,12 @@ if (!rows.length) {
 alert('File Excel kosong atau format tidak sesuai.');
 return;
 }
+const sampleKeys = Object.keys(rows[0] || {}).map((k) => k.toUpperCase().replace(/\s+/g, '_'));
+const hasSem1Cols = sampleKeys.some((k) => k === 'STS_1' || k === 'SAS_1');
+const hasSem2Cols = sampleKeys.some((k) => k === 'STS_2' || k === 'SAT_2');
+if ((sem === 1 && hasSem2Cols && !hasSem1Cols) || (sem === 2 && hasSem1Cols && !hasSem2Cols)) {
+if (!confirm(`Perhatian: Berkas Excel tampak berasal dari Semester ${hasSem1Cols ? '1' : '2'}, sedangkan Anda sedang membuka Semester ${sem}. Tetap lanjutkan impor?`)) return;
+}
 let successCount = 0;
 let skippedCount = 0;
 const invalidScores = [];
@@ -1570,9 +1626,9 @@ const upper = k.toUpperCase().replace(/\s+/g, '_');
 return upper.startsWith(`BAB_${ch.chapterNo}`) || upper.startsWith(`BAB${ch.chapterNo}`);
 });
 if (matchingKey && row[matchingKey] !== '') {
-const val = parseInt(row[matchingKey], 10);
-if (!Number.isNaN(val)) {
-if (val < 75 || val > 100) {
+const val = Math.round(Number(row[matchingKey]));
+if (Number.isFinite(val)) {
+if (val < 0 || val > 100) {
 invalidScores.push(`${student.name} (Bab ${ch.chapterNo}: ${val})`);
 } else {
 chScoreInp.value = val;
@@ -1584,9 +1640,9 @@ const stsKey = Object.keys(row).find((k) => {
 const upper = k.toUpperCase().replace(/\s+/g, '_');
 return upper.startsWith('STS') || upper === 'PTS';
 });
-const stsVal = stsKey && row[stsKey] !== '' ? parseInt(row[stsKey], 10) : NaN;
-if (!Number.isNaN(stsVal)) {
-if (stsVal < 75 || stsVal > 100) {
+const stsVal = stsKey && row[stsKey] !== '' ? Math.round(Number(row[stsKey])) : NaN;
+if (Number.isFinite(stsVal)) {
+if (stsVal < 0 || stsVal > 100) {
 invalidScores.push(`${student.name} (STS: ${stsVal})`);
 } else {
 const inp = sem === 1 ? card.querySelector('.ac-sts1') : card.querySelector('.ac-sts2');
@@ -1597,9 +1653,9 @@ const sasKey = Object.keys(row).find((k) => {
 const upper = k.toUpperCase().replace(/\s+/g, '_');
 return upper.startsWith('SAS') || upper.startsWith('SAT') || upper === 'PAS' || upper === 'PAT';
 });
-const sasVal = sasKey && row[sasKey] !== '' ? parseInt(row[sasKey], 10) : NaN;
-if (!Number.isNaN(sasVal)) {
-if (sasVal < 75 || sasVal > 100) {
+const sasVal = sasKey && row[sasKey] !== '' ? Math.round(Number(row[sasKey])) : NaN;
+if (Number.isFinite(sasVal)) {
+if (sasVal < 0 || sasVal > 100) {
 invalidScores.push(`${student.name} (SAS/SAT: ${sasVal})`);
 } else {
 const inp = sem === 1 ? card.querySelector('.ac-sas') : card.querySelector('.ac-sat');
@@ -1610,9 +1666,9 @@ const naKey = Object.keys(row).find((k) => {
 const upper = k.toUpperCase().replace(/\s+/g, '_');
 return upper === 'NILAI_AKHIR' || upper === 'NA' || upper === 'SCORE';
 });
-const naVal = naKey && row[naKey] !== '' ? parseInt(row[naKey], 10) : NaN;
-if (!Number.isNaN(naVal)) {
-if (naVal < 75 || naVal > 100) {
+const naVal = naKey && row[naKey] !== '' ? Math.round(Number(row[naKey])) : NaN;
+if (Number.isFinite(naVal)) {
+if (naVal < 0 || naVal > 100) {
 invalidScores.push(`${student.name} (Nilai Akhir: ${naVal})`);
 } else {
 const inp = card.querySelector('.ac-score');
@@ -1636,7 +1692,7 @@ successCount++;
 if (successCount > 0) markDirty(true);
 let msg = `Berhasil mengimpor nilai untuk ${successCount} siswa dari file Excel.`;
 if (skippedCount > 0) msg += `\n(${skippedCount} baris diabaikan karena identitas siswa tidak cocok).`;
-if (invalidScores.length > 0) msg += `\n\nPerhatian: Ada ${invalidScores.length} nilai di luar rentang 75-100 yang diabaikan:\n- ${invalidScores.slice(0, 5).join('\n- ')}${invalidScores.length > 5 ? '\n...dan lainnya' : ''}`;
+if (invalidScores.length > 0) msg += `\n\nPerhatian: Ada ${invalidScores.length} nilai di luar rentang 0-100 yang diabaikan:\n- ${invalidScores.slice(0, 5).join('\n- ')}${invalidScores.length > 5 ? '\n...dan lainnya' : ''}`;
 msg += '\n\nNilai telah terisi pada form. Simpan sekarang ke database?';
 if (confirm(msg)) {
 const btnSave = document.getElementById('btn-save-academic');
@@ -1727,20 +1783,41 @@ container.innerHTML = `<div class="card"><p class="text-muted">Fitur ini khusus 
 return;
 }
 const classOpts = classArr.map(c => `<option value="${c.id}">${AppConfig.escapeHtml(c.name)}</option>`).join('');
+const addHashQuery = window.location.hash.includes('?') ? window.location.hash.split('?')[1] : '';
+const addParams = new URLSearchParams(addHashQuery);
+const preAddCls = addParams.get('classId') || '';
+let activeAddSem = AppConfig.normalizeSemesterCode ? AppConfig.normalizeSemesterCode(settings?.currentSemester || '1') : (String(settings?.currentSemester || '1') === '2' ? '2' : '1');
 container.innerHTML = `
 <div class="card" style="margin-bottom:20px">
-<div class="form-group" style="margin-bottom:0">
+<div class="inline-form">
+<div class="form-group filter-group-wide" style="margin-bottom:0">
 <label>Pilih Kelas</label>
 <select id="add-class">
 <option value="">— Pilih Kelas —</option>
 ${classOpts}
 </select>
 </div>
+<div class="form-group filter-group-compact" style="margin-bottom:0">
+<label>Semester</label>
+<select id="add-semester">
+<option value="1" ${activeAddSem === '1' ? 'selected' : ''}>Semester 1 (Ganjil)</option>
+<option value="2" ${activeAddSem === '2' ? 'selected' : ''}>Semester 2 (Genap)</option>
+</select>
+</div>
+</div>
 </div>
 <div id="add-student-container"></div>
 <div id="add-form-container"></div>
 `;
 const addClsEl = document.getElementById('add-class');
+const addSemEl = document.getElementById('add-semester');
+if (addSemEl) {
+addSemEl.onchange = () => {
+activeAddSem = addSemEl.value;
+const stuEl = document.getElementById('add-student');
+if (stuEl && stuEl.value) stuEl.dispatchEvent(new Event('change'));
+};
+}
 addClsEl.onchange = async (e) => {
 const classId = e.target.value;
 const stuContainer = document.getElementById('add-student-container');
@@ -1752,7 +1829,7 @@ return;
 }
 stuContainer.innerHTML = '<div class="loader" style="margin: 20px auto"></div>';
 const students = await DB.getStudentsByClass(classId);
-const studentArr = DB.toArray(students).sort((a, b) => a.name.localeCompare(b.name));
+const studentArr = DB.toArray(students).filter(s => AppConfig.isActiveStudent(s)).sort((a, b) => a.name.localeCompare(b.name));
 if (!studentArr.length) {
 stuContainer.innerHTML = `<div class="card"><p class="text-muted">Belum ada siswa di kelas ini.</p></div>`;
 return;
@@ -1777,15 +1854,27 @@ return;
 }
 formContainer.innerHTML = '<div class="loader" style="margin: 20px auto"></div>';
 const year = settings.currentAcademicYear;
-const sem = settings.currentSemester;
-const [cocu, stuEks, att, note, snapAch, p5Projects] = await Promise.all([
+const sem = activeAddSem;
+const isAdminOrCurrAdd = DB._currentUserIsAdmin() || Auth.hasRole(AppConfig.ROLES.CURRICULUM) || Auth.hasUnit('WAKA_KURIKULUM') || Auth.hasUnit('STAF_KURIKULUM');
+const [cocu, stuEks, att, note, snapAch, p5Projects, finStatus] = await Promise.all([
 DB.getCocurricular(year, sem, studentId),
 DB.getStudentExtracurriculars(year, sem, studentId),
 DB.getAttendance(year, sem, studentId),
 DB.getTeacherNote(year, sem, studentId),
 db.ref('student_affairs/achievements').orderByChild('studentId').equalTo(studentId).once('value'),
-DB.getCocurricularProjects()
+DB.getCocurricularProjects(),
+DB.getRaporFinalization(year, sem, classId)
 ]);
+const isAddLocked = Boolean(finStatus?.finalized) && !isAdminOrCurrAdd;
+const initialEksSnapshot = {};
+eksArr.forEach(e => {
+const saved = (stuEks && stuEks[e.id]) || null;
+initialEksSnapshot[e.id] = {
+checked: Boolean((e.students && e.students[studentId]) || saved),
+score: saved?.score || '',
+short: saved?.shortDescription || AppConfig.extractEkstraShortDesc(saved?.description || saved?.desc || '')
+};
+});
 const achList = [];
 snapAch.forEach(c => { achList.push({ id: c.key, ...c.val() }); });
 const currentCls = classes[classId];
@@ -1846,19 +1935,22 @@ ${activeP5.narrativeTemplate ? `
 ${eksArr.length ? eksList : '<p class="text-muted">Belum ada master ekstrakurikuler.</p>'}
 </div>
 <div class="card" style="margin-bottom:20px">
-<h3 class="card-title" style="margin-bottom:16px">Ketidakhadiran (Hari)</h3>
+<div class="card-header" style="padding:0 0 12px 0; margin-bottom:14px;">
+<h3 class="card-title" style="margin:0">Ketidakhadiran (Hari)</h3>
+<button type="button" class="btn btn-outline btn-xs" id="btn-auto-rekap-att" ${isAddLocked ? 'disabled' : ''}><i class="ph ph-arrows-clockwise"></i> Auto-Rekap Presensi Harian</button>
+</div>
 <div style="display:flex; gap:12px; flex-wrap:wrap">
 <div class="form-group" style="flex:1; min-width:80px">
 <label>Sakit</label>
-<input type="number" id="add-sakit" value="${att ? (att.sakit || 0) : 0}" min="0">
+<input type="number" id="add-sakit" value="${att ? (att.sakit || 0) : 0}" min="0" ${isAddLocked ? 'disabled' : ''}>
 </div>
 <div class="form-group" style="flex:1; min-width:80px">
 <label>Izin</label>
-<input type="number" id="add-izin" value="${att ? (att.izin || 0) : 0}" min="0">
+<input type="number" id="add-izin" value="${att ? (att.izin || 0) : 0}" min="0" ${isAddLocked ? 'disabled' : ''}>
 </div>
 <div class="form-group" style="flex:1; min-width:80px">
 <label>Tanpa Keterangan</label>
-<input type="number" id="add-alpa" value="${att ? (att.alpa || 0) : 0}" min="0">
+<input type="number" id="add-alpa" value="${att ? (att.alpa || 0) : 0}" min="0" ${isAddLocked ? 'disabled' : ''}>
 </div>
 </div>
 </div>
@@ -1870,18 +1962,43 @@ ${achList.length ? `
 <ul style="margin:0 0 8px 16px; padding:0">
 ${achList.map(a => `<li><strong>${AppConfig.escapeHtml(a.title || a.competition || 'Prestasi')}</strong> — Juara ${AppConfig.escapeHtml(a.rank || '-')} (${AppConfig.escapeHtml(a.level || '-')})</li>`).join('')}
 </ul>
-<button type="button" class="btn btn-sm btn-outline" id="btn-copy-ach"><i class="ph ph-copy"></i> Sisipkan ke Catatan Rapor</button>
+<button type="button" class="btn btn-sm btn-outline" id="btn-copy-ach" ${isAddLocked ? 'disabled' : ''}><i class="ph ph-copy"></i> Sisipkan ke Catatan Rapor</button>
 </div>
 ` : '<p class="text-muted" style="margin:0">Belum ada catatan prestasi dari Kesiswaan untuk siswa ini.</p>'}
 </div>
 <div class="card" style="margin-bottom:20px">
-<h3 class="card-title" style="margin-bottom:16px">Catatan Wali Kelas</h3>
+<h3 class="card-title" style="margin-bottom:16px">Catatan Wali Kelas &amp; Keputusan</h3>
 <div class="form-group">
-<textarea id="add-note" rows="3" placeholder="Contoh: Ananda anak yang santun, aktif dalam ibadah berjamaah...">${note ? (note.note || '') : ''}</textarea>
+<label>Catatan Wali Kelas</label>
+<textarea id="add-note" rows="3" placeholder="Contoh: Ananda anak yang santun, aktif dalam ibadah berjamaah..." ${isAddLocked ? 'disabled' : ''}>${note ? (note.note || '') : ''}</textarea>
 </div>
+${String(sem) === '2' ? `
+<div class="form-group" style="margin-bottom:0">
+<label>Keputusan Kenaikan Kelas / Kelulusan</label>
+<input type="text" id="add-decision" value="${AppConfig.escapeHtml(note?.decision || '')}" placeholder="Contoh: Naik ke Kelas ... / Lulus" ${isAddLocked ? 'disabled' : ''}>
 </div>
-<button id="btn-save-additional" class="btn btn-primary" style="width:100%; margin-bottom:40px"><i class="ph ph-floppy-disk"></i> Simpan Data Tambahan</button>
+` : ''}
+</div>
+<button id="btn-save-additional" class="btn btn-primary" style="width:100%; margin-bottom:40px" ${isAddLocked ? 'disabled' : ''}><i class="ph ph-floppy-disk"></i> ${isAddLocked ? 'Terkunci (Rapor Sudah Difinalisasi)' : 'Simpan Data Tambahan'}</button>
 `;
+const btnAutoRekap = document.getElementById('btn-auto-rekap-att');
+if (btnAutoRekap) {
+btnAutoRekap.onclick = async () => {
+btnAutoRekap.disabled = true;
+try {
+const rekap = await DB.recalculateStudentAttendanceFromDaily(classId, year, sem);
+const mine = rekap[studentId] || { sakit: 0, izin: 0, alpa: 0 };
+document.getElementById('add-sakit').value = mine.sakit;
+document.getElementById('add-izin').value = mine.izin;
+document.getElementById('add-alpa').value = mine.alpa;
+if (typeof App !== 'undefined' && App.showToast) App.showToast('Rekap presensi harian berhasil dimuat.', 'success');
+} catch (err) {
+alert('Gagal merekap presensi harian: ' + (err.message || err));
+} finally {
+btnAutoRekap.disabled = false;
+}
+};
+}
 document.querySelectorAll('.chk-eks').forEach(chk => {
 chk.onchange = (e) => {
 const box = document.getElementById(`eks-fields-${e.target.dataset.id}`);
@@ -1922,61 +2039,78 @@ cocuEl.value = curVal + '\n' + activeP5.narrativeTemplate;
 }
 document.getElementById('btn-save-additional').onclick = async (e) => {
 const btn = e.target;
-btn.disabled = true;
-btn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Menyimpan...';
 const cocuDesc = document.getElementById('add-cocu').value.trim();
 const noteDesc = document.getElementById('add-note').value.trim();
-const sakit = document.getElementById('add-sakit').value;
-const izin = document.getElementById('add-izin').value;
-const alpa = document.getElementById('add-alpa').value;
+const decisionVal = document.getElementById('add-decision')?.value.trim() || '';
+const sakit = Math.max(0, parseInt(document.getElementById('add-sakit').value, 10) || 0);
+const izin = Math.max(0, parseInt(document.getElementById('add-izin').value, 10) || 0);
+const alpa = Math.max(0, parseInt(document.getElementById('add-alpa').value, 10) || 0);
+const eksOps = [];
+for (const chk of document.querySelectorAll('.chk-eks')) {
+const id = chk.dataset.id;
+const eksObj = eksArr.find(x => x.id === id);
+const snap = initialEksSnapshot[id] || { checked: false, score: '', short: '' };
+const score = (document.getElementById(`score-eks-${id}`)?.value || '').trim();
+const shortDesc = (document.getElementById(`short-eks-${id}`)?.value || '').trim();
+if (chk.checked) {
+if (!score && shortDesc) {
+alert(`Pilih predikat (A/B/C/D) untuk ekstrakurikuler ${eksObj?.name || id} sebelum menyimpan.`);
+return;
+}
+const changed = !snap.checked || score !== snap.score || shortDesc !== snap.short;
+if (changed && (score || shortDesc)) {
+const desc = AppConfig.formatEkstraDescription(score, shortDesc, eksObj?.name || '');
+eksOps.push({ type: 'save', id, score, shortDesc, desc });
+}
+} else if (snap.checked && !(eksObj?.students && eksObj.students[studentId])) {
+eksOps.push({ type: 'delete', id });
+}
+}
+btn.disabled = true;
+btn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Menyimpan...';
 const pCocu = DB.saveCocurricular(year, sem, studentId, {
 description: cocuDesc,
 updatedBy: Auth.currentUser.uid
 });
 const pNote = DB.saveTeacherNote(year, sem, studentId, {
 note: noteDesc,
+decision: decisionVal,
 updatedBy: Auth.currentUser.uid
 });
 const pAtt = DB.saveAttendance(year, sem, studentId, {
-sakit: parseInt(sakit) || 0,
-izin: parseInt(izin) || 0,
-alpa: parseInt(alpa) || 0,
+sakit,
+izin,
+alpa,
 updatedBy: Auth.currentUser.uid
 });
-const pEks = [];
-document.querySelectorAll('.chk-eks').forEach(chk => {
-const id = chk.dataset.id;
-const eksObj = eksArr.find(x => x.id === id);
-if (chk.checked) {
-const score = (document.getElementById(`score-eks-${id}`)?.value || '').trim();
-const shortDesc = (document.getElementById(`short-eks-${id}`)?.value || '').trim();
-const desc = AppConfig.formatEkstraDescription(score, shortDesc, eksObj?.name || '');
-pEks.push(DB.saveStudentExtracurricular(year, sem, studentId, id, {
-score,
-shortDescription: shortDesc,
-description: desc,
-updatedBy: Auth.currentUser.uid
-}));
-} else {
-pEks.push(DB.deleteStudentExtracurricular(year, sem, studentId, id));
-}
-});
+const pEks = eksOps.map(op => op.type === 'save'
+? DB.saveStudentExtracurricular(year, sem, studentId, op.id, { score: op.score, shortDescription: op.shortDesc, description: op.desc, updatedBy: Auth.currentUser.uid })
+: DB.deleteStudentExtracurricular(year, sem, studentId, op.id)
+);
 try {
 await Promise.all([pCocu, pNote, pAtt, ...pEks]);
+eksOps.forEach(op => {
+initialEksSnapshot[op.id] = op.type === 'save'
+? { checked: true, score: op.score, short: op.shortDesc }
+: { checked: false, score: '', short: '' };
+});
 btn.innerHTML = '<i class="ph ph-check"></i> Tersimpan';
 setTimeout(() => {
 btn.disabled = false;
 btn.innerHTML = '<i class="ph ph-floppy-disk"></i> Simpan Data Tambahan';
 }, 2000);
 } catch (err) {
-alert('Gagal menyimpan data.');
+alert('Gagal menyimpan data: ' + (err.message || err));
 btn.disabled = false;
 btn.innerHTML = '<i class="ph ph-floppy-disk"></i> Simpan Data Tambahan';
 }
 };
 };
 };
-if (classArr.length === 1) {
+if (preAddCls && classArr.some(c => c.id === preAddCls)) {
+addClsEl.value = preAddCls;
+addClsEl.dispatchEvent(new Event('change'));
+} else if (classArr.length === 1) {
 addClsEl.value = classArr[0].id;
 addClsEl.dispatchEvent(new Event('change'));
 }
@@ -2008,7 +2142,7 @@ return `
 </div>`;
 },
 _openObsModal(studentId, studentName) {
-document.getElementById('obs-title').innerText = `Catatan — ${AppConfig.escapeHtml(studentName)}`;
+document.getElementById('obs-title').innerText = `Catatan — ${studentName}`;
 document.getElementById('obs-stu-id').value = studentId;
 document.getElementById('obs-note').value = '';
 document.getElementById('modal-obs').classList.add('active');
@@ -2073,7 +2207,7 @@ if (!eks || eks.teacherId !== Auth.currentUser.uid) {
 container.innerHTML = '<div class="card"><p class="error-text">Ekstrakurikuler tidak ditemukan atau Anda tidak memiliki akses.</p></div>';
 return;
 }
-Router.setTitle(`Nilai Ekskul: ${AppConfig.escapeHtml(eks.name)}`, 'Pilih kelas untuk menginput nilai siswa.');
+Router.setTitle(`Nilai Ekskul: ${eks.name}`, 'Pilih kelas untuk menginput nilai siswa.');
 const classArr = DB.toArray(classes);
 const classOpts = classArr.map(c => `<option value="${c.id}">${AppConfig.escapeHtml(c.name)}</option>`).join('');
 container.innerHTML = `
@@ -2099,7 +2233,7 @@ if (!classId) return;
 const eksCont = document.getElementById('eks-container');
 eksCont.innerHTML = '<div class="loader" style="margin: 20px auto"></div>';
 const students = await DB.getStudentsByClass(classId);
-const studentArr = DB.toArray(students).sort((a, b) => a.name.localeCompare(b.name));
+const studentArr = DB.toArray(students).filter(s => AppConfig.isActiveStudent(s)).sort((a, b) => a.name.localeCompare(b.name));
 if (!studentArr.length) {
 eksCont.innerHTML = `<div class="card"><p class="text-muted">Belum ada siswa di kelas ini.</p></div>`;
 return;
@@ -2107,10 +2241,10 @@ return;
 const year = settings.currentAcademicYear;
 const sem = settings.currentSemester;
 const sEksData = {};
-for (const s of studentArr) {
+await Promise.all(studentArr.map(async (s) => {
 const dt = await DB.getStudentExtracurriculars(year, sem, s.id);
 sEksData[s.id] = dt[eks.id] || { score: '', description: '' };
-}
+}));
 const rows = studentArr.map((s, idx) => {
 const g = sEksData[s.id] || {};
 const curScore = g.score || '';
@@ -2159,17 +2293,26 @@ btn.disabled = true;
 try {
 const scores = document.querySelectorAll('.input-score');
 const descs = document.querySelectorAll('.input-desc');
+const tasks = [];
 for (let i = 0; i < scores.length; i++) {
 const stu = scores[i].dataset.stu;
 const score = scores[i].value;
 const shortDesc = descs[i].value.trim();
+if (shortDesc && !score) {
+alert('Pilih predikat (A/B/C/D) untuk siswa yang sudah diisi keterangannya.');
+scores[i].focus();
+btn.innerHTML = '<i class="ph ph-floppy-disk"></i> Simpan Semua Nilai';
+btn.disabled = false;
+return;
+}
 const desc = AppConfig.formatEkstraDescription(score, shortDesc, eks.name);
-if (score || shortDesc) {
-await DB.saveStudentExtracurricular(year, sem, stu, eks.id, { score, shortDescription: shortDesc, description: desc, updatedBy: Auth.currentUser.uid });
+if (score) {
+tasks.push(DB.saveStudentExtracurricular(year, sem, stu, eks.id, { score, shortDescription: shortDesc, description: desc, updatedBy: Auth.currentUser.uid }));
 } else {
-await DB.deleteStudentExtracurricular(year, sem, stu, eks.id);
+tasks.push(DB.deleteStudentExtracurricular(year, sem, stu, eks.id));
 }
 }
+await Promise.all(tasks);
 alert('Berhasil menyimpan nilai ekstrakurikuler!');
 } catch (err) {
 alert('Gagal menyimpan: ' + err.message);
@@ -3084,7 +3227,7 @@ btnCheckout.onclick = () => handlePresensi('out');
       return;
     }
     const studentData = await DB.getStudentsByClass(classId);
-    const studentArr = DB.toArray(studentData).sort((a, b) => a.name.localeCompare(b.name));
+    const studentArr = DB.toArray(studentData).filter(s => AppConfig.isActiveStudent(s)).sort((a, b) => a.name.localeCompare(b.name));
     if (!studentArr.length) {
       container.innerHTML = '<div class="card"><p class="text-muted">Belum ada siswa di kelas ini.</p></div>';
       return;
@@ -3109,7 +3252,7 @@ btnCheckout.onclick = () => handlePresensi('out');
       return dt.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
     };
     const render = async () => {
-      Router.setTitle(`Absensi ${AppConfig.escapeHtml(cls.name)}`, activeTab === 'daily' ? dateDisplay(selectedDate) : `Rekap Bulan ${monthDisplay(selectedMonth)}`);
+      Router.setTitle(`Absensi ${cls.name}`, activeTab === 'daily' ? dateDisplay(selectedDate) : `Rekap Bulan ${monthDisplay(selectedMonth)}`);
       if (activeTab === 'daily') {
         const currentMonth = selectedDate.slice(0, 7);
         const [attData, monthlyLeaves] = await Promise.all([
@@ -3896,7 +4039,7 @@ const renderContent = (selectedEksId) => {
 activeEksId = selectedEksId;
 const currentEks = eksArr.find(x => x.id === activeEksId) || coachEkskuls[0];
 const enrolledIds = Object.keys(currentEks.students || {});
-const enrolledStudents = enrolledIds.map(id => studentMap[id]).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
+const enrolledStudents = enrolledIds.map(id => studentMap[id]).filter(s => AppConfig.isActiveStudent(s)).sort((a, b) => a.name.localeCompare(b.name));
 const history = attList.filter(a => a.ekstraId === activeEksId).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 const eksOptions = coachEkskuls.map(e => `<option value="${e.id}" ${e.id === activeEksId ? 'selected' : ''}>${AppConfig.escapeHtml(e.name)}</option>`).join('');
 const rows = history.length ? history.map((item, idx) => {
@@ -3975,7 +4118,7 @@ _ekstraAttendanceModal(currentEks, enrolledStudents, classMap) {
 const today = AppConfig.getLocalDateStr ? AppConfig.getLocalDateStr() : new Date().toISOString().slice(0, 10);
 const stuCards = enrolledStudents.length ? enrolledStudents.map(s => {
 const className = classMap[s.classId] || s.classId || '-';
-const idLabel = AppConfig.formatStudentIdentity(s.nis, s.nisn);
+const idLabel = AppConfig.formatStudentIdentity(s);
 return `
 <div class="eks-att-card" data-stu-card="${s.id}">
 <div class="eks-att-info">
@@ -4239,7 +4382,7 @@ container.appendChild(viewContainer);
 const renderGradeForm = async (selectedId) => {
 activeEks = myEks.find(e => e.id === selectedId) || myEks[0];
 const enrolledIds = Object.keys(activeEks.students || {});
-const enrolledStudents = enrolledIds.map(id => studentMap[id]).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
+const enrolledStudents = enrolledIds.map(id => studentMap[id]).filter(s => AppConfig.isActiveStudent(s)).sort((a, b) => a.name.localeCompare(b.name));
 const eksOpts = myEks.map(e => `<option value="${e.id}" ${e.id === activeEks.id ? 'selected' : ''}>${AppConfig.escapeHtml(e.name)}</option>`).join('');
 if (!enrolledStudents.length) {
 viewContainer.innerHTML = `
@@ -4354,8 +4497,15 @@ for (let i = 0; i < scores.length; i++) {
 const sid = scores[i].dataset.sid;
 const score = scores[i].value;
 const shortDescription = descs[i].value.trim();
+if (shortDescription && !score) {
+alert('Pilih predikat (A/B/C/D) untuk siswa yang sudah diisi keterangannya.');
+scores[i].focus();
+btn.disabled = false;
+btn.innerHTML = '<i class="ph ph-floppy-disk"></i> Simpan Semua Nilai E-Rapor Ekskul';
+return;
+}
 const description = AppConfig.formatEkstraDescription(score, shortDescription, activeEks.name);
-if (score || shortDescription) {
+if (score) {
 tasks.push(DB.saveStudentExtracurricular(year, sem, sid, activeEks.id, { score, shortDescription, description, updatedBy: uid }));
 } else {
 tasks.push(DB.deleteStudentExtracurricular(year, sem, sid, activeEks.id));

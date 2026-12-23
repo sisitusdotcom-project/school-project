@@ -459,3 +459,22 @@ body.certificate-mode .cert-seal-badge{width:56px!important;height:56px!importan
 body.certificate-mode .cert-seal-inner i{font-size:20px!important;}
 body.certificate-mode .cert-seal-inner span{font-size:5.8px!important;}
 }
+@page certLandscape{size:A4 landscape;margin:0;}
+body.certificate-mode{page:certLandscape;}
+.print-col-no{width:6%;}
+.print-col-sub{width:26%;}
+.print-col-score{width:9%;}
+.print-col-pred{width:8%;}
+.print-col-cp{width:51%;}
+.print-col-eks-pred{width:12%;}
+.print-col-eks-desc{width:54%;}
+.print-col-char-aspect{width:32%;}
+.print-col-char-desc{width:50%;}
+.print-col-id-label{width:15%;}
+.print-col-id-val{width:35%;}
+.print-col-att-label{width:60%;}
+.print-group-num{vertical-align:top;padding-top:6px;}
+.print-decision-box{margin-top:8px;padding:6px 8px;border:1px solid #000;font-size:9pt;}
+.print-locked-notice{max-width:560px;margin:40px auto;background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:24px;text-align:center;font-family:Arial,sans-serif;}
+.print-locked-notice h2{margin:0 0 8px 0;font-size:16px;color:#b45309;}
+.print-locked-notice p{margin:0 0 16px 0;font-size:13px;color:#475569;line-height:1.5;}

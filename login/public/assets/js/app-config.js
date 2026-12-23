@@ -487,6 +487,9 @@
     const DEFAULT_SETTINGS = Object.freeze({
         currentAcademicYear: '2026/2027',
         currentSemester: '1',
+        reportDate: '',
+        kepsekName: '',
+        kepsekNbm: '',
         defaultUniforms: Object.freeze({
             'Senin': 'Putih - Merah (Upacara)',
             'Selasa': 'Batik Muhammadiyah - Putih',
@@ -538,7 +541,7 @@
         const source = rawSettings || {};
         const attendanceRules = source.attendanceRules || {};
         const currentAcademicYear = source.currentAcademicYear || source.academicYear || DEFAULT_SETTINGS.currentAcademicYear;
-        const currentSemester = source.currentSemester || (source.semester === 'Genap' || source.semester === '2' ? '2' : '1');
+        const currentSemester = S.normalizeSemesterCode ? S.normalizeSemesterCode(source.currentSemester || source.semester || '1') : (String(source.currentSemester || '') === '2' || source.semester === 'Genap' ? '2' : '1');
         const semesterName = currentSemester === '2' ? 'Genap' : 'Ganjil';
         const hasSchedules = attendanceRules.schedules && typeof attendanceRules.schedules === 'object' && Object.keys(attendanceRules.schedules).length > 0;
         const isAncientLegacy = attendanceRules.schedules?.gtk?.senin?.inStart === '06:30' && attendanceRules.schedules?.gtk?.senin?.outStart === '15:30' && (!attendanceRules.scheduleVersion || attendanceRules.scheduleVersion < 2);
@@ -783,28 +786,25 @@
         const normalizedTime = String(timeIn).replace('.', ':');
         return normalizedTime > limit;
     }
-    function calculateGradeSummary(chapters = [], sts1 = null, sas = null, sts2 = null, sat = null) {
-        const validCh = (chapters || []).filter(c => Number.isFinite(Number(c.score)) && Number(c.score) >= 75);
-        const phAvg = validCh.length ? Math.round(validCh.reduce((acc, c) => acc + Number(c.score), 0) / validCh.length) : null;
-        let bestChapter = null;
-        if (validCh.length) {
-            bestChapter = [...validCh].sort((a, b) => Number(b.score) - Number(a.score))[0];
+    function calculateGradeSummary(chapters = [], sts1 = null, sas = null, sts2 = null, sat = null, options = {}) {
+        if (S.calculateGradeSummary) {
+            return S.calculateGradeSummary(chapters, sts1, sas, sts2, sat, options);
         }
-        const examNums = [phAvg, sts1, sas, sts2, sat].map(v => Number(v)).filter(v => Number.isFinite(v) && v >= 75);
-        const finalScore = examNums.length ? Math.round(examNums.reduce((a, b) => a + b, 0) / examNums.length) : null;
-        const defaultCp = bestChapter ? `Menunjukkan penguasaan sangat baik dalam ${bestChapter.cp || bestChapter.title || 'materi pembelajaran'}.` : '';
-        return {
-            ph: phAvg,
-            bestChapter,
-            finalScore,
-            defaultCp
-        };
+        return { ph: null, bestChapter: null, finalScore: null, predicate: '-', predicateLabel: '-', defaultCp: '' };
     }
     const EKSTRA_SCORE_PREDICATES = Object.freeze({
         A: 'Sangat Baik',
         B: 'Baik',
         C: 'Cukup',
         D: 'Perlu Bimbingan'
+    });
+    const EKSTRA_PREDICATE_ALIASES = Object.freeze({
+        'SANGAT BAIK': 'A',
+        'BAIK': 'B',
+        'CUKUP': 'C',
+        'CUKUP BAIK': 'C',
+        'PERLU BIMBINGAN': 'D',
+        'KURANG': 'D'
     });
     const CHARACTER_SCORE_PREDICATES = Object.freeze({
         A: 'Sangat Baik',
@@ -861,8 +861,16 @@
         const normalizedCore = isAcronym ? core : (core.charAt(0).toLowerCase() + core.slice(1));
         return `Ananda ${predicate} dalam ${normalizedCore}.`;
     }
+    function normalizeEkstraGrade(score = '') {
+        const raw = String(score ?? '').trim().toUpperCase();
+        if (!raw) return '';
+        if (EKSTRA_SCORE_PREDICATES[raw]) return raw;
+        if (EKSTRA_PREDICATE_ALIASES[raw]) return EKSTRA_PREDICATE_ALIASES[raw];
+        const num = parseInt(raw, 10);
+        return NUMERIC_TO_CHARACTER_GRADE[num] || '';
+    }
     function getEkstraScorePredicate(score = '') {
-        const key = String(score || '').trim().toUpperCase();
+        const key = normalizeEkstraGrade(score);
         return EKSTRA_SCORE_PREDICATES[key] || '';
     }
     function extractEkstraShortDesc(rawText = '') {
@@ -1102,6 +1110,13 @@
             .sort((a, b) => (a.name || a.displayName || '').localeCompare(b.name || b.displayName || '', 'id'));
     }
     const S = typeof window !== 'undefined' && window.MusadaSSOT ? window.MusadaSSOT : {};
+    const isActiveStudent = (st) => S.isActiveStudent(st);
+    const normalizePeriodYear = (y) => S.normalizePeriodYear(y);
+    const normalizeSemesterCode = (s) => S.normalizeSemesterCode(s);
+    const getPeriodPathKey = (y, s) => S.getPeriodPathKey(y, s);
+    const getSemesterDateRange = (y, s) => S.getSemesterDateRange(y, s);
+    const getAcademicScorePredicate = (sc) => S.getAcademicScorePredicate(sc);
+    const resolveRaporSubjects = (subs, cls, grades, opts) => S.resolveRaporSubjects(subs, cls, grades, opts);
     const normalizeNis = (v) => S.normalizeNis(v);
     const getStudentUid = (v) => S.getStudentUid(v);
     const getStudentEmail = (v) => S.getStudentEmail(v);
@@ -1156,7 +1171,7 @@
             phase = classroom.phase.trim();
         } else {
             const raw = String((classroom && (classroom.name || classroom.id)) || '').trim();
-            const match = raw.match(/CLASS_(\d)_/) || raw.match(/^([1-6])\b/);
+            const match = raw.match(/CLASS_(\d)_/) || raw.match(/(?:^|\bKELAS\s*)([1-6])(?:\b|[A-Z])/i);
             if (match) {
                 const grade = parseInt(match[1], 10);
                 if (grade === 1 || grade === 2) phase = 'A';
@@ -1946,17 +1961,24 @@
         const selector = 'input[data-type="money"], input.input-money, input.input-rupiah, input[data-currency="rupiah"]';
         container.querySelectorAll(selector).forEach(attachRupiahMask);
     }
-    function calculateClassRankings(students = {}, allGrades = {}) {
-        const studentList = (Array.isArray(students) ? students : Object.entries(students || {}).map(([k, v]) => ({ id: v?.id || k, ...v }))).filter((s) => s && s.isActive !== false);
+    function calculateClassRankings(students = {}, allGrades = {}, options = {}) {
+        const rawList = Array.isArray(students) ? students : Object.entries(students || {}).map(([k, v]) => ({ id: v?.id || k, ...v }));
+        const studentList = rawList.filter((s) => isActiveStudent(s));
         if (!studentList.length) return {};
+        const allowedSubSet = Array.isArray(options.activeSubjectIds) && options.activeSubjectIds.length
+            ? new Set(options.activeSubjectIds)
+            : (options.activeSubjectIds instanceof Set && options.activeSubjectIds.size ? options.activeSubjectIds : null);
         const scored = studentList.map((st) => {
-            const sId = st.id || st.nis || st.studentId;
-            const grades = allGrades[sId] || (st.nis ? allGrades[st.nis] : null) || (st.nis ? allGrades['SISWA_' + st.nis] : null) || (st.id ? allGrades['SISWA_' + st.id] : null) || {};
+            const sId = getStudentUid(st.id || st.nis || st.studentId) || st.id || st.nis;
+            const grades = allGrades[sId] || (st.id ? allGrades[st.id] : null) || (st.nis ? allGrades[st.nis] : null) || (st.nis ? allGrades['SISWA_' + st.nis] : null) || {};
             let totalScore = 0;
             let count = 0;
-            Object.values(grades).forEach((g) => {
-                const score = Number(g?.score);
-                if (!isNaN(score) && score > 0) {
+            Object.entries(grades).forEach(([subId, g]) => {
+                if (allowedSubSet && !allowedSubSet.has(subId)) return;
+                const raw = g?.score;
+                if (raw === null || raw === undefined || String(raw).trim() === '') return;
+                const score = Number(raw);
+                if (Number.isFinite(score) && score >= 0) {
                     totalScore += score;
                     count++;
                 }
@@ -1972,12 +1994,12 @@
                 count
             };
         });
-        scored.sort((a, b) => (b.totalScore - a.totalScore) || (b.avgScore - a.avgScore) || String(a.name).localeCompare(String(b.name)));
+        scored.sort((a, b) => (b.avgScore - a.avgScore) || (b.totalScore - a.totalScore) || String(a.name).localeCompare(String(b.name), 'id'));
         const totalStudents = studentList.length;
         const rankings = {};
         scored.forEach((item, idx) => {
             let rankInfo;
-            if (item.totalScore <= 0) {
+            if (item.count === 0) {
                 rankInfo = {
                     rank: null,
                     totalStudents,
@@ -1990,7 +2012,7 @@
                 let rank = idx + 1;
                 if (idx > 0) {
                     const prev = scored[idx - 1];
-                    if (item.totalScore === prev.totalScore && Math.abs(item.avgScore - prev.avgScore) < 0.001) {
+                    if (Math.abs(item.avgScore - prev.avgScore) < 0.001 && item.totalScore === prev.totalScore) {
                         rank = rankings[prev.id]?.rank || rank;
                     }
                 }
@@ -2005,14 +2027,12 @@
                 };
             }
             rankings[item.id] = rankInfo;
-            if (item.nis && item.nis !== item.id) rankings[item.nis] = rankInfo;
-            if (item.student?.id && item.student.id !== item.id) rankings[item.student.id] = rankInfo;
         });
         return rankings;
     }
-    function getStudentClassRank(studentId, classStudents = {}, allGrades = {}) {
-        const rankings = calculateClassRankings(classStudents, allGrades);
-        return rankings[studentId] || null;
+    function getStudentClassRank(studentId, classStudents = {}, allGrades = {}, options = {}) {
+        const rankings = calculateClassRankings(classStudents, allGrades, options);
+        return rankings[studentId] || rankings[getStudentUid(studentId)] || null;
     }
     function canManageAnnouncements(user = null) {
         const u = user || (typeof Auth !== 'undefined' ? (Auth.userData || Auth.currentUser) : null) || {};
@@ -2311,9 +2331,38 @@
         const uNbm = clean(user && user.nbm);
         const uNuptk = clean(user && (user.nuptk || user.nip));
         if (dNbm && dNbm !== dNuptk) return dNbm;
-        if (clean(fallbackNbm)) return clean(fallbackNbm);
         if (uNbm && uNbm !== uNuptk) return uNbm;
+        if (clean(fallbackNbm)) return clean(fallbackNbm);
         return dNbm || uNbm || dNuptk || uNuptk || '-';
+    }
+    function getHeadmasterProfile(settings = {}, usersMap = null, dirMap = null, finalization = null) {
+        const finName = String(finalization?.kepsekName || '').trim();
+        const finNbm = String(finalization?.kepsekNbm || '').trim();
+        const setName = String(settings?.kepsekName || '').trim();
+        const setNbm = String(settings?.kepsekNbm || '').trim();
+        const usersList = usersMap ? (Array.isArray(usersMap) ? usersMap : Object.values(usersMap)) : [];
+        const kepsekUser = usersList.find((u) => u && u.role === ROLES.KEPSEK && u.isActive !== false) || null;
+        const dirList = dirMap ? (Array.isArray(dirMap) ? dirMap : Object.values(dirMap)) : [];
+        const kepsekDir = dirList.find((e) => e && ((kepsekUser && e.userId === kepsekUser.id) || String(e.structuralAmanah || '').toLowerCase().includes('kepala sekolah')) && e.status !== 'Nonaktif') || null;
+        const name = finName || setName || kepsekDir?.name || kepsekUser?.name || SCHOOL_PROFILE.headmaster;
+        const nbm = finNbm || setNbm || resolveEmployeeNbm(kepsekUser, kepsekDir, SCHOOL_PROFILE.headmasterNbm);
+        const idNum = String(nbm || '').trim();
+        const label = (kepsekDir?.nbm || kepsekUser?.nbm || setNbm || finNbm || idNum === SCHOOL_PROFILE.headmasterNbm) ? 'NBM' : (kepsekDir?.nuptk || kepsekUser?.nuptk ? 'NUPTK' : 'NBM');
+        return { name, nbm: idNum || '-', label };
+    }
+    function formatReportDateId(rawDate = '', year = '', sem = '', finalization = null) {
+        const candidate = String(finalization?.reportDate || rawDate || '').trim();
+        if (candidate && /^\d{4}-\d{2}-\d{2}$/.test(candidate)) {
+            const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+            const [yStr, mStr, dStr] = candidate.split('-');
+            const mIdx = parseInt(mStr, 10) - 1;
+            const dNum = parseInt(dStr, 10);
+            if (months[mIdx] && dNum) return `${dNum} ${months[mIdx]} ${yStr}`;
+        }
+        if (candidate) return candidate;
+        const parts = String(year || DEFAULT_SETTINGS.currentAcademicYear).split(/[/\-]/);
+        const targetYear = normalizeSemesterCode(sem) === '2' ? (parts[1] || parts[0] || new Date().getFullYear()) : (parts[0] || new Date().getFullYear());
+        return `___ ________ ${targetYear}`;
     }
     function getReportPrintUrl({ studentId = '', classId = '', type = '', sem = '', year = '' } = {}) {
         const params = new URLSearchParams();
@@ -2495,6 +2544,13 @@
         isPureGuruEkstra,
         isPureGuruUmmi,
         formatUserName,
+        isActiveStudent,
+        normalizePeriodYear,
+        normalizeSemesterCode,
+        getPeriodPathKey,
+        getSemesterDateRange,
+        getAcademicScorePredicate,
+        resolveRaporSubjects,
         normalizeNis,
         getStudentUid,
         getStudentEmail,
@@ -2544,6 +2600,7 @@
         timeToMinutes,
         calculateGradeSummary,
         EKSTRA_SCORE_PREDICATES,
+        normalizeEkstraGrade,
         getEkstraScorePredicate,
         extractEkstraShortDesc,
         formatEkstraDescription,
@@ -2562,6 +2619,11 @@
         calculateAttendanceGrade,
         getAttendanceGradeMeta,
         getAcademicYearDateRange,
+        calculateClassRankings,
+        getStudentClassRank,
+        resolveEmployeeNbm,
+        getHeadmasterProfile,
+        formatReportDateId,
         resolveSalarySlipData,
         ATTENDANCE_MOTIVATIONS,
         getDailyAttendanceMotivation,

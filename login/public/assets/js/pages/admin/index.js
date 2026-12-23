@@ -1010,7 +1010,7 @@ if (!cls) {
 container.innerHTML = '<div class="card"><p class="error-text">Kelas tidak ditemukan.</p></div>';
 return;
 }
-Router.setTitle(`Siswa kelas ${AppConfig.escapeHtml(cls.name)}`, 'Kelola data siswa dan hubungkan dengan akun orang tua.');
+Router.setTitle(`Siswa kelas ${cls.name}`, 'Kelola data siswa dan hubungkan dengan akun orang tua.');
 const [studentData, users] = await Promise.all([
 DB.getStudentsByClass(classId),
 DB.getAllUsers()

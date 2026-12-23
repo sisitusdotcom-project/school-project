@@ -65,8 +65,9 @@ function resolveUmmiGrade(rawVal) {
   if (!str) return null;
   const byPred = UMMI_GRADES.find(g => g.predicate.toUpperCase() === str);
   if (byPred) return byPred;
-  const num = Number(str.replace(/[^0-9.]/g, ''));
-  if (!num || isNaN(num) || num < 60 || num > 100) return null;
+  if (!/^\d+(?:\.\d+)?$/.test(str)) return null;
+  const num = Number(str);
+  if (!Number.isFinite(num) || num < 70 || num > 100) return null;
   const exact = UMMI_GRADES.find(g => g.score === Math.round(num));
   if (exact) return exact;
   if (num >= 98) return UMMI_GRADES[0];
@@ -615,16 +616,23 @@ const UMMIPages = {
       btn.disabled = true;
       btn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Menyimpan...';
       try {
-        const cleanStudents = Object.keys(selectedMap).length ? selectedMap : null;
-        await db.ref(`ummi_classes/${cls.id}/students`).set(cleanStudents);
+        const prevIds = Object.keys(cls.students || {});
         const enrolledIds = Object.keys(selectedMap);
-        await Promise.all(enrolledIds.map(sid => {
-          return db.ref(`students/${sid}`).update({
+        const removedIds = prevIds.filter((sid) => !selectedMap[sid]);
+        const cleanStudents = enrolledIds.length ? selectedMap : null;
+        await db.ref(`ummi_classes/${cls.id}/students`).set(cleanStudents);
+        await Promise.all([
+          ...enrolledIds.map((sid) => db.ref(`students/${sid}`).update({
             ummiClassId: cls.id,
             ummiClassName: cls.name,
             ummiSession: sess
-          });
-        }));
+          })),
+          ...removedIds.map((sid) => db.ref(`students/${sid}`).update({
+            ummiClassId: null,
+            ummiClassName: null,
+            ummiSession: null
+          }))
+        ]);
         btn.disabled = false;
         btn.innerHTML = '<i class="ph ph-floppy-disk"></i> Simpan Pemetaan Santri';
         App.closeModal('modal-ummi-mapping-students');
@@ -665,7 +673,7 @@ async renderUmmiClasses(container) {
       `;
       return;
     }
-    const studentMap = DB.toArray(allStudents).reduce((acc, s) => { acc[s.id] = s; return acc; }, {});
+    const studentMap = DB.toArray(allStudents).filter((s) => AppConfig.isActiveStudent(s)).reduce((acc, s) => { acc[s.id] = s; return acc; }, {});
     const gradeClassMap = DB.toArray(allClasses).reduce((acc, c) => { acc[c.id] = c.name; return acc; }, {});
     const rombelCards = myClasses.map((cls, idx) => {
       const studentIds = Object.keys(cls.students || {});
@@ -864,7 +872,7 @@ async renderUmmiClasses(container) {
       container.innerHTML = `<div class="card"><p class="text-muted">Belum ada Rombel Ummi terdaftar di sistem. Silakan buat rombel terlebih dahulu di menu Pemetaan Rombel.</p></div>`;
       return;
     }
-    const studentMap = DB.toArray(allStudents).reduce((acc, s) => { acc[s.id] = s; return acc; }, {});
+    const studentMap = DB.toArray(allStudents).filter((s) => AppConfig.isActiveStudent(s)).reduce((acc, s) => { acc[s.id] = s; return acc; }, {});
     const gradeClassMap = DB.toArray(allClasses).reduce((acc, c) => { acc[c.id] = c.name; return acc; }, {});
     const hash = window.location.hash || '';
     const qs = hash.includes('?') ? hash.split('?')[1] : '';
@@ -1685,7 +1693,7 @@ async renderUmmiClasses(container) {
       DB.getAllStudents(),
       DB.getClasses()
     ]);
-    const studentMap = DB.toArray(allStudents).reduce((acc, s) => { acc[s.id] = s; return acc; }, {});
+    const studentMap = DB.toArray(allStudents).filter((s) => AppConfig.isActiveStudent(s)).reduce((acc, s) => { acc[s.id] = s; return acc; }, {});
     const classMap = DB.toArray(allClasses).reduce((acc, c) => { acc[c.id] = c; return acc; }, {});
     const examArr = DB.toArray(snapExams).sort((a, b) => (b.requestedAt || 0) - (a.requestedAt || 0));
     const guruUmmi = DB.toArray(users).filter(u => AppConfig.isUserUmmi(u));
@@ -2131,7 +2139,7 @@ async renderUmmiClasses(container) {
     if (!myClasses.length) {
       myClasses = classArr;
     }
-    const studentMap = DB.toArray(allStudents).reduce((acc, s) => { acc[s.id] = s; return acc; }, {});
+    const studentMap = DB.toArray(allStudents).filter((s) => AppConfig.isActiveStudent(s)).reduce((acc, s) => { acc[s.id] = s; return acc; }, {});
     const gradeClassMap = DB.toArray(allClasses).reduce((acc, c) => { acc[c.id] = c.name; return acc; }, {});
     const guruUmmi = DB.toArray(allUsers).filter(u => AppConfig.isUserUmmi(u));
     const teacherMap = guruUmmi.reduce((acc, u) => { acc[u.id] = u.name; return acc; }, {});
@@ -2334,7 +2342,7 @@ async renderUmmiClasses(container) {
         }
       }
       if (!enrolled.length) {
-        enrolled = DB.toArray(allStudents);
+        enrolled = DB.toArray(allStudents).filter((s) => AppConfig.isActiveStudent(s));
       }
       enrolled.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
       if (activeClassId === 'all') {
@@ -2740,7 +2748,8 @@ async renderUmmiClasses(container) {
         const ctx = map[stuIdVal];
         noticeEl.innerHTML = ctx ? `${AppConfig.formatStudentAbsenceBadgeHtml(ctx)}${ctx.reason ? `<span class="text-muted text-xs">${AppConfig.escapeHtml(ctx.reason)}</span>` : ''}` : '';
       };
-      if (selStuModal) selStuModal.onchange = syncTahfidzLeaveNotice;
+      const selStuModalEl = document.getElementById('tahfidz-entry-student');
+      if (selStuModalEl) selStuModalEl.onchange = syncTahfidzLeaveNotice;
       if (inputDate) inputDate.onchange = syncTahfidzLeaveNotice;
       syncTahfidzLeaveNotice();
     };
@@ -2859,7 +2868,7 @@ async renderUmmiClasses(container) {
     ]);
     const locationRecommendations = DB.getUmmiRoomRecommendations ? DB.getUmmiRoomRecommendations(snapUmmiClasses) : [];
     const plottingArr = DB.toArray(snapPlotting).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
-    const studentMap = DB.toArray(allStudents).reduce((acc, s) => { acc[s.id] = s; return acc; }, {});
+    const studentMap = DB.toArray(allStudents).filter((s) => AppConfig.isActiveStudent(s)).reduce((acc, s) => { acc[s.id] = s; return acc; }, {});
     const guruUmmi = DB.toArray(users).filter(u => AppConfig.isUserUmmi(u));
     const teacherMap = guruUmmi.reduce((acc, u) => { acc[u.id] = u.name; return acc; }, {});
     const classMap = DB.toArray(allClasses).reduce((acc, c) => { acc[c.id] = c.name; return acc; }, {});
@@ -3146,10 +3155,10 @@ async renderUmmiClasses(container) {
       const statusSel = document.getElementById('eval-tasmi-status');
       const notesInput = document.getElementById('eval-tasmi-notes');
       const promoCheck = document.getElementById('eval-tasmi-promote');
-      fluInput.value = p.fluencyScore !== undefined ? p.fluencyScore : (p.score || 95);
-      tajInput.value = p.tajwidScore !== undefined ? p.tajwidScore : (p.score || 90);
-      fasInput.value = p.fashahahScore !== undefined ? p.fashahahScore : (p.score || 90);
-      scoreInput.value = p.score || 92;
+      fluInput.value = p.fluencyScore !== undefined ? p.fluencyScore : (p.score ?? 95);
+      tajInput.value = p.tajwidScore !== undefined ? p.tajwidScore : (p.score ?? 90);
+      fasInput.value = p.fashahahScore !== undefined ? p.fashahahScore : (p.score ?? 90);
+      scoreInput.value = p.score !== undefined && p.score !== null ? p.score : 92;
       statusSel.value = p.status && p.status !== 'Terjadwal' ? p.status : 'Lulus (Mumtaz - Istimewa)';
       notesInput.value = p.notes || '';
       promoCheck.checked = !!(p.category && p.category.toLowerCase().includes('munaqasyah'));

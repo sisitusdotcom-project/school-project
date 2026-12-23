@@ -50,7 +50,8 @@ const stuAchievements = stuAchDirect.concat(
 achList.filter(a => a && (a.studentId === student.id || (student.nis && String(a.nis) === String(student.nis)) || (student.name && a.studentName && a.studentName.toLowerCase() === student.name.toLowerCase())))
 ).filter((v, i, arr) => arr.findIndex(t => (t.id && t.id === v.id) || (t.title === v.title && t.date === v.date)) === i);
 const isPraSd = Boolean(student.isPraSd || student.status === 'Calon Siswa' || (!student.classId && currentMonth < 6));
-const isAlumni = Boolean(student.status === 'Alumni' || student.isAlumni || (student.classId && student.classId.includes('CLASS_6_') && currentMonth >= 6));
+const isAlumni = Boolean(student.status === 'Alumni' || student.status === 'Lulus' || student.isAlumni || student.classId === 'ALUMNI');
+const praSdStartYear = String(year || '2026/2027').split('/')[0] || '2026';
 if (isPraSd) {
 html += `
 <section class="student-report" data-student-card="${student.id}">
@@ -63,7 +64,7 @@ html += `
 <span>·</span>
 <span><strong>Jalur:</strong> ${AppConfig.escapeHtml(student.registrationTrack || 'Reguler')}</span>
 <span>·</span>
-<span><strong>Tahun Masuk:</strong> 2026/2027</span>
+<span><strong>Tahun Masuk:</strong> ${AppConfig.escapeHtml(year)}</span>
 <span>·</span>
 <span><strong>Status:</strong> ${AppConfig.escapeHtml(student.status || 'Calon Siswa')}</span>
 </div>
@@ -87,7 +88,7 @@ html += `
 </li>
 <li class="prasd-doc-item">
 <span class="prasd-doc-name"><i class="ph ph-calendar"></i> Masuk Perdana &amp; Orientasi</span>
-<span class="badge badge-outline">Juli 2026</span>
+<span class="badge badge-outline">Juli ${AppConfig.escapeHtml(praSdStartYear)}</span>
 </li>
 <li class="prasd-doc-item">
 <span class="prasd-doc-name"><i class="ph ph-phone"></i> Layanan Informasi SPMB</span>
@@ -191,6 +192,7 @@ continue;
 }
 if (isAlumni) {
 const tracer = (Auth.userData && Auth.userData.alumniTracer) || {};
+const gradYear = student.graduationYear || student.tahunLulus || year;
 html += `
 <section class="student-report" data-student-card="${student.id}">
 <div class="prasd-hero" style="border-left:5px solid var(--primary,#3b82f6);">
@@ -204,11 +206,11 @@ html += `
 <span>·</span>
 <span><strong>Status:</strong> Alumni Lulus</span>
 <span>·</span>
-<span><strong>Tahun Lulus:</strong> 2025/2026</span>
+<span><strong>Tahun Lulus:</strong> ${AppConfig.escapeHtml(gradYear)}</span>
 </div>
 </div>
 <div>
-<a href="print.html?id=${student.id}&sem=2&year=2025%2F2026" target="_blank" class="btn btn-outline"><i class="ph ph-printer"></i> Cetak E-Rapor Kelulusan</a>
+<a href="print.html?id=${student.id}&sem=2&year=${encodeURIComponent(gradYear)}" target="_blank" class="btn btn-outline"><i class="ph ph-printer"></i> Cetak E-Rapor Kelulusan</a>
 </div>
 </div>
 <div class="prasd-grid">
@@ -284,7 +286,7 @@ const u = allUsers[s.teacherId];
 const teacherName = u ? (u.name || u.displayName) : '-';
 return `<tr><td><strong>${AppConfig.escapeHtml(s.day)}</strong></td><td><span class="badge badge-outline">${s.startTime || '-'} - ${s.endTime || '-'}</span></td><td>${AppConfig.escapeHtml(sub ? sub.name : s.subjectId)}</td><td>${AppConfig.escapeHtml(teacherName)}</td></tr>`;
 }).join('') : '<tr><td colspan="4" class="text-center text-muted">Belum ada jadwal pelajaran yang diterbitkan untuk kelas ini.</td></tr>';
-const [scores, obsData, parentResp, acadGrades, stuExtra, cocurr, attendance, teacherNote, ummiJournals, rankResult] = await Promise.all([
+const [scores, obsData, parentResp, acadGrades, stuExtra, cocurr, attendance, teacherNote, ummiJournals, rankResult, finalization] = await Promise.all([
 DB.getAssessments(year, sem, student.id),
 DB.getObservationsByStudent(student.id),
 DB.getParentResponse(year, sem, student.id),
@@ -294,9 +296,11 @@ DB.getCocurricular(year, sem, student.id),
 DB.getAttendance(year, sem, student.id),
 DB.getTeacherNote(year, sem, student.id),
 DB.getUmmiJournals(student.id),
-DB.getStudentClassRank(year, sem, student.id, student.classId)
+DB.getStudentClassRank(year, sem, student.id, student.classId),
+DB.getRaporFinalization(year, sem, student.classId)
 ]);
-const rankBadge = (rankResult && rankResult.isTop10 && rankResult.text) ? ` · <span class="badge badge-primary"><i class="ph ph-medal"></i> ${AppConfig.escapeHtml(rankResult.text)}</span>` : '';
+const isFin = Boolean(finalization && finalization.finalized);
+const rankBadge = (isFin && rankResult && rankResult.isTop10 && rankResult.text) ? ` · <span class="badge badge-primary"><i class="ph ph-medal"></i> ${AppConfig.escapeHtml(rankResult.text)}</span>` : '';
 scoresByStudent[student.id] = scores || {};
 const obsArr = DB.toArray(obsData).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0)).slice(0, 15);
 const charCards = charArr.map(c => {
@@ -316,12 +320,12 @@ const obsHtml = obsArr.length ? obsArr.map(o => {
 const ch = charArr.find(c => c.id === o.characterId);
 return `<div class="obs-item ${o.type === 'positive' ? 'obs-positive' : 'obs-warning'}"><div class="obs-meta"><span class="badge ${o.type === 'positive' ? 'badge-success' : 'badge-warning'}">${o.type === 'positive' ? 'Positif' : 'Perlu Bimbingan'}</span><span class="obs-date text-muted">${AppConfig.escapeHtml(o.date || '')}</span></div><p class="obs-note">${AppConfig.escapeHtml(o.note || '-')}</p><p class="obs-char-meta text-muted">${ch ? AppConfig.escapeHtml(ch.name) : ''}</p></div>`;
 }).join('') : '<p class="text-muted">Belum ada catatan observasi dari guru.</p>';
-const acadHtml = subjArr.map(s => {
+const acadHtml = isFin ? subjArr.map(s => {
 const g = acadGrades ? acadGrades[s.id] : null;
-const phVal = g && g.ph ? g.ph : '-';
-const stsVal = g ? (g.sts2 || g.sts1 || '-') : '-';
-const sasVal = g ? (g.sat || g.sas || '-') : '-';
-const scoreVal = g && g.score ? g.score : '-';
+const phVal = g && g.ph !== undefined && g.ph !== null && g.ph !== '' ? g.ph : '-';
+const stsVal = g ? (g.sts2 ?? g.sts1 ?? '-') : '-';
+const sasVal = g ? (g.sat ?? g.sas ?? '-') : '-';
+const scoreVal = g && g.score !== undefined && g.score !== null && g.score !== '' ? g.score : '-';
 const compVal = g && (g.competency || g.desc) ? AppConfig.escapeHtml(g.competency || g.desc) : '-';
 const chaptersList = g && Array.isArray(g.chapters) && g.chapters.length ? g.chapters.map(c => `
 <div style="font-size:11.5px; margin-top:4px; padding:3px 6px; background:var(--bg-subtle,#f8fafc); border-radius:4px; border:1px solid var(--border-color,#e2e8f0);">
@@ -345,7 +349,7 @@ ${chaptersList ? `<div style="margin-top:8px;"><div style="font-size:11px; font-
 </td>
 </tr>
 `;
-}).join('');
+}).join('') : '<tr><td colspan="6" class="text-center text-muted">Nilai akhir rapor sedang dalam proses rekapitulasi dan akan tampil setelah difinalisasi oleh wali kelas.</td></tr>';
 const stuEksIds = new Set(Object.keys(student.extracurriculars || {}));
 (exArr || []).forEach(x => {
 if (x.students && x.students[student.id]) stuEksIds.add(x.id);
@@ -387,25 +391,32 @@ desc: formatOrtuEkstraDesc(scoreCode, rawDesc, exName)
 });
 }
 });
-const extraHtml = combinedExtra.length ? combinedExtra.map(e => `<tr><td><strong>${AppConfig.escapeHtml(e.name)}</strong></td><td>${e.score}</td><td>${e.desc}</td></tr>`).join('') : '<tr><td colspan="3" class="text-muted text-center">Belum ada ekstrakurikuler yang diikuti pada semester ini.</td></tr>';
-const cocurrHtml = DB.toArray(cocurr || {}).map(c => `<div class="cocurr-item"><strong>${AppConfig.escapeHtml(c.title || 'Proyek')}</strong><br><span class="student-report-profile__meta text-muted">${AppConfig.escapeHtml(c.desc || '-')}</span></div>`).join('') || '<p class="text-muted">Belum ada catatan proyek.</p>';
-const att = attendance || {};
-const attHtml = `<table class="table"><tr><td class="table-col-lg">Sakit</td><td><strong>${att.sakit || 0}</strong> hari</td></tr><tr><td>Izin</td><td><strong>${att.izin || 0}</strong> hari</td></tr><tr><td>Tanpa Keterangan</td><td><strong>${att.alpa || 0}</strong> hari</td></tr></table>`;
+    const extraHtml = isFin
+      ? (combinedExtra.length ? combinedExtra.map(e => `<tr><td><strong>${AppConfig.escapeHtml(e.name)}</strong></td><td>${e.score}</td><td>${e.desc}</td></tr>`).join('') : '<tr><td colspan="3" class="text-muted text-center">Belum ada ekstrakurikuler yang diikuti pada semester ini.</td></tr>')
+      : (stuEksIds.size ? Array.from(stuEksIds).map(eid => { const bx = exArr.find(x => x.id === eid) || { name: eid }; return `<tr><td><strong>${AppConfig.escapeHtml(bx.name)}</strong></td><td><span class="badge badge-success">Terdaftar Aktif</span></td><td class="text-muted">Nilai akhir akan tampil setelah rapor difinalisasi.</td></tr>`; }).join('') : '<tr><td colspan="3" class="text-muted text-center">Belum ada ekstrakurikuler yang diikuti pada semester ini.</td></tr>');
+    const cocurrHtml = isFin
+      ? (cocurr && (cocurr.description || cocurr.desc) ? `<div class="cocurr-item"><p>${AppConfig.escapeHtml(cocurr.description || cocurr.desc)}</p></div>` : '<p class="text-muted">Belum ada catatan kokurikuler.</p>')
+      : '<p class="text-muted">Capaian kokurikuler (P5) akan tampil setelah rapor difinalisasi.</p>';
+    const att = attendance || {};
+    const attHtml = isFin
+      ? `<table class="table"><tr><td class="table-col-lg">Sakit</td><td><strong>${att.sakit || 0}</strong> hari</td></tr><tr><td>Izin</td><td><strong>${att.izin || 0}</strong> hari</td></tr><tr><td>Tanpa Keterangan</td><td><strong>${att.alpa || 0}</strong> hari</td></tr></table>`
+      : '<p class="text-muted">Rekap ketidakhadiran rapor akan tampil setelah rapor difinalisasi.</p>';
 const myUmmiClass = ummiClsArr.find(c => c.students && c.students[student.id]);
 const ummiClassName = myUmmiClass ? myUmmiClass.name : (student.ummiClassId || 'Belum Masuk Rombel');
 const currentUmmiLvl = (myUmmiClass && myUmmiClass.students && myUmmiClass.students[student.id] && myUmmiClass.students[student.id].level) || student.ummiLevel || 'Pra-Jilid';
-const studentExams = DB.toArray(allUmmiExams || {}).filter(ex => ex.studentId === student.id).sort((a, b) => (b.requestDate || '').localeCompare(a.requestDate || ''));
+const studentExams = DB.toArray(allUmmiExams || {}).filter(ex => ex.studentId === student.id).sort((a, b) => String(b.requestedAt || b.requestDate || b.scheduledDate || '').localeCompare(String(a.requestedAt || a.requestDate || a.scheduledDate || '')));
 const latestExam = studentExams[0];
 let examBadge = '';
 if (latestExam) {
-if (latestExam.status === 'pending') {
-examBadge = `<div class="panel-callout" style="padding:10px 14px;border-radius:8px;margin-bottom:12px;background:var(--bg-panel);border-left:4px solid var(--primary-color);"><i class="ph ph-hourglass"></i> Pengajuan Ujian Kenaikan ke <strong>${AppConfig.escapeHtml(latestExam.targetLevel)}</strong> sedang menunggu penjadwalan oleh Koordinator Ummi.</div>`;
-} else if (latestExam.status === 'scheduled') {
-examBadge = `<div class="panel-callout" style="padding:10px 14px;border-radius:8px;margin-bottom:12px;background:var(--bg-panel);border-left:4px solid #f59e0b;"><i class="ph ph-calendar-check"></i> <strong>Jadwal Ujian Munaqasyah:</strong> ${AppConfig.escapeHtml(latestExam.scheduledDate)} oleh Koordinator/Penguji ${AppConfig.escapeHtml(latestExam.examinerName || 'Koordinator')}.</div>`;
-} else if (latestExam.status === 'passed') {
-examBadge = `<div class="panel-callout" style="padding:10px 14px;border-radius:8px;margin-bottom:12px;background:var(--bg-panel);border-left:4px solid #10b981;"><i class="ph ph-check-fat"></i> <strong>Alhamdulillah Lolos!</strong> Ananda telah dinyatakan lulus dan naik ke tingkatan <strong>${AppConfig.escapeHtml(latestExam.targetLevel)}</strong>.</div>`;
-} else if (latestExam.status === 'rejected') {
-examBadge = `<div class="panel-callout" style="padding:10px 14px;border-radius:8px;margin-bottom:12px;background:var(--bg-panel);border-left:4px solid #ef4444;"><i class="ph ph-warning-circle"></i> Catatan Koordinator: ${AppConfig.escapeHtml(latestExam.decisionNotes || 'Perlu pemantapan di jilid saat ini.')}</div>`;
+const stExam = String(latestExam.status || '').trim().toLowerCase();
+if (stExam === 'pending' || stExam === 'menunggu acc') {
+examBadge = `<div class="panel-callout" style="padding:10px 14px;border-radius:8px;margin-bottom:12px;background:var(--bg-panel);border-left:4px solid var(--primary-color);"><i class="ph ph-hourglass"></i> Pengajuan Ujian Kenaikan ke <strong>${AppConfig.escapeHtml(latestExam.targetLevel || '-')}</strong> sedang menunggu penjadwalan oleh Koordinator Ummi.</div>`;
+} else if (stExam === 'scheduled' || stExam === 'dijadwalkan') {
+examBadge = `<div class="panel-callout" style="padding:10px 14px;border-radius:8px;margin-bottom:12px;background:var(--bg-panel);border-left:4px solid #f59e0b;"><i class="ph ph-calendar-check"></i> <strong>Jadwal Ujian Munaqasyah:</strong> ${AppConfig.escapeHtml(latestExam.scheduledDate || '-')} oleh Koordinator/Penguji ${AppConfig.escapeHtml(latestExam.examinerName || 'Koordinator')}.</div>`;
+} else if (stExam === 'passed' || stExam === 'lolos') {
+examBadge = `<div class="panel-callout" style="padding:10px 14px;border-radius:8px;margin-bottom:12px;background:var(--bg-panel);border-left:4px solid #10b981;"><i class="ph ph-check-fat"></i> <strong>Alhamdulillah Lolos!</strong> Ananda telah dinyatakan lulus dan naik ke tingkatan <strong>${AppConfig.escapeHtml(latestExam.targetLevel || '-')}</strong>.</div>`;
+} else if (stExam === 'rejected' || stExam === 'ditolak') {
+examBadge = `<div class="panel-callout" style="padding:10px 14px;border-radius:8px;margin-bottom:12px;background:var(--bg-panel);border-left:4px solid #ef4444;"><i class="ph ph-warning-circle"></i> Catatan Koordinator: ${AppConfig.escapeHtml(latestExam.examNotes || latestExam.decisionNotes || 'Perlu pemantapan di jilid saat ini.')}</div>`;
 }
 }
 const jArr = DB.toArray(ummiJournals || {}).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || ((Number(b.meetingNo || b.meetingNumber) || 0) - (Number(a.meetingNo || a.meetingNumber) || 0)));
@@ -532,7 +543,7 @@ ${renderChildSchedCards(stuTomorrowScheds, 'Tidak ada jadwal pelajaran besok.')}
 <div class="d-flex justify-between items-center" style="gap:15px;flex-wrap:wrap;border-bottom:1px solid var(--border-color);padding-bottom:12px;margin-bottom:15px;">
 <div>
 <h3 class="card-title ortu-inner-title" style="margin:0;"><i class="ph ph-book-open"></i> Pembelajaran Al-Qur'an (Metode Ummi)</h3>
-<p class="text-muted small" style="margin:4px 0 0 0;">Rombel: <strong>${AppConfig.escapeHtml(ummiClassName)}</strong>${myUmmiClass && myUmmiClass.room ? ` · <i class="ph ph-map-pin"></i> ${AppConfig.escapeHtml(myUmmiClass.room)}` : ''} · Nilai Rapor BTQ: <strong>${acadGrades && acadGrades['SUB_BTQ'] ? acadGrades['SUB_BTQ'].score : '-'}</strong></p>
+<p class="text-muted small" style="margin:4px 0 0 0;">Rombel: <strong>${AppConfig.escapeHtml(ummiClassName)}</strong>${myUmmiClass && myUmmiClass.room ? ` · <i class="ph ph-map-pin"></i> ${AppConfig.escapeHtml(myUmmiClass.room)}` : ''} · Nilai Rapor BTQ: <strong>${isFin && acadGrades && acadGrades['SUB_BTQ'] && acadGrades['SUB_BTQ'].score !== undefined ? acadGrades['SUB_BTQ'].score : (isFin ? '-' : 'Menunggu Finalisasi')}</strong></p>
 </div>
 <div><span class="badge badge-success" style="font-size:13px;padding:6px 12px;"><i class="ph ph-bookmark-simple"></i> Tingkatan: ${AppConfig.escapeHtml(currentUmmiLvl)}</span></div>
 </div>
@@ -563,7 +574,7 @@ ${achieveListHtml}
 <div id="tab-lain-${student.id}" class="tab-content hidden">
 <div class="card-grid ortu-grid">
 <div class="card ortu-inner-card"><h3 class="card-title ortu-inner-title">Ketidakhadiran</h3>${attHtml}</div>
-<div class="card ortu-inner-card"><h3 class="card-title ortu-inner-title">Catatan Wali Kelas</h3><p class="ortu-teacher-note">${teacherNote ? AppConfig.escapeHtml(teacherNote.note || '-') : '-'}</p></div>
+<div class="card ortu-inner-card"><h3 class="card-title ortu-inner-title">Catatan Wali Kelas</h3><p class="ortu-teacher-note">${isFin ? (teacherNote ? AppConfig.escapeHtml(teacherNote.note || '-') : '-') : 'Catatan wali kelas akan tampil setelah rapor difinalisasi.'}</p></div>
 <div class="card ortu-inner-card"><h3 class="card-title ortu-inner-title">Ekstrakurikuler</h3><div class="table-responsive"><table class="table"><thead><tr><th>Kegiatan</th><th>Predikat</th><th>Keterangan</th></tr></thead><tbody>${extraHtml}</tbody></table></div></div>
 <div class="card ortu-inner-card"><h3 class="card-title ortu-inner-title">Kokurikuler (Proyek P5)</h3>${cocurrHtml}</div>
 </div>
@@ -604,7 +615,7 @@ const journalId = targetBtn.dataset.journal;
 targetBtn.disabled = true;
 targetBtn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Menyimpan...';
 try {
-await DB.verifyParentUmmiJournal(studentId, journalId, (Auth.currentUser && Auth.currentUser.name) || 'Orang Tua / Wali');
+await DB.verifyParentUmmiJournal(studentId, journalId, (Auth.userData && Auth.userData.name) || (Auth.currentUser && Auth.currentUser.displayName) || 'Orang Tua / Wali');
 await OrtuPages.renderDashboard(container);
 } catch (err) {
 alert('Gagal memverifikasi jurnal.');
@@ -652,7 +663,8 @@ targetBtn.innerHTML = '<i class="ph ph-floppy-disk"></i> Simpan Pembaruan Data A
 });
 for (const student of studentArr) {
 const isPraSd = Boolean(student.isPraSd || student.status === 'Calon Siswa' || (!student.classId && currentMonth < 6));
-const isAlumni = Boolean(student.status === 'Alumni' || student.isAlumni || (student.classId && student.classId.includes('CLASS_6_') && currentMonth >= 6));
+const isAlumni = Boolean(student.status === 'Alumni' || student.status === 'Lulus' || student.isAlumni || student.classId === 'ALUMNI');
+const praSdStartYear = String(year || '2026/2027').split('/')[0] || '2026';
 if (isPraSd || isAlumni) continue;
 const scores = scoresByStudent[student.id] || {};
 const labels = charArr.map(c => c.name);
@@ -731,7 +743,8 @@ const currentMonth = new Date().getMonth();
 let cardsHtml = '';
 for (const student of studentArr) {
 const isPraSd = Boolean(student.isPraSd || student.status === 'Calon Siswa' || (!student.classId && currentMonth < 6));
-const isAlumni = Boolean(student.status === 'Alumni' || student.isAlumni || (student.classId && student.classId.includes('CLASS_6_') && currentMonth >= 6));
+const isAlumni = Boolean(student.status === 'Alumni' || student.status === 'Lulus' || student.isAlumni || student.classId === 'ALUMNI');
+const praSdStartYear = String(year || '2026/2027').split('/')[0] || '2026';
 if (isPraSd) {
 cardsHtml += `
 <div class="card section-block ortu-rapor-card">
@@ -742,7 +755,7 @@ cardsHtml += `
 </div>
 <div class="ortu-rapor-badges">
 <span class="badge badge-primary"><i class="ph ph-sparkle"></i> Pengenalan Rapor Digital</span>
-<span class="badge badge-secondary"><i class="ph ph-hourglass-medium"></i> Aktif Juli 2026</span>
+<span class="badge badge-secondary"><i class="ph ph-hourglass-medium"></i> Aktif Juli ${AppConfig.escapeHtml(praSdStartYear)}</span>
 </div>
 </div>
 <div class="ortu-preview-grid">
@@ -760,7 +773,7 @@ cardsHtml += `
 </div>
 </div>
 <div class="ortu-rapor-footer">
-<p class="ortu-rapor-note text-muted">Lembar Rapor Digital resmi format F4 akan otomatis terisi dan dapat dicetak setelah ananda resmi mengikuti pembelajaran pada Tahun Ajaran Baru 2026/2027.</p>
+<p class="ortu-rapor-note text-muted">Lembar Rapor Digital resmi format F4 akan otomatis terisi dan dapat dicetak setelah ananda resmi mengikuti pembelajaran pada Tahun Ajaran Baru ${AppConfig.escapeHtml(year)}.</p>
 <div class="ortu-rapor-actions">
 <a href="#/dashboard" class="btn btn-primary ortu-rapor-btn"><i class="ph ph-arrow-left"></i> Kembali ke Dashboard Pra SD</a>
 </div>
@@ -776,7 +789,7 @@ DB.getStudentClassRank(year, sem, student.id, student.classId),
 DB.getStudentLearningHistory(student.id)
 ]);
 const isFin = finalization && finalization.finalized;
-const rankBadge = (rankResult && rankResult.isTop10 && rankResult.text) ? `<span class="badge badge-primary ortu-rapor-badge"><i class="ph ph-medal"></i> ${AppConfig.escapeHtml(rankResult.text)}</span>` : '';
+const rankBadge = (isFin && rankResult && rankResult.isTop10 && rankResult.text) ? `<span class="badge badge-primary ortu-rapor-badge"><i class="ph ph-medal"></i> ${AppConfig.escapeHtml(rankResult.text)}</span>` : '';
 const pastReports = (history || []).filter(h => !(h.year === year && h.sem === sem));
 let historyHtml = '';
 if (pastReports.length) {
@@ -824,9 +837,7 @@ ${rankBadge}
 ${isFin ? 'Rapor semester ini telah difinalisasi oleh wali kelas. Anda dapat langsung mencetak lembar rapor format F4 resmi.' : 'Wali kelas sedang melakukan rekapitulasi nilai akhir. Lembar cetak rapor akan dapat diunduh setelah difinalisasi oleh sekolah.'}
 </p>
 <div class="ortu-rapor-actions">
-<a href="print.html?id=${student.id}&sem=${sem}&year=${encodeURIComponent(year)}" target="_blank" class="btn ${isFin ? 'btn-primary' : 'btn-outline'} ortu-rapor-btn">
-<i class="ph ph-printer"></i> ${isFin ? 'Cetak Lembar Rapor F4' : 'Pratinjau Lembar Rapor'}
-</a>
+${isFin ? `<a href="print.html?id=${student.id}&sem=${sem}&year=${encodeURIComponent(year)}" target="_blank" class="btn btn-primary ortu-rapor-btn"><i class="ph ph-printer"></i> Cetak Lembar Rapor F4</a>` : `<button type="button" class="btn btn-outline ortu-rapor-btn" disabled><i class="ph ph-lock"></i> Menunggu Finalisasi Wali Kelas</button>`}
 </div>
 </div>
 </div>

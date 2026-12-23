@@ -84,14 +84,26 @@ const CurriculumPages = {
           <form id="form-academic-settings" class="inline-form">
             <div class="form-group compact-field">
               <label>Tahun Ajaran</label>
-              <input id="set-year" value="${settings.currentAcademicYear || AppConfig.DEFAULT_SETTINGS.currentAcademicYear}" placeholder="Contoh: 2026/2027">
+              <input id="set-year" value="${AppConfig.escapeHtml(settings.currentAcademicYear || AppConfig.DEFAULT_SETTINGS.currentAcademicYear)}" placeholder="Contoh: 2026/2027">
             </div>
             <div class="form-group compact-field">
               <label>Semester</label>
               <select id="set-sem">
-                <option value="1" ${settings.currentSemester === '1' ? 'selected' : ''}>Semester 1 (Ganjil)</option>
-                <option value="2" ${settings.currentSemester === '2' ? 'selected' : ''}>Semester 2 (Genap)</option>
+                <option value="1" ${String(settings.currentSemester || '1') === '1' ? 'selected' : ''}>Semester 1 (Ganjil)</option>
+                <option value="2" ${String(settings.currentSemester || '1') === '2' ? 'selected' : ''}>Semester 2 (Genap)</option>
               </select>
+            </div>
+            <div class="form-group compact-field">
+              <label>Tanggal Pembagian Rapor</label>
+              <input type="date" id="set-report-date" value="${AppConfig.escapeHtml(settings.reportDate || '')}">
+            </div>
+            <div class="form-group">
+              <label>Nama Kepala Sekolah (Opsional Override)</label>
+              <input id="set-kepsek-name" value="${AppConfig.escapeHtml(settings.kepsekName || '')}" placeholder="Otomatis dari akun Kepsek jika kosong">
+            </div>
+            <div class="form-group compact-field">
+              <label>NBM Kepala Sekolah</label>
+              <input id="set-kepsek-nbm" value="${AppConfig.escapeHtml(settings.kepsekNbm || '')}" placeholder="Contoh: 1314863">
             </div>
             <button type="submit" class="btn btn-primary"><i class="ph ph-floppy-disk"></i> Simpan Pengaturan</button>
           </form>
@@ -103,7 +115,7 @@ const CurriculumPages = {
     if (formAcademic) {
       formAcademic.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const isConfirmed = confirm('PERINGATAN: Mengubah Tahun Ajaran atau Semester akan berdampak ke seluruh sistem (Presensi, Nilai, dll). Yakin ingin menyimpan perubahan ini?');
+        const isConfirmed = confirm('PERINGATAN: Mengubah Tahun Ajaran, Semester, atau Pengaturan Rapor akan berdampak ke seluruh sistem. Yakin ingin menyimpan perubahan ini?');
         if (!isConfirmed) return;
         const btn = formAcademic.querySelector('button');
         const originalHtml = btn.innerHTML;
@@ -112,13 +124,19 @@ const CurriculumPages = {
         try {
           const yearVal = document.getElementById('set-year').value.trim();
           const semVal = document.getElementById('set-sem').value;
+          const reportDateVal = document.getElementById('set-report-date')?.value || '';
+          const kepsekNameVal = document.getElementById('set-kepsek-name')?.value.trim() || '';
+          const kepsekNbmVal = document.getElementById('set-kepsek-nbm')?.value.trim() || '';
           await DB.updateSettings({
             academicYear: yearVal,
             currentAcademicYear: yearVal,
             semester: semVal === '2' ? 'Genap' : 'Ganjil',
-            currentSemester: semVal
+            currentSemester: semVal,
+            reportDate: reportDateVal,
+            kepsekName: kepsekNameVal,
+            kepsekNbm: kepsekNbmVal
           });
-          btn.innerHTML = '<i class="ph ph-check"></i> Berhasil Disimpan';
+          await this.renderDashboard(container);
         } catch (error) {
           console.error('Error updating academic settings', error);
           btn.innerHTML = '<i class="ph ph-x"></i> Gagal Menyimpan';

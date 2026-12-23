@@ -373,6 +373,114 @@
     const tail = [provinceLabel, d.postalCode].filter(Boolean).join(' ');
     return [d.street, rtRw, hamletLabel, d.village, districtLabel, regencyLabel, tail].filter(Boolean).join(', ');
   }
+  function isActiveStudent(student = {}) {
+    if (!student || typeof student !== 'object') return false;
+    if (student.isActive === false) return false;
+    const status = String(student.status || '').trim();
+    return status !== 'Nonaktif' && status !== 'Lulus' && student.classId !== 'ALUMNI';
+  }
+  function normalizePeriodYear(year = '2026/2027') {
+    return String(year || '2026/2027').trim().replace(/\//g, '-');
+  }
+  function normalizeSemesterCode(sem = '1') {
+    const s = String(sem || '1').trim().toLowerCase();
+    return (s === '2' || s === 'genap') ? '2' : '1';
+  }
+  function getPeriodPathKey(year = '2026/2027', sem = '1') {
+    return `${normalizePeriodYear(year)}_${normalizeSemesterCode(sem)}`;
+  }
+  function getSemesterDateRange(academicYearStr = '2026/2027', sem = '1') {
+    const parts = String(academicYearStr || '2026/2027').trim().split(/[/\-]/);
+    const startYear = parseInt(parts[0], 10) || new Date().getFullYear();
+    const endYear = parseInt(parts[1], 10) || (startYear + 1);
+    if (normalizeSemesterCode(sem) === '2') {
+      return { startDateStr: `${endYear}-01-01`, endDateStr: `${endYear}-06-30` };
+    }
+    return { startDateStr: `${startYear}-07-01`, endDateStr: `${startYear}-12-31` };
+  }
+  function _toValidScore(raw, minScore = 0) {
+    if (raw === null || raw === undefined || String(raw).trim() === '') return null;
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n < minScore || n > 100) return null;
+    return n;
+  }
+  function getAcademicScorePredicate(rawScore) {
+    const score = _toValidScore(rawScore, 0);
+    if (score === null) return { letter: '-', label: '-' };
+    if (score >= 90) return { letter: 'A', label: 'Sangat Baik' };
+    if (score >= 80) return { letter: 'B', label: 'Baik' };
+    if (score >= 70) return { letter: 'C', label: 'Cukup' };
+    return { letter: 'D', label: 'Perlu Bimbingan' };
+  }
+  function calculateGradeSummary(chapters = [], sts1OrSts = null, sasOrSat = null, sts2 = null, sat = null, options = {}) {
+    let opts = options && typeof options === 'object' ? options : {};
+    let s1 = sts1OrSts;
+    let e1 = sasOrSat;
+    let s2 = sts2;
+    let e2 = sat;
+    if (sts2 && typeof sts2 === 'object' && !Array.isArray(sts2)) {
+      opts = sts2;
+      s2 = null;
+      e2 = null;
+    }
+    const minScore = Number.isFinite(Number(opts.minScore)) ? Number(opts.minScore) : 0;
+    const sem = opts.sem !== undefined ? normalizeSemesterCode(opts.sem) : null;
+    const validCh = (chapters || []).filter((c) => _toValidScore(c?.score, minScore) !== null);
+    const phAvg = validCh.length
+      ? Math.round(validCh.reduce((acc, c) => acc + _toValidScore(c.score, minScore), 0) / validCh.length)
+      : null;
+    const bestChapter = validCh.length
+      ? [...validCh].sort((a, b) => Number(b.score) - Number(a.score))[0]
+      : null;
+    let rawExams;
+    if (sem === '1') {
+      rawExams = [phAvg, s1, e1];
+    } else if (sem === '2') {
+      rawExams = [phAvg, s2 !== null && s2 !== undefined ? s2 : s1, e2 !== null && e2 !== undefined ? e2 : e1];
+    } else {
+      rawExams = [phAvg, s1, e1, s2, e2];
+    }
+    const examNums = rawExams.map((v) => _toValidScore(v, minScore)).filter((v) => v !== null);
+    const finalScore = examNums.length
+      ? Math.round(examNums.reduce((a, b) => a + b, 0) / examNums.length)
+      : null;
+    const pred = getAcademicScorePredicate(finalScore);
+    const cpCore = bestChapter ? String(bestChapter.cp || bestChapter.title || 'materi pembelajaran').trim().replace(/\.+$/, '') : '';
+    const defaultCp = bestChapter
+      ? (finalScore !== null && finalScore >= 85
+        ? `Menunjukkan penguasaan yang sangat baik dalam ${cpCore}.`
+        : (finalScore !== null && finalScore < 75
+          ? `Perlu pendampingan lebih lanjut dalam ${cpCore}.`
+          : `Menunjukkan penguasaan yang baik dalam ${cpCore}.`))
+      : '';
+    return {
+      ph: phAvg,
+      bestChapter,
+      finalScore,
+      predicate: pred.letter,
+      predicateLabel: pred.label,
+      defaultCp
+    };
+  }
+  function resolveRaporSubjects(allSubjects = {}, classObj = {}, classGrades = {}, options = {}) {
+    const list = Array.isArray(allSubjects)
+      ? allSubjects
+      : Object.entries(allSubjects || {}).map(([id, s]) => ({ id, ...(s || {}) }));
+    const classSubKeys = Object.keys(classObj?.subjectTeachers || {});
+    const includeBtq = options.includeBtq !== false;
+    const hasGradeSubIds = new Set();
+    Object.values(classGrades || {}).forEach((stMap) => {
+      Object.keys(stMap || {}).forEach((subId) => hasGradeSubIds.add(subId));
+    });
+    const filtered = list.filter((s) => {
+      if (!s || !s.id || s.active === false) return false;
+      if (classSubKeys.length > 0) {
+        return classSubKeys.includes(s.id) || (includeBtq && s.id === 'SUB_BTQ') || hasGradeSubIds.has(s.id);
+      }
+      return true;
+    });
+    return filtered.sort((a, b) => (Number(a.order) || 999) - (Number(b.order) || 999) || String(a.name || '').localeCompare(String(b.name || ''), 'id'));
+  }
   function gMatchLaki(g) {
     return g.startsWith('LAKI');
   }
@@ -382,6 +490,14 @@
     GTK_SELF_EDITABLE_FIELDS,
     STUDENT_DAPODIK_FIELDS,
     isGtkRole,
+    isActiveStudent,
+    normalizePeriodYear,
+    normalizeSemesterCode,
+    getPeriodPathKey,
+    getSemesterDateRange,
+    getAcademicScorePredicate,
+    calculateGradeSummary,
+    resolveRaporSubjects,
     normalizeNis,
     getStudentUid,
     getStudentEmail,

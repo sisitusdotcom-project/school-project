@@ -778,10 +778,11 @@ const DB = {
     await db.ref(`ummi_journals/${studentId}/${journalId}`).remove();
     await this.syncStudentBTQGrade(studentId);
   },
-  async verifyParentUmmiJournal(studentId, journalId) {
+  async verifyParentUmmiJournal(studentId, journalId, parentName = '') {
     if (!isDBReady() || !studentId || !journalId) return;
     await db.ref(`ummi_journals/${studentId}/${journalId}`).update({
       parentVerified: true,
+      parentVerifiedBy: String(parentName || '').trim(),
       parentVerifiedAt: firebase.database.ServerValue.TIMESTAMP
     });
   },
@@ -911,15 +912,28 @@ const DB = {
       year = settings.currentAcademicYear || AppConfig.DEFAULT_SETTINGS.currentAcademicYear;
       sem = settings.currentSemester || AppConfig.DEFAULT_SETTINGS.currentSemester;
     }
+    const student = await this._read(`students/${studentId}`, null);
+    if (student?.classId) {
+      const fin = await this.getRaporFinalization(year, sem, student.classId);
+      if (fin?.finalized) return;
+    }
     const snap = await db.ref(`ummi_journals/${studentId}`).once('value');
     const journals = this.toArray(snap.val() || {});
     if (!journals.length) return;
+    const semRange = AppConfig.getSemesterDateRange ? AppConfig.getSemesterDateRange(year, sem) : null;
     const learningJournals = journals.filter((j) => {
-      const st = String((j && (j.sessionType || j.status)) || 'belajar').trim().toLowerCase();
-      return st === 'belajar' && (Number(j.score) || 0) > 0;
+      if (!j) return false;
+      const st = String(j.sessionType || j.status || 'belajar').trim().toLowerCase();
+      if (st !== 'belajar') return false;
+      const pageStr = String(j.page || '').trim().toUpperCase();
+      if (pageStr.includes('TIDAK MASUK') || pageStr === '(ALPA)' || pageStr === '(SAKIT)' || pageStr === '(IZIN)') return false;
+      if (semRange && j.date) {
+        if (j.date < semRange.startDateStr || j.date > semRange.endDateStr) return false;
+      }
+      return Number(j.score) > 0;
     });
     if (!learningJournals.length) return;
-    const scores = learningJournals.map(j => Number(j.score) || 0).filter(s => s > 0);
+    const scores = learningJournals.map((j) => Number(j.score) || 0).filter((s) => s > 0);
     if (!scores.length) return;
     const avgScore = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
     const sorted = learningJournals.sort((a, b) => (Number(b.meetingNo || b.meetingNumber) || 0) - (Number(a.meetingNo || a.meetingNumber) || 0));
@@ -930,7 +944,7 @@ const DB = {
       competency: compDesc,
       source: 'auto_ummi',
       updatedAt: firebase.database.ServerValue.TIMESTAMP
-    });
+    }, { merge: true, classId: student?.classId || '' });
   },
   getUmmiRoomRecommendations(ummiClasses) {
     const uArr = this.toArray(ummiClasses || {});
@@ -1559,14 +1573,6 @@ const DB = {
       updates[`students/${sid}/extracurriculars/${id}`] = null;
     });
     await db.ref().update(updates);
-    await this._syncLastNisToActual().catch(() => {});
-    if (this._getAuthWorkerUrl()) {
-      const targetAuthUid = (student && student.parentId && !Object.entries(allStudents || {}).some(([sid, s]) => sid !== id && s && s.parentId === student.parentId))
-        ? student.parentId
-        : id;
-      const fallbackEmail = student ? AppConfig.getStudentEmail(AppConfig.getStudentNis(student)) : '';
-      await this._callAuthWorker({ action: 'delete_user', uid: targetAuthUid, email: fallbackEmail }, true).catch(() => {});
-    }
   },
   async getGtkLeaves() {
     return this._readCollection('personnel/leaves', {});
@@ -2019,19 +2025,7 @@ const DB = {
         });
         if (!existingUser) userPayload.createdAt = firebase.database.ServerValue.TIMESTAMP;
         updates[`users/${resolvedUid}`] = userPayload;
-        const sameAsKtp = data.addressSameAsKtp !== undefined ? Boolean(data.addressSameAsKtp) : Boolean(existingEmp.addressSameAsKtp);
-    const ktpDetail = AppConfig.normalizeAddressDetail ? AppConfig.normalizeAddressDetail(data.ktpAddressDetail !== undefined ? data.ktpAddressDetail : (existingEmp.ktpAddressDetail || {})) : (data.ktpAddressDetail || existingEmp.ktpAddressDetail || {});
-    const rawKtpAddress = data.ktpAddress !== undefined ? data.ktpAddress : (existingEmp.ktpAddress || '');
-    const normalizedKtpAddress = rawKtpAddress
-      ? (AppConfig.normalizeGtkAddress ? AppConfig.normalizeGtkAddress(rawKtpAddress) : rawKtpAddress)
-      : (AppConfig.composeIndonesianAddress ? AppConfig.composeIndonesianAddress(ktpDetail) : '');
-    const rawDomDetail = sameAsKtp ? ktpDetail : (data.addressDetail !== undefined ? data.addressDetail : (existingEmp.addressDetail || {}));
-    const domDetail = AppConfig.normalizeAddressDetail ? AppConfig.normalizeAddressDetail(rawDomDetail) : rawDomDetail;
-    const rawDomAddress = sameAsKtp ? normalizedKtpAddress : (data.address !== undefined ? data.address : (existingEmp.address || ''));
-    const normalizedDomAddress = rawDomAddress
-      ? (AppConfig.normalizeGtkAddress ? AppConfig.normalizeGtkAddress(rawDomAddress) : rawDomAddress)
-      : (AppConfig.composeIndonesianAddress ? AppConfig.composeIndonesianAddress(domDetail) : '');
-    const empPayload = {
+        const empPayload = {
           ...(existingEmp || {}),
           id: empId,
           name,
@@ -2379,7 +2373,8 @@ const DB = {
     return ref.key;
   },
   _raporPath(type, year, sem) {
-    return `${type}/${String(year || '').replace(/\//g, '-')}_${sem}`;
+    const key = AppConfig.getPeriodPathKey ? AppConfig.getPeriodPathKey(year, sem) : `${String(year || '').replace(/\//g, '-')}_${sem}`;
+    return `${type}/${key}`;
   },
   async getAcademicGrades(year, sem, studentId) {
     if (!year || !sem || !studentId) return {};
@@ -2397,28 +2392,42 @@ const DB = {
       return {};
     }
   },
-  async getClassRankings(year, sem, classId) {
+  async invalidateClassRankings(year, sem, classId) {
+    if (!isDBReady() || !year || !sem || !classId) return;
+    const pathKey = `${AppConfig.getPeriodPathKey ? AppConfig.getPeriodPathKey(year, sem) : `${String(year).replace(/\//g, '-')}_${sem}`}/${classId}`;
+    await db.ref(`class_rankings/${pathKey}`).remove().catch(() => {});
+  },
+  async getClassRankings(year, sem, classId, options = {}) {
     if (!year || !sem || !classId) return {};
-    const pathKey = `${String(year).replace('/', '-')}_${sem}/${classId}`;
+    const periodKey = AppConfig.getPeriodPathKey ? AppConfig.getPeriodPathKey(year, sem) : `${String(year).replace(/\//g, '-')}_${sem}`;
+    const pathKey = `${periodKey}/${classId}`;
     try {
-      const cached = await this._readCollection(`class_rankings/${pathKey}`, {});
-      if (cached && Object.keys(cached).length) return cached;
-    } catch (_) {}
-    try {
-      const [students, allGrades] = await Promise.all([
+      const [students, allGrades, allSubjects, classObj] = await Promise.all([
         this.getStudentsByClass(classId),
-        this.getAllAcademicGrades(year, sem)
+        this.getAllAcademicGrades(year, sem),
+        this.getSubjects(),
+        this._read(`classes/${classId}`, {})
       ]);
-      const rankings = window.AppConfig?.calculateClassRankings ? window.AppConfig.calculateClassRankings(students, allGrades) : {};
+      const activeSubjects = options.activeSubjectIds
+        ? null
+        : (AppConfig.resolveRaporSubjects ? AppConfig.resolveRaporSubjects(allSubjects, classObj || {}, allGrades) : []);
+      const activeSubjectIds = options.activeSubjectIds || (activeSubjects || []).map((s) => s.id);
+      const rankings = window.AppConfig?.calculateClassRankings
+        ? window.AppConfig.calculateClassRankings(students, allGrades, { activeSubjectIds })
+        : {};
       if (rankings && Object.keys(rankings).length && isDBReady()) {
-        const isOrtu = typeof Auth !== 'undefined' && Auth.currentUser && Auth.currentUser.role === 'ortu';
-        if (!isOrtu) {
-          db.ref(`class_rankings/${pathKey}`).update(rankings).catch(() => {});
+        const role = typeof Auth !== 'undefined' ? (Auth.currentRole || Auth.userData?.role) : '';
+        if (role && role !== 'ortu' && role !== 'komite') {
+          db.ref(`class_rankings/${pathKey}`).set(rankings).catch(() => {});
         }
       }
       return rankings;
     } catch (_) {
-      return {};
+      try {
+        return await this._readCollection(`class_rankings/${pathKey}`, {});
+      } catch (_err) {
+        return {};
+      }
     }
   },
   async getStudentClassRank(year, sem, studentId, classId) {
@@ -2521,28 +2530,88 @@ const DB = {
     }
   },
   async getSubjectChapters(year, sem, classId, subjectId) {
-    return this._read(`subject_chapters/${year}/${sem}/${classId}/${subjectId}`, []);
+    const primary = await this._read(`${this._raporPath('subject_chapters', year, sem)}/${classId}/${subjectId}`, null);
+    if (primary !== null) return primary;
+    const legacy = await this._read(`subject_chapters/${year}/${sem}/${classId}/${subjectId}`, []);
+    return Array.isArray(legacy) ? legacy : [];
   },
   async saveSubjectChapters(year, sem, classId, subjectId, chapters) {
     if (!isDBReady()) return;
-    await db.ref(`subject_chapters/${year}/${sem}/${classId}/${subjectId}`).set(chapters);
+    await db.ref(`${this._raporPath('subject_chapters', year, sem)}/${classId}/${subjectId}`).set(chapters);
   },
   async getRaporFinalization(year, sem, classId) {
+    const primary = await this._read(`${this._raporPath('rapor_finalization', year, sem)}/${classId}`, null);
+    if (primary) return primary;
     return this._read(`rapor_finalization/${year}/${sem}/${classId}`, null);
   },
-  async saveRaporFinalization(year, sem, classId, data) {
+  async getRaporFinalizationsByPeriod(year, sem) {
+    const primary = await this._readCollection(this._raporPath('rapor_finalization', year, sem), {});
+    if (primary && Object.keys(primary).length) return primary;
+    return this._readCollection(`rapor_finalization/${year}/${sem}`, {});
+  },
+  async saveRaporFinalization(year, sem, classId, data = {}) {
     if (!isDBReady()) return;
-    await db.ref(`rapor_finalization/${year}/${sem}/${classId}`).set({
+    const [settings, users, dir] = await Promise.all([
+      this.getSettings().catch(() => ({})),
+      this.getAllUsers().catch(() => ({})),
+      this.getPersonnelDirectory().catch(() => ({}))
+    ]);
+    const kepsek = AppConfig.getHeadmasterProfile ? AppConfig.getHeadmasterProfile(settings, users, dir) : { name: AppConfig.SCHOOL_PROFILE.headmaster, nbm: AppConfig.SCHOOL_PROFILE.headmasterNbm };
+    const waliUser = data.finalizedBy ? (users[data.finalizedBy] || null) : null;
+    const waliEmp = data.finalizedBy ? Object.values(dir || {}).find((e) => e && e.userId === data.finalizedBy) : null;
+    const waliNbm = AppConfig.resolveEmployeeNbm ? AppConfig.resolveEmployeeNbm(waliUser, waliEmp) : (waliEmp?.nbm || waliUser?.nbm || '-');
+    await db.ref(`${this._raporPath('rapor_finalization', year, sem)}/${classId}`).set({
       ...data,
+      academicYear: String(year || settings.currentAcademicYear || ''),
+      semester: AppConfig.normalizeSemesterCode ? AppConfig.normalizeSemesterCode(sem) : String(sem || '1'),
+      reportDate: data.reportDate || settings.reportDate || '',
+      kepsekName: data.kepsekName || kepsek.name,
+      kepsekNbm: data.kepsekNbm || kepsek.nbm,
+      waliKelasName: data.waliKelasName || AppConfig.formatUserName?.(waliUser) || waliEmp?.name || '',
+      waliKelasNbm: data.waliKelasNbm || waliNbm || '-',
       finalizedAt: firebase.database.ServerValue.TIMESTAMP
     });
   },
-  async saveAcademicGrade(year, sem, studentId, subjectId, data) {
-    if (!isDBReady()) return;
-    await db.ref(`${this._raporPath('academic_grades', year, sem)}/${studentId}/${subjectId}`).set({
-      ...data,
-      updatedAt: firebase.database.ServerValue.TIMESTAMP
+  async saveAcademicGrade(year, sem, studentId, subjectId, data = {}, options = {}) {
+    if (!isDBReady() || !year || !sem || !studentId || !subjectId) return;
+    const ref = db.ref(`${this._raporPath('academic_grades', year, sem)}/${studentId}/${subjectId}`);
+    if (options.clear) {
+      await ref.remove();
+    } else if (options.merge) {
+      await ref.update({
+        ...data,
+        updatedAt: firebase.database.ServerValue.TIMESTAMP
+      });
+    } else {
+      await ref.set({
+        ...data,
+        updatedAt: firebase.database.ServerValue.TIMESTAMP
+      });
+    }
+    const targetClassId = options.classId || (await this._read(`students/${studentId}/classId`, ''));
+    if (targetClassId) await this.invalidateClassRankings(year, sem, targetClassId);
+  },
+  async recalculateStudentAttendanceFromDaily(classId, year, sem) {
+    if (!isDBReady() || !classId) return {};
+    const range = AppConfig.getSemesterDateRange ? AppConfig.getSemesterDateRange(year, sem) : AppConfig.getAcademicYearDateRange(year);
+    const snap = await db.ref('student_attendance_daily').orderByKey().startAt(range.startDateStr).endAt(range.endDateStr).once('value');
+    const dailyMap = snap.val() || {};
+    const totals = {};
+    Object.values(dailyMap).forEach((dateBucket) => {
+      const classLog = dateBucket && dateBucket[classId];
+      if (!classLog || typeof classLog !== 'object') return;
+      Object.entries(classLog).forEach(([sid, rec]) => {
+        if (!rec) return;
+        const rawStatus = typeof rec === 'string' ? rec : (typeof rec === 'object' ? rec.status : '');
+        const st = String(rawStatus || '').trim().toUpperCase();
+        if (!st) return;
+        if (!totals[sid]) totals[sid] = { sakit: 0, izin: 0, alpa: 0 };
+        if (st === 'S' || st === 'SAKIT') totals[sid].sakit++;
+        else if (st === 'I' || st === 'IZIN') totals[sid].izin++;
+        else if (st === 'A' || st === 'ALPA' || st === 'ALPHA') totals[sid].alpa++;
+      });
     });
+    return totals;
   },
   async getStudentExtracurriculars(year, sem, studentId) {
     return this._readCollection(`${this._raporPath('student_extracurriculars', year, sem)}/${studentId}`, {});

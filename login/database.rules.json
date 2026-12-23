@@ -44,18 +44,24 @@
     },
     "ummi_classes": {
       ".read": "auth != null",
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu')"
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu' && root.child('users').child(auth.uid).child('role').val() !== 'komite')"
     },
     "ummi_journals": {
-      ".read": "auth != null",
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu' && root.child('users').child(auth.uid).child('role').val() !== 'komite')",
       "$studentId": {
-        ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu' || root.child('students').child($studentId).child('parentId').val() === auth.uid || auth.uid === $studentId)",
-        ".write": "auth != null"
+        ".read": "auth != null && ((root.child('users').child(auth.uid).child('role').val() !== 'ortu' && root.child('users').child(auth.uid).child('role').val() !== 'komite') || root.child('students').child($studentId).child('parentId').val() === auth.uid || auth.uid === $studentId)",
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu' && root.child('users').child(auth.uid).child('role').val() !== 'komite')",
+        "$journalId": {
+          "parentVerified": { ".write": "auth != null && (root.child('students').child($studentId).child('parentId').val() === auth.uid || auth.uid === $studentId)" },
+          "parentVerifiedBy": { ".write": "auth != null && (root.child('students').child($studentId).child('parentId').val() === auth.uid || auth.uid === $studentId)" },
+          "parentVerifiedAt": { ".write": "auth != null && (root.child('students').child($studentId).child('parentId').val() === auth.uid || auth.uid === $studentId)" }
+        }
       }
     },
     "ummi_exams": {
       ".read": "auth != null",
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu')"
+      ".indexOn": ["studentId", "scheduledDate", "status"],
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu' && root.child('users').child(auth.uid).child('role').val() !== 'komite')"
     },
     "rooms": {
       ".read": "auth != null",
@@ -75,60 +81,71 @@
         "parentId": { ".validate": "root.child('users').child(auth.uid).child('role').val() !== 'ortu' || newData.val() === data.val()" },
         "status": { ".validate": "root.child('users').child(auth.uid).child('role').val() !== 'ortu' || newData.val() === data.val()" },
         "isActive": { ".validate": "root.child('users').child(auth.uid).child('role').val() !== 'ortu' || newData.val() === data.val()" },
-        "registrationTrack": { ".validate": "root.child('users').child(auth.uid).child('role').val() !== 'ortu' || newData.val() === data.val()" }
+        "registrationTrack": { ".validate": "root.child('users').child(auth.uid).child('role').val() !== 'ortu' || newData.val() === data.val()" },
+        "ummiLevel": { ".validate": "root.child('users').child(auth.uid).child('role').val() !== 'ortu' || newData.val() === data.val()" },
+        "extracurriculars": { ".validate": "root.child('users').child(auth.uid).child('role').val() !== 'ortu' || newData.val() === data.val()" },
+        "achievements": { ".validate": "root.child('users').child(auth.uid).child('role').val() !== 'ortu' || newData.val() === data.val()" }
       }
     },
     "assessments": {
-      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu')",
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu' && root.child('users').child(auth.uid).child('role').val() !== 'komite')",
       "$year_sem": {
         "$studentId": {
-          ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu' || root.child('students').child($studentId).child('parentId').val() === auth.uid || auth.uid === $studentId)",
-          ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu')"
+          ".read": "auth != null && ((root.child('users').child(auth.uid).child('role').val() !== 'ortu' && root.child('users').child(auth.uid).child('role').val() !== 'komite') || root.child('students').child($studentId).child('parentId').val() === auth.uid || auth.uid === $studentId)",
+          ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'curriculum' || root.child('users').child(auth.uid).child('role').val() === 'kepsek' || root.child('users').child(auth.uid).child('unitFlags').child('WAKA_KURIKULUM').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('STAF_KURIKULUM').val() === true || ((root.child('users').child(auth.uid).child('role').val() === 'guru' || root.child('users').child(auth.uid).child('role').val() === 'guruUmmi' || root.child('users').child(auth.uid).child('role').val() === 'guruEkskul') && root.child('rapor_finalization').child($year_sem).child(root.child('students').child($studentId).child('classId').val()).child('finalized').val() !== true))"
         }
       }
     },
     "academic_grades": {
-      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu')",
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu' && root.child('users').child(auth.uid).child('role').val() !== 'komite')",
       "$year_sem": {
         "$studentId": {
-          ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu' || root.child('students').child($studentId).child('parentId').val() === auth.uid || auth.uid === $studentId)",
-          ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu')"
+          ".read": "auth != null && ((root.child('users').child(auth.uid).child('role').val() !== 'ortu' && root.child('users').child(auth.uid).child('role').val() !== 'komite') || root.child('students').child($studentId).child('parentId').val() === auth.uid || auth.uid === $studentId)",
+          ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'curriculum' || root.child('users').child(auth.uid).child('role').val() === 'kepsek' || root.child('users').child(auth.uid).child('unitFlags').child('WAKA_KURIKULUM').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('STAF_KURIKULUM').val() === true || ((root.child('users').child(auth.uid).child('role').val() === 'guru' || root.child('users').child(auth.uid).child('role').val() === 'guruUmmi' || root.child('users').child(auth.uid).child('role').val() === 'guruEkskul' || root.child('users').child(auth.uid).child('unitFlags').child('TIM_UMMI').val() === true) && root.child('rapor_finalization').child($year_sem).child(root.child('students').child($studentId).child('classId').val()).child('finalized').val() !== true))",
+          "$subjectId": {
+            "score": { ".validate": "!newData.exists() || (newData.isNumber() && newData.val() >= 0 && newData.val() <= 100)" },
+            "ph": { ".validate": "!newData.exists() || (newData.isNumber() && newData.val() >= 0 && newData.val() <= 100)" },
+            "sts1": { ".validate": "!newData.exists() || (newData.isNumber() && newData.val() >= 0 && newData.val() <= 100)" },
+            "sas": { ".validate": "!newData.exists() || (newData.isNumber() && newData.val() >= 0 && newData.val() <= 100)" },
+            "sts2": { ".validate": "!newData.exists() || (newData.isNumber() && newData.val() >= 0 && newData.val() <= 100)" },
+            "sat": { ".validate": "!newData.exists() || (newData.isNumber() && newData.val() >= 0 && newData.val() <= 100)" }
+          }
         }
       }
     },
     "student_extracurriculars": {
-      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu')",
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu' && root.child('users').child(auth.uid).child('role').val() !== 'komite')",
       "$year_sem": {
         "$studentId": {
-          ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu' || root.child('students').child($studentId).child('parentId').val() === auth.uid || auth.uid === $studentId)",
-          ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu')"
+          ".read": "auth != null && ((root.child('users').child(auth.uid).child('role').val() !== 'ortu' && root.child('users').child(auth.uid).child('role').val() !== 'komite') || root.child('students').child($studentId).child('parentId').val() === auth.uid || auth.uid === $studentId)",
+          ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'curriculum' || root.child('users').child(auth.uid).child('role').val() === 'kepsek' || root.child('users').child(auth.uid).child('unitFlags').child('WAKA_KURIKULUM').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('STAF_KURIKULUM').val() === true || ((root.child('users').child(auth.uid).child('role').val() === 'guru' || root.child('users').child(auth.uid).child('role').val() === 'guruEkskul' || root.child('users').child(auth.uid).child('role').val() === 'guruUmmi' || root.child('users').child(auth.uid).child('role').val() === 'studentAffairs') && root.child('rapor_finalization').child($year_sem).child(root.child('students').child($studentId).child('classId').val()).child('finalized').val() !== true))"
         }
       }
     },
     "cocurriculars": {
-      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu')",
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu' && root.child('users').child(auth.uid).child('role').val() !== 'komite')",
       "$year_sem": {
         "$studentId": {
-          ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu' || root.child('students').child($studentId).child('parentId').val() === auth.uid || auth.uid === $studentId)",
-          ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu')"
+          ".read": "auth != null && ((root.child('users').child(auth.uid).child('role').val() !== 'ortu' && root.child('users').child(auth.uid).child('role').val() !== 'komite') || root.child('students').child($studentId).child('parentId').val() === auth.uid || auth.uid === $studentId)",
+          ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'curriculum' || root.child('users').child(auth.uid).child('role').val() === 'kepsek' || root.child('users').child(auth.uid).child('unitFlags').child('WAKA_KURIKULUM').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('STAF_KURIKULUM').val() === true || (root.child('users').child(auth.uid).child('role').val() === 'guru' && root.child('rapor_finalization').child($year_sem).child(root.child('students').child($studentId).child('classId').val()).child('finalized').val() !== true))"
         }
       }
     },
     "attendances": {
-      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu')",
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu' && root.child('users').child(auth.uid).child('role').val() !== 'komite')",
       "$year_sem": {
         "$studentId": {
-          ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu' || root.child('students').child($studentId).child('parentId').val() === auth.uid || auth.uid === $studentId)",
-          ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu')"
+          ".read": "auth != null && ((root.child('users').child(auth.uid).child('role').val() !== 'ortu' && root.child('users').child(auth.uid).child('role').val() !== 'komite') || root.child('students').child($studentId).child('parentId').val() === auth.uid || auth.uid === $studentId)",
+          ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'curriculum' || root.child('users').child(auth.uid).child('role').val() === 'kepsek' || root.child('users').child(auth.uid).child('unitFlags').child('WAKA_KURIKULUM').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('STAF_KURIKULUM').val() === true || (root.child('users').child(auth.uid).child('role').val() === 'guru' && root.child('rapor_finalization').child($year_sem).child(root.child('students').child($studentId).child('classId').val()).child('finalized').val() !== true))"
         }
       }
     },
     "teacher_notes": {
-      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu')",
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu' && root.child('users').child(auth.uid).child('role').val() !== 'komite')",
       "$year_sem": {
         "$studentId": {
-          ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu' || root.child('students').child($studentId).child('parentId').val() === auth.uid || auth.uid === $studentId)",
-          ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu')"
+          ".read": "auth != null && ((root.child('users').child(auth.uid).child('role').val() !== 'ortu' && root.child('users').child(auth.uid).child('role').val() !== 'komite') || root.child('students').child($studentId).child('parentId').val() === auth.uid || auth.uid === $studentId)",
+          ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'curriculum' || root.child('users').child(auth.uid).child('role').val() === 'kepsek' || root.child('users').child(auth.uid).child('unitFlags').child('WAKA_KURIKULUM').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('STAF_KURIKULUM').val() === true || (root.child('users').child(auth.uid).child('role').val() === 'guru' && root.child('rapor_finalization').child($year_sem).child(root.child('students').child($studentId).child('classId').val()).child('finalized').val() !== true))"
         }
       }
     },
@@ -464,16 +481,25 @@
       }
     },
     "subject_chapters": {
-      ".read": "auth != null",
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu')"
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu' && root.child('users').child(auth.uid).child('role').val() !== 'komite')",
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu' && root.child('users').child(auth.uid).child('role').val() !== 'komite')"
     },
     "rapor_finalization": {
       ".read": "auth != null",
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu')"
+      "$year_sem": {
+        "$classId": {
+          ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'curriculum' || root.child('users').child(auth.uid).child('role').val() === 'kepsek' || root.child('users').child(auth.uid).child('unitFlags').child('WAKA_KURIKULUM').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('STAF_KURIKULUM').val() === true || root.child('classes').child($classId).child('teacherId').val() === auth.uid)"
+        }
+      }
     },
     "class_rankings": {
-      ".read": "auth != null",
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu')"
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu' && root.child('users').child(auth.uid).child('role').val() !== 'komite')",
+      "$year_sem": {
+        "$classId": {
+          ".read": "auth != null && ((root.child('users').child(auth.uid).child('role').val() !== 'ortu' && root.child('users').child(auth.uid).child('role').val() !== 'komite') || root.child('rapor_finalization').child($year_sem).child($classId).child('finalized').val() === true)",
+          ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu' && root.child('users').child(auth.uid).child('role').val() !== 'komite')"
+        }
+      }
     },
     "notifications": {
       "$uid": {

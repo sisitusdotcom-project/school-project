@@ -29,7 +29,7 @@ const KepsekPages = {
       position: 'Kepala Sekolah',
       date: today
     });
-    const studentArr = DB.toArray(students);
+    const studentArr = DB.toArray(students).filter(s => AppConfig.isActiveStudent(s));
     const classArr = DB.toArray(classes);
     const charArr = DB.toArray(chars).filter(c => c.active !== false).sort((a, b) => (a.order || 0) - (b.order || 0));
     const obsArr = DB.toArray(obsData);
@@ -260,8 +260,9 @@ const KepsekPages = {
         const scores = allAssess?.[s.id];
         if (!scores) return;
         Object.values(scores).forEach(d => {
-          if (d.score) {
-            clsTotal += d.score;
+          const sc = AppConfig.characterGradeToNumeric(d?.score);
+          if (sc) {
+            clsTotal += sc;
             clsCount++;
           }
         });
@@ -283,15 +284,17 @@ const KepsekPages = {
     const settings = await DB.getSettings();
     const year = settings.currentAcademicYear;
     const sem = settings.currentSemester;
-    const [classes, students, users, allAssess, allAcad] = await Promise.all([
+    const [classes, students, users, allAssess, allAcad, allNotes, finalizations] = await Promise.all([
       DB.getClasses(),
       DB.getAllStudents(),
       DB.getAllUsers(),
       DB.getAllAssessmentsForPeriod(year, sem),
-      DB.getAllAcademicGrades(year, sem)
+      DB.getAllAcademicGrades(year, sem),
+      DB._readCollection ? DB._readCollection(DB._raporPath('teacher_notes', year, sem), {}) : Promise.resolve({}),
+      DB.getRaporFinalizationsByPeriod ? DB.getRaporFinalizationsByPeriod(year, sem) : Promise.resolve({})
     ]);
     const classArr = DB.toArray(classes);
-    const studentArr = DB.toArray(students);
+    const studentArr = DB.toArray(students).filter(s => AppConfig.isActiveStudent(s));
     const renderCards = () => {
       const q = (document.getElementById('search-report-cls')?.value || '').toLowerCase();
       const phaseFilter = document.getElementById('filter-report-phase')?.value || '';
@@ -313,13 +316,16 @@ const KepsekPages = {
         clsStudents.forEach(s => {
           const sAcad = allAcad?.[s.id];
           const sChar = allAssess?.[s.id];
-          let hasAny = false;
+          const sNote = allNotes?.[s.id];
+          let hasAcad = false;
+          let hasChar = false;
           if (sAcad) {
             Object.values(sAcad).forEach(g => {
-              if (g.score) {
-                acadTotal += parseInt(g.score);
+              const raw = g?.score;
+              if (raw !== null && raw !== undefined && String(raw).trim() !== '' && Number.isFinite(Number(raw))) {
+                acadTotal += Number(raw);
                 acadCount++;
-                hasAny = true;
+                hasAcad = true;
               }
             });
           }
@@ -329,16 +335,17 @@ const KepsekPages = {
               if (sc) {
                 charTotal += sc;
                 charCount++;
-                hasAny = true;
+                hasChar = true;
               }
             });
           }
-          if (hasAny) evaluatedCount++;
+          if (hasAcad && hasChar && (sNote?.note || finalizations?.[c.id]?.finalized)) evaluatedCount++;
         });
         const acadAvg = acadCount > 0 ? Math.round(acadTotal / acadCount) : '-';
         const charAvgNum = charCount > 0 ? (charTotal / charCount) : 0;
         const charAvg = charCount > 0 ? AppConfig.numericToCharacterGrade(charAvgNum) : '-';
         const progressPct = count > 0 ? Math.round((evaluatedCount / count) * 100) : 0;
+        const isFinCls = Boolean(finalizations?.[c.id]?.finalized);
         return `
           <div class="card class-card report-class-card" data-href="#/kepsek/class/${c.id}">
             <div class="report-class-header">
@@ -346,7 +353,7 @@ const KepsekPages = {
                 <h3 class="card-title text-base mb-1">${AppConfig.escapeHtml(c.name)}</h3>
                 <span class="badge badge-outline">Fase ${AppConfig.escapeHtml(phase)}</span>
               </div>
-              <span class="badge ${progressPct === 100 ? 'badge-success' : (progressPct > 0 ? 'badge-primary' : 'badge-warning')}">${progressPct}% Lengkap</span>
+              <span class="badge ${isFinCls ? 'badge-success' : (progressPct === 100 ? 'badge-primary' : 'badge-warning')}">${isFinCls ? 'Difinalisasi' : `${progressPct}% Lengkap`}</span>
             </div>
             <div class="report-class-walas">
               <i class="ph ph-chalkboard-teacher"></i> Wali Kelas: <strong>${teacher ? AppConfig.escapeHtml(teacher.name) : 'Belum ditugaskan'}</strong>
@@ -377,8 +384,14 @@ const KepsekPages = {
         containerEl.innerHTML = cardsHtml;
         containerEl.querySelectorAll('[data-href]').forEach(card => {
           card.onclick = (e) => {
+            if (e.target.closest('a, button')) return;
             const target = e.currentTarget.dataset.href;
             if (target) window.location.hash = target;
+          };
+        });
+        containerEl.querySelectorAll('[data-open-class]').forEach(btn => {
+          btn.onclick = () => {
+            window.location.hash = `#/kepsek/class/${btn.dataset.openClass}`;
           };
         });
       }
@@ -425,8 +438,8 @@ const KepsekPages = {
       DB.getAllUsers(),
       DB.getAllAssessmentsForPeriod(year, sem),
       DB.getAllAcademicGrades(year, sem),
-      DB._readCollection ? DB._readCollection(`attendances/${year}_${sem}`, {}) : Promise.resolve({}),
-      DB._readCollection ? DB._readCollection(`teacher_notes/${year}_${sem}`, {}) : Promise.resolve({})
+      DB._readCollection ? DB._readCollection(DB._raporPath('attendances', year, sem), {}) : Promise.resolve({}),
+      DB._readCollection ? DB._readCollection(DB._raporPath('teacher_notes', year, sem), {}) : Promise.resolve({})
     ]);
     const cls = classes[classId];
     if (!cls) {
@@ -448,7 +461,7 @@ const KepsekPages = {
     const allSubjectsArr = DB.toArray(subjects).sort((a, b) => (a.order || 0) - (b.order || 0));
     const assignedSubIds = Object.keys(cls.subjectTeachers || {});
     const activeSubjects = allSubjectsArr.filter(s => assignedSubIds.length === 0 || assignedSubIds.includes(s.id));
-    Router.setTitle(`Laporan ${AppConfig.escapeHtml(cls.name)}`, `Fase ${AppConfig.escapeHtml(phase)} · TA ${year} Semester ${sem}`);
+    Router.setTitle(`Laporan ${cls.name}`, `Fase ${phase} · TA ${year} Semester ${sem}`);
     let activeTab = 'summary';
     let searchQuery = '';
     const renderContent = () => {
