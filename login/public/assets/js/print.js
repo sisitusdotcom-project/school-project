@@ -68,7 +68,7 @@ async function _resolveReportPrintContext(settings, cls, subjectsObj, ekskulsObj
   const findDirProfile = (uid, name) => dirList.find(d => d && ((uid && d.userId === uid) || (name && d.name && normPersonName(d.name) === normPersonName(name)))) || null;
   const kepsekInfo = (window.AppConfig && AppConfig.getHeadmasterProfile)
     ? AppConfig.getHeadmasterProfile(settings, usersMap, directoryObj, finalization)
-    : { name: settings.kepsekName || 'Dhani Harsyahyadi, S.H.I.', nbm: settings.kepsekNBM || settings.kepsekNbm || '1314863', label: 'NBM' };
+    : { name: AppConfig.SCHOOL_PROFILE?.headmaster || 'Kepala Sekolah', nbm: AppConfig.SCHOOL_PROFILE?.headmasterNbm || '-', label: 'NBM' };
   const kepsekName = kepsekInfo.name;
   const headmasterNBM = kepsekInfo.nbm;
   const headmasterIdLabel = kepsekInfo.label || 'NBM';
@@ -288,7 +288,7 @@ function _buildStudentReportPagesHtml(ctx, { student, academic = {}, cocu = null
             </tr>
             <tr>
                 <td>Alamat</td>
-                <td>: <span>${_escPrint(schoolProfile.address)}</span></td>
+                <td>: <span>${_escPrint(schoolProfile.shortAddress || schoolProfile.address)}</span></td>
                 <td>Tahun Ajaran</td>
                 <td>: <span>${_escPrint(year)}</span></td>
             </tr>
@@ -536,7 +536,7 @@ async function generateCertificate(achieveId, container) {
     const wakaNbm = (waka && (waka.nbm || waka.nip)) ? `NBM: ${waka.nbm || waka.nip}` : (settings.wakaKesiswaanNbm ? `NBM: ${settings.wakaKesiswaanNbm}` : 'NBM: 1333984');
     const kepsekProfile = (window.AppConfig && AppConfig.getHeadmasterProfile)
       ? AppConfig.getHeadmasterProfile(settings, users)
-      : { name: settings.kepsekName || 'Dhani Harsyahyadi, S.H.I.', nbm: settings.kepsekNBM || settings.kepsekNbm || '1314863', label: 'NBM' };
+      : { name: AppConfig.SCHOOL_PROFILE?.headmaster || 'Kepala Sekolah', nbm: AppConfig.SCHOOL_PROFILE?.headmasterNbm || '-', label: 'NBM' };
     const kepsekName = kepsekProfile.name;
     const kepsekNbm = `${kepsekProfile.label || 'NBM'}: ${kepsekProfile.nbm || '-'}`;
     const isJuara = (achieve.participationType || 'Juara') === 'Juara' || (achieve.rank && !achieve.rank.toLowerCase().includes('partisipan') && !achieve.rank.toLowerCase().includes('peserta'));

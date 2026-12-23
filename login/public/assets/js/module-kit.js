@@ -391,7 +391,12 @@ const ModuleKit = {
       const myEmpId = myEmp ? myEmp.id : '';
       return all.filter((r) => (r.teacherId && r.teacherId === uid) || (r.gtkId && r.gtkId === uid) || (r.employeeId && (r.employeeId === uid || (myEmpId && r.employeeId === myEmpId))) || r.createdBy === uid || (r.teacherIdName && cleanUser && r.teacherIdName.toLowerCase().replace(/[^a-z0-9]/g, '') === cleanUser) || (r.employeeIdName && cleanUser && r.employeeIdName.toLowerCase().replace(/[^a-z0-9]/g, '') === cleanUser));
     };
-    const [rows, refs] = await Promise.all([loadRows(), this.loadRefs(def)]);
+    const [rows, refs, mkUsers, mkDir] = await Promise.all([
+      loadRows(),
+      this.loadRefs(def),
+      DB.getAllUsers ? DB.getAllUsers().catch(() => ({})) : Promise.resolve({}),
+      (!isOrtu && DB.getPersonnelDirectory) ? DB.getPersonnelDirectory().catch(() => ({})) : Promise.resolve({})
+    ]);
     const state = { rows, q: '', status: '', editing: null };
     const listFields = def.fields.filter((f) => f.list !== false);
     const statusField = def.fields.find((f) => f.key === def.statusField);
@@ -535,7 +540,10 @@ const ModuleKit = {
         const stampDate = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
         const docTitle = `LAPORAN DATA ${(def.noun || title).toUpperCase()}`;
         const filterDesc = state.status ? `Status: ${state.status}` : 'Semua Status';
-        const kepsekName = 'Dhani Harsyahyadi, S.H.I.';
+        const kepsekProfile = AppConfig.getHeadmasterProfile
+          ? AppConfig.getHeadmasterProfile({}, mkUsers, mkDir)
+          : { name: AppConfig.SCHOOL_PROFILE?.headmaster || 'Kepala Sekolah' };
+        const kepsekName = kepsekProfile.name;
         const unitLabel = (def.units && def.units[0]) ? (AppConfig.UNIT_LABELS[def.units[0]] || 'Penanggung Jawab') : 'Koordinator Unit';
         const unitLeaderName = (def.role === 'finance' || def.units?.includes('WAKA_KEUANGAN')) ? 'Ainaini Ratna Noeri, M.Pd.' : ((def.role === 'curriculum' || def.units?.includes('WAKA_KURIKULUM')) ? 'Nur Fadhilah, S.Pd.' : 'Koordinator Unit Terkait');
         printSheet.innerHTML = `

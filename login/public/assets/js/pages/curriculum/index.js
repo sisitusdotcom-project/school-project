@@ -97,14 +97,6 @@ const CurriculumPages = {
               <label>Tanggal Pembagian Rapor</label>
               <input type="date" id="set-report-date" value="${AppConfig.escapeHtml(settings.reportDate || '')}">
             </div>
-            <div class="form-group">
-              <label>Nama Kepala Sekolah (Opsional Override)</label>
-              <input id="set-kepsek-name" value="${AppConfig.escapeHtml(settings.kepsekName || '')}" placeholder="Otomatis dari akun Kepsek jika kosong">
-            </div>
-            <div class="form-group compact-field">
-              <label>NBM Kepala Sekolah</label>
-              <input id="set-kepsek-nbm" value="${AppConfig.escapeHtml(settings.kepsekNbm || '')}" placeholder="Contoh: 1314863">
-            </div>
             <button type="submit" class="btn btn-primary"><i class="ph ph-floppy-disk"></i> Simpan Pengaturan</button>
           </form>
         </div>
@@ -125,16 +117,12 @@ const CurriculumPages = {
           const yearVal = document.getElementById('set-year').value.trim();
           const semVal = document.getElementById('set-sem').value;
           const reportDateVal = document.getElementById('set-report-date')?.value || '';
-          const kepsekNameVal = document.getElementById('set-kepsek-name')?.value.trim() || '';
-          const kepsekNbmVal = document.getElementById('set-kepsek-nbm')?.value.trim() || '';
           await DB.updateSettings({
             academicYear: yearVal,
             currentAcademicYear: yearVal,
             semester: semVal === '2' ? 'Genap' : 'Ganjil',
             currentSemester: semVal,
-            reportDate: reportDateVal,
-            kepsekName: kepsekNameVal,
-            kepsekNbm: kepsekNbmVal
+            reportDate: reportDateVal
           });
           await this.renderDashboard(container);
         } catch (error) {

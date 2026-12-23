@@ -488,8 +488,6 @@
         currentAcademicYear: '2026/2027',
         currentSemester: '1',
         reportDate: '',
-        kepsekName: '',
-        kepsekNbm: '',
         defaultUniforms: Object.freeze({
             'Senin': 'Putih - Merah (Upacara)',
             'Selasa': 'Batik Muhammadiyah - Putih',
@@ -2285,6 +2283,7 @@
         npsn: '69899722',
         accreditation: 'Terakreditasi "B"',
         address: 'Jl. H. Syukur No. 65, Sedati Gede, Kec. Sedati, Sidoarjo 61253',
+        shortAddress: 'Jl. H. Syukur No. 65, Sedati',
         phone: '0859-6439-9398',
         website: 'musada.sch.id',
         email: 'sdmusada16@gmail.com',
@@ -2338,16 +2337,16 @@
     function getHeadmasterProfile(settings = {}, usersMap = null, dirMap = null, finalization = null) {
         const finName = String(finalization?.kepsekName || '').trim();
         const finNbm = String(finalization?.kepsekNbm || '').trim();
-        const setName = String(settings?.kepsekName || '').trim();
-        const setNbm = String(settings?.kepsekNbm || '').trim();
         const usersList = usersMap ? (Array.isArray(usersMap) ? usersMap : Object.values(usersMap)) : [];
         const kepsekUser = usersList.find((u) => u && u.role === ROLES.KEPSEK && u.isActive !== false) || null;
         const dirList = dirMap ? (Array.isArray(dirMap) ? dirMap : Object.values(dirMap)) : [];
-        const kepsekDir = dirList.find((e) => e && ((kepsekUser && e.userId === kepsekUser.id) || String(e.structuralAmanah || '').toLowerCase().includes('kepala sekolah')) && e.status !== 'Nonaktif') || null;
-        const name = finName || setName || kepsekDir?.name || kepsekUser?.name || SCHOOL_PROFILE.headmaster;
-        const nbm = finNbm || setNbm || resolveEmployeeNbm(kepsekUser, kepsekDir, SCHOOL_PROFILE.headmasterNbm);
+        const kepsekDir = (kepsekUser ? dirList.find((e) => e && e.userId === kepsekUser.id && e.status !== 'Nonaktif') : null)
+            || dirList.find((e) => e && String(e.structuralAmanah || '').toLowerCase().includes('kepala sekolah') && e.status !== 'Nonaktif')
+            || null;
+        const name = finName || kepsekDir?.name || kepsekUser?.name || SCHOOL_PROFILE.headmaster;
+        const nbm = finNbm || resolveEmployeeNbm(kepsekUser, kepsekDir, SCHOOL_PROFILE.headmasterNbm);
         const idNum = String(nbm || '').trim();
-        const label = (kepsekDir?.nbm || kepsekUser?.nbm || setNbm || finNbm || idNum === SCHOOL_PROFILE.headmasterNbm) ? 'NBM' : (kepsekDir?.nuptk || kepsekUser?.nuptk ? 'NUPTK' : 'NBM');
+        const label = (kepsekUser?.nbm || kepsekDir?.nbm || finNbm || idNum === SCHOOL_PROFILE.headmasterNbm) ? 'NBM' : (kepsekUser?.nuptk || kepsekDir?.nuptk ? 'NUPTK' : 'NBM');
         return { name, nbm: idNum || '-', label };
     }
     function formatReportDateId(rawDate = '', year = '', sem = '', finalization = null) {

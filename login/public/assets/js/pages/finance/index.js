@@ -7,7 +7,7 @@ const FinancePages = {
     const dateStr = AppConfig.getLocalDateStr ? AppConfig.getLocalDateStr(today) : today.toISOString().slice(0, 10);
     const user = Auth.userData || Auth.currentUser || {};
     const uid = user.uid || Auth.currentUser?.uid;
-    const [settings, summary, billsData, ledgerData, studentIndex, rkasData, assetsData, myAtt, classesData] = await Promise.all([
+    const [settings, summary, billsData, ledgerData, studentIndex, rkasData, assetsData, myAtt, classesData, allUsersData, dirData] = await Promise.all([
       DB.getSettings(),
       DB.getFinanceSummary(),
       DB.getStudentBills(),
@@ -16,7 +16,9 @@ const FinancePages = {
       DB.getRKAS(),
       DB.getFacilityAssets(),
       DB.getTeacherAttendance(dateStr, uid).catch(() => null),
-      DB.getClasses()
+      DB.getClasses(),
+      DB.getAllUsers ? DB.getAllUsers().catch(() => ({})) : Promise.resolve({}),
+      DB.getPersonnelDirectory ? DB.getPersonnelDirectory().catch(() => ({})) : Promise.resolve({})
     ]);
     const classArr = DB.toArray(classesData).sort((a, b) => (Number(a.grade || 0) - Number(b.grade || 0)) || (a.name || '').localeCompare(b.name || ''));
     const heroHtml = AppConfig.getDashboardHeroHtml({
@@ -31,8 +33,12 @@ const FinancePages = {
     const assetList = DB.toArray(assetsData);
     const currentMonth = typeof AppConfig !== "undefined" && AppConfig.getLocalMonthStr ? AppConfig.getLocalMonthStr() : new Date().toISOString().slice(0, 7);
     const currentYear = settings?.currentAcademicYear || settings?.academicYear || AppConfig.DEFAULT_SETTINGS.currentAcademicYear;
-    const kepsekName = settings?.kepsekName || 'Dhani Harsyahyadi, S.H.I.';
-    const kepsekNBM = settings?.kepsekNBM || settings?.kepsekNuptk || '8962767668130162';
+    const kepsekProfile = AppConfig.getHeadmasterProfile
+      ? AppConfig.getHeadmasterProfile(settings, allUsersData, dirData)
+      : { name: AppConfig.SCHOOL_PROFILE?.headmaster || 'Kepala Sekolah', nbm: AppConfig.SCHOOL_PROFILE?.headmasterNbm || '-', label: 'NBM' };
+    const kepsekName = kepsekProfile.name;
+    const kepsekNBM = kepsekProfile.nbm;
+    const kepsekIdLabel = kepsekProfile.label || 'NBM';
     const wakaKeuanganName = settings?.wakaKeuanganName || 'Ainaini Ratna Noeri, M.Pd.';
     let activeTab = 'summary';
     let selectedMonth = currentMonth;
@@ -644,7 +650,7 @@ const FinancePages = {
           <strong>Kepala Sekolah</strong>
           <div class="salary-slip-sig-space fin-print-sig-space"></div>
           <strong>${esc(kepsekName)}</strong><br>
-          <small class="text-muted">NUPTK: ${esc(kepsekNBM)}</small>
+          <small class="text-muted">${esc(kepsekIdLabel)}: ${esc(kepsekNBM)}</small>
         </div>
         <div class="salary-slip-sig-box fin-print-sig-box">
           <span>Sedati, ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</span><br>
