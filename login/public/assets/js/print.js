@@ -107,7 +107,7 @@ function _buildStudentReportPagesHtml(ctx, { student, academic = {}, cocu = null
   const isCurrentPeriod = settings && String(year) === String(settings.currentAcademicYear || '') && String(sem) === String(settings.currentSemester || '');
   const rankText = (rankResult && rankResult.isTop10 && rankResult.text) ? rankResult.text : '';
   const buildCapaianHtml = (grade = {}) => {
-    const pos = grade.descPositive || grade.competency || '';
+    const pos = grade.descPositive || grade.competency || grade.desc || '';
     const neg = grade.descNegative || '';
     if (!pos && !neg) return '<p>-</p>';
     return `${pos ? `<p>${_formatMultilinePrint(pos)}</p>` : ''}${neg ? `<p>${_formatMultilinePrint(neg)}</p>` : ''}`;
@@ -120,7 +120,6 @@ function _buildStudentReportPagesHtml(ctx, { student, academic = {}, cocu = null
           <td class="text-center print-group-num" rowspan="${groupSubjects.length + 1}">${startNo}.</td>
           <td><strong>${_escPrint(groupLabel)}</strong></td>
           <td class="text-center"></td>
-          <td class="text-center"></td>
           <td class="capaian-box"></td>
       </tr>
     `;
@@ -131,7 +130,6 @@ function _buildStudentReportPagesHtml(ctx, { student, academic = {}, cocu = null
         <tr class="sub-subject">
             <td>${startNo}.${idx + 1} ${_escPrint(sub.name)}</td>
             <td class="text-center">${cell.scoreText}</td>
-            <td class="text-center">${_escPrint(cell.predText)}</td>
             <td class="capaian-box">${buildCapaianHtml(grade)}</td>
         </tr>
       `;
@@ -150,7 +148,6 @@ function _buildStudentReportPagesHtml(ctx, { student, academic = {}, cocu = null
             <td class="text-center">${startNo + idx}.</td>
             <td>${_escPrint(sub.name)}</td>
             <td class="text-center">${cell.scoreText}</td>
-            <td class="text-center">${_escPrint(cell.predText)}</td>
             <td class="capaian-box">${buildCapaianHtml(grade)}</td>
         </tr>
       `;
@@ -175,7 +172,6 @@ function _buildStudentReportPagesHtml(ctx, { student, academic = {}, cocu = null
           <td class="text-center">${currentNo + idx}.</td>
           <td>${_escPrint(sub.name)}</td>
           <td class="text-center">${cell.scoreText}</td>
-          <td class="text-center">${_escPrint(cell.predText)}</td>
           <td class="capaian-box">${buildCapaianHtml(grade)}</td>
       </tr>
     `;
@@ -299,13 +295,12 @@ function _buildStudentReportPagesHtml(ctx, { student, academic = {}, cocu = null
                     <th class="print-col-no">No.</th>
                     <th class="print-col-sub">Mata Pelajaran</th>
                     <th class="print-col-score">Nilai Akhir</th>
-                    <th class="print-col-pred">Predikat</th>
                     <th class="print-col-cp">Capaian Kompetensi</th>
                 </tr>
             </thead>
             <tbody>
-                ${tableHtml || '<tr><td colspan="5" class="text-center text-muted">Belum ada nilai akademik</td></tr>'}
-                ${rankText ? `<tr class="rank-row"><td colspan="2" class="text-center"><strong>Peringkat Kelas</strong></td><td colspan="3"><strong>${_escPrint(rankText)}</strong></td></tr>` : ''}
+                ${tableHtml || '<tr><td colspan="4" class="text-center text-muted">Belum ada nilai akademik</td></tr>'}
+                ${rankText ? `<tr class="rank-row"><td colspan="2" class="text-center"><strong>Peringkat Kelas</strong></td><td colspan="2"><strong>${_escPrint(rankText)}</strong></td></tr>` : ''}
             </tbody>
         </table>
         <div class="section-header">Kokurikuler</div>

@@ -917,6 +917,8 @@ const DB = {
       const fin = await this.getRaporFinalization(year, sem, student.classId);
       if (fin?.finalized) return;
     }
+    const existingPath = `${this._raporPath('academic_grades', year, sem)}/${studentId}/SUB_BTQ`;
+    const existing = await this._read(existingPath, null);
     const snap = await db.ref(`ummi_journals/${studentId}`).once('value');
     const journals = this.toArray(snap.val() || {});
     if (!journals.length) return;
@@ -938,11 +940,27 @@ const DB = {
     const avgScore = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
     const sorted = learningJournals.sort((a, b) => (Number(b.meetingNo || b.meetingNumber) || 0) - (Number(a.meetingNo || a.meetingNumber) || 0));
     const latest = sorted[0];
-    const compDesc = `Ananda telah mencapai pembelajaran metode Ummi pada tingkat ${latest.level || 'Ummi'} (terakhir pada ${latest.page || 'halaman awal'}). Menunjukkan kualitas bacaan yang baik dan aktif dalam bimbingan tatap muka Al-Qur'an.`;
+    const phVal = (existing?.phManual && Number.isFinite(Number(existing.ph))) ? Math.round(Number(existing.ph)) : avgScore;
+    const semCode = AppConfig.normalizeSemesterCode ? AppConfig.normalizeSemesterCode(sem) : String(sem || '1');
+    const stsVal = semCode === '2' ? existing?.sts2 : existing?.sts1;
+    const examEndVal = semCode === '2' ? existing?.sat : existing?.sas;
+    const summary = AppConfig.calculateGradeSummary
+      ? AppConfig.calculateGradeSummary([{ chapterNo: 1, score: phVal }], stsVal, examEndVal, null, null, { sem: semCode, minScore: 0 })
+      : { finalScore: phVal };
+    const finalScore = (existing?.scoreManual && Number.isFinite(Number(existing.score)))
+      ? Math.round(Number(existing.score))
+      : (summary.finalScore !== null ? summary.finalScore : phVal);
+    const existingComp = String(existing?.competency || existing?.descPositive || existing?.desc || '').trim();
+    const useExistingComp = (Boolean(existing?.compManual) || existing?.source === 'manual_btq') && Boolean(existingComp);
+    const compDesc = useExistingComp
+      ? existingComp
+      : `Ananda telah mencapai pembelajaran metode Ummi pada tingkat ${latest.level || 'Ummi'} (terakhir pada ${latest.page || 'halaman awal'}). Menunjukkan kualitas bacaan yang baik dan aktif dalam bimbingan tatap muka Al-Qur'an.`;
     await this.saveAcademicGrade(year, sem, studentId, 'SUB_BTQ', {
-      score: avgScore,
+      ph: phVal,
+      score: finalScore,
       competency: compDesc,
-      source: 'auto_ummi',
+      descPositive: compDesc,
+      source: existing?.source === 'manual_btq' ? 'manual_btq' : 'auto_ummi',
       updatedAt: firebase.database.ServerValue.TIMESTAMP
     }, { merge: true, classId: student?.classId || '' });
   },

@@ -100,6 +100,7 @@ const App = {
         '#/guru/ekstra/talents',
         '#/guru/ummi/classes',
         '#/guru/ummi/progress',
+        '#/guru/ummi/rapor',
         '#/guru/ummi/tahfidz',
         '#/guru/ummi/tasmi',
         '#/guru/ummi/koord/mapping',
@@ -136,7 +137,7 @@ const App = {
       if (kepsekPrefixes.some(p => path === p || path.startsWith(p.endsWith('/') ? p : p + '/'))) return true;
     }
     if (role === AppConfig.ROLES.CURRICULUM || assignments.includes('WAKA_KURIKULUM') || assignments.includes('STAF_KURIKULUM')) {
-      if (path === '#/curriculum' || path.startsWith('#/curriculum/')) return true;
+      if (path === '#/curriculum' || path.startsWith('#/curriculum/') || path === '#/guru/ummi/rapor') return true;
     }
     if (role === AppConfig.ROLES.STUDENT_AFFAIRS || assignments.includes('WAKA_KESISWAAN') || assignments.includes('STAF_KESISWAAN')) {
       if (path === '#/guru/student-attendance' || path === '#/admin/extracurriculars') return true;
@@ -434,6 +435,7 @@ const App = {
           '#/guru/ummi/koord/mapping': typeof UMMIPages !== 'undefined' ? UMMIPages.renderUmmiMapping : null,
           '#/guru/ummi/classes': typeof UMMIPages !== 'undefined' ? UMMIPages.renderUmmiClasses : null,
           '#/guru/ummi/progress': typeof UMMIPages !== 'undefined' ? UMMIPages.renderProgress : null,
+          '#/guru/ummi/rapor': typeof UMMIPages !== 'undefined' ? UMMIPages.renderBtqRapor : null,
           '#/guru/ummi/tahfidz': typeof UMMIPages !== 'undefined' ? UMMIPages.renderTahfidz : null,
           '#/guru/ummi/tasmi': typeof UMMIPages !== 'undefined' ? UMMIPages.renderTasmi : null,
           '#/guru/ummi/koord/exams': typeof UMMIPages !== 'undefined' ? UMMIPages.renderExams : null,

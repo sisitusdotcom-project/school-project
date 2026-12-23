@@ -462,10 +462,9 @@ body.certificate-mode .cert-seal-inner span{font-size:5.8px!important;}
 @page certLandscape{size:A4 landscape;margin:0;}
 body.certificate-mode{page:certLandscape;}
 .print-col-no{width:6%;}
-.print-col-sub{width:26%;}
-.print-col-score{width:9%;}
-.print-col-pred{width:8%;}
-.print-col-cp{width:51%;}
+.print-col-sub{width:28%;}
+.print-col-score{width:10%;}
+.print-col-cp{width:56%;}
 .print-col-eks-pred{width:12%;}
 .print-col-eks-desc{width:54%;}
 .print-col-char-aspect{width:32%;}

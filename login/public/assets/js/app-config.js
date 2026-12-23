@@ -444,6 +444,7 @@
             { hash: '#/guru/ummi/classes', icon: 'ph-chalkboard-teacher', text: 'Rombel Ummi', group: 'Pembelajaran' },
             { hash: '#/personnel/leaves', icon: 'ph-calendar-plus', text: 'Izin & Cuti Ummi', group: 'Administrasi' },
             { hash: '#/guru/ummi/progress', icon: 'ph-book-open', text: 'Jurnal Jilid', group: 'Pembelajaran' },
+            { hash: '#/guru/ummi/rapor', icon: 'ph-exam', text: 'Nilai Rapor BTQ', group: 'Pembelajaran' },
             { hash: '#/guru/ummi/tahfidz', icon: 'ph-book-bookmark', text: 'Setoran Tahfidz', group: 'Tahfidz' },
             { hash: '#/guru/ummi/tasmi', icon: 'ph-headphones', text: 'Pengujian Tasmi\'', group: 'Tahfidz' },
             { hash: '#/curriculum/syllabus', icon: 'ph-upload-simple', text: 'Perangkat Ummi', group: 'Administrasi' },

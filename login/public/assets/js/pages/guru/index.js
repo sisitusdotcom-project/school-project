@@ -831,7 +831,9 @@ const mine = [];
 const others = [];
 classSubjects.forEach(s => {
 const tUid = cls.subjectTeachers?.[s.id];
-if (tUid === uid || (!tUid && isWali)) {
+if (s.id === 'SUB_BTQ') {
+others.push(s);
+} else if (tUid === uid || (!tUid && isWali)) {
 mine.push(s);
 } else {
 others.push(s);
@@ -848,8 +850,8 @@ optHtml += '</optgroup>';
 if (others.length) {
 optHtml += '<optgroup label="Mata Pelajaran Guru Lain (Peninjauan / Read-Only)">';
 others.forEach(s => {
-const tUid = cls.subjectTeachers[s.id];
-const tName = allUsers[tUid]?.name || 'Guru Pengampu';
+const tUid = cls.subjectTeachers?.[s.id];
+const tName = s.id === 'SUB_BTQ' ? 'Tim UMMI (Nilai Rapor BTQ)' : (allUsers[tUid]?.name || 'Guru Pengampu');
 optHtml += `<option value="${s.id}">${AppConfig.escapeHtml(s.name)} — Pengampu: ${AppConfig.escapeHtml(tName)} (Read-Only)</option>`;
 });
 optHtml += '</optgroup>';
@@ -942,8 +944,9 @@ const isWali = cls && cls.teacherId === uid;
 const subjectTeacherUid = cls?.subjectTeachers?.[subjectId];
 const isSubjectTeacher = subjectTeacherUid === uid || (!subjectTeacherUid && isWali);
 const isAdminOrCurr = DB._currentUserIsAdmin() || Auth.hasRole(AppConfig.ROLES.CURRICULUM) || Auth.hasUnit('WAKA_KURIKULUM') || Auth.hasUnit('STAF_KURIKULUM');
-const isReadOnly = !isAdminOrCurr && isWali && !isSubjectTeacher && Boolean(subjectTeacherUid);
-const subjectTeacherName = subjectTeacherUid && allUsers[subjectTeacherUid] ? allUsers[subjectTeacherUid].name : 'Guru Pengampu';
+const isBtqManagedByUmmi = subjectId === 'SUB_BTQ';
+const isReadOnly = !isAdminOrCurr && (isBtqManagedByUmmi || (isWali && !isSubjectTeacher && Boolean(subjectTeacherUid)));
+const subjectTeacherName = isBtqManagedByUmmi ? 'Tim Guru UMMI (Menu Nilai Rapor BTQ)' : (subjectTeacherUid && allUsers[subjectTeacherUid] ? allUsers[subjectTeacherUid].name : 'Guru Pengampu');
 const subObj = subArr.find(s => s.id === subjectId);
 const year = settings.currentAcademicYear;
 const [students, rawChapters, finalization] = await Promise.all([
@@ -1095,14 +1098,18 @@ if (isReadOnly) {
 chManageHtml = `
 <div class="card section-block" style="margin-bottom:14px; border-left:4px solid var(--warning,#f59e0b);">
 <div class="card-header mk-header" style="padding:10px 14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-<h4 style="margin:0;font-size:13.5px;"><i class="ph ph-lock"></i> Mode Peninjauan Wali Kelas (Read-Only)</h4>
+<h4 style="margin:0;font-size:13.5px;"><i class="ph ph-lock"></i> Mode Peninjauan ${isBtqManagedByUmmi ? 'BTQ UMMI' : 'Wali Kelas'} (Read-Only)</h4>
 <div style="display:inline-flex; align-items:center; gap:8px;">
 <span class="badge badge-warning">Pengampu: ${AppConfig.escapeHtml(subjectTeacherName)}</span>
-<button type="button" class="btn btn-xs btn-outline-warning" id="btn-request-revision"><i class="ph ph-chat-circle-dots"></i> Minta Revisi Nilai</button>
+${isBtqManagedByUmmi
+  ? '<a href="#/guru/ummi/rapor" class="btn btn-xs btn-primary"><i class="ph ph-exam"></i> Buka Menu Nilai Rapor BTQ</a>'
+  : '<button type="button" class="btn btn-xs btn-outline-warning" id="btn-request-revision"><i class="ph ph-chat-circle-dots"></i> Minta Revisi Nilai</button>'}
 </div>
 </div>
 <div class="card-body" style="padding:10px 14px; font-size:12.5px;">
-<p class="text-muted" style="margin:0 0 8px 0;">Mata pelajaran ini diampu oleh <strong>${AppConfig.escapeHtml(subjectTeacherName)}</strong>. Sesuai prinsip Single Source of Truth (SSOT), nilai formatif (PH), sumatif (STS/SAS), nilai akhir, dan capaian kompetensi dikelola langsung oleh guru pengampu. Wali kelas meninjau nilai ini sebelum difinalisasi ke rapor resmi.</p>
+<p class="text-muted" style="margin:0 0 8px 0;">${isBtqManagedByUmmi
+  ? 'Untuk menjaga konsistensi SSOT (karena rombel mengaji UMMI bersifat lintas kelas), input nilai PH, STS, SAS/SAT, dan Capaian Kompetensi <strong>BTQ</strong> dikelola satu pintu di menu <strong>Nilai Rapor BTQ</strong> oleh Tim Guru UMMI. Di halaman ini Anda dapat meninjau hasilnya.'
+  : `Mata pelajaran ini diampu oleh <strong>${AppConfig.escapeHtml(subjectTeacherName)}</strong>. Sesuai prinsip Single Source of Truth (SSOT), nilai formatif (PH), sumatif (STS/SAS), nilai akhir, dan capaian kompetensi dikelola langsung oleh guru pengampu. Wali kelas meninjau nilai ini sebelum difinalisasi ke rapor resmi.`}</p>
 <div style="display:flex; flex-wrap:wrap; gap:8px;">
 ${currentChapters.map(c => `<span class="badge badge-outline" style="font-size:11px;"><strong>${AppConfig.escapeHtml(c.title || 'Bab ' + c.chapterNo)}:</strong> ${AppConfig.escapeHtml(c.cp || '-')}</span>`).join('')}
 </div>
@@ -3784,6 +3791,13 @@ ${heroHtml}
 <div class="quick-nav-desc">Pencatatan halaman & capaian jilid harian</div>
 </div>
 </a>
+<a href="#/guru/ummi/rapor" class="quick-nav-card">
+<div class="quick-nav-icon"><i class="ph ph-exam"></i></div>
+<div class="quick-nav-info">
+<div class="quick-nav-title">Nilai Rapor BTQ</div>
+<div class="quick-nav-desc">Input PH, STS, SAS/SAT &amp; deskripsi rapor per rombel</div>
+</div>
+</a>
 <a href="#/guru/ummi/tahfidz" class="quick-nav-card">
 <div class="quick-nav-icon"><i class="ph ph-book-bookmark"></i></div>
 <div class="quick-nav-info">
@@ -4365,7 +4379,8 @@ container.innerHTML = `<div class="card"><p class="text-muted">Anda belum memili
 return;
 }
 const year = settings.currentAcademicYear || AppConfig.DEFAULT_SETTINGS.currentAcademicYear;
-const sem = settings.currentSemester || AppConfig.DEFAULT_SETTINGS.currentSemester;
+let currentSem = AppConfig.normalizeSemesterCode ? AppConfig.normalizeSemesterCode(settings.currentSemester || '1') : String(settings.currentSemester || '1');
+const isAdminOrCurrEks = DB._currentUserIsAdmin() || Auth.hasRole(AppConfig.ROLES.CURRICULUM) || Auth.hasUnit('WAKA_KURIKULUM') || Auth.hasUnit('STAF_KURIKULUM');
 let activeEks = myEks[0];
 const studentMap = DB.toArray(allStudents).reduce((acc, s) => { acc[s.id] = s; return acc; }, {});
 let viewContainer = container.querySelector('#ekskul-grades-view');
@@ -4379,22 +4394,28 @@ viewContainer = document.createElement('div');
 viewContainer.id = 'ekskul-grades-view';
 container.appendChild(viewContainer);
 }
-const renderGradeForm = async (selectedId) => {
+const renderGradeForm = async (selectedId, selectedSem = currentSem) => {
+currentSem = AppConfig.normalizeSemesterCode ? AppConfig.normalizeSemesterCode(selectedSem) : String(selectedSem || '1');
 activeEks = myEks.find(e => e.id === selectedId) || myEks[0];
 const enrolledIds = Object.keys(activeEks.students || {});
 const enrolledStudents = enrolledIds.map(id => studentMap[id]).filter(s => AppConfig.isActiveStudent(s)).sort((a, b) => a.name.localeCompare(b.name));
 const eksOpts = myEks.map(e => `<option value="${e.id}" ${e.id === activeEks.id ? 'selected' : ''}>${AppConfig.escapeHtml(e.name)}</option>`).join('');
+const semOpts = `<option value="1" ${currentSem === '1' ? 'selected' : ''}>Semester 1 (Ganjil)</option><option value="2" ${currentSem === '2' ? 'selected' : ''}>Semester 2 (Genap)</option>`;
 if (!enrolledStudents.length) {
 viewContainer.innerHTML = `
-<div class="card" style="margin-bottom:16px;">
-<div style="display:flex;gap:12px;align-items:center;">
-<label style="font-weight:600;margin:0;">Ekstrakurikuler:</label>
+<div class="card eks-filter-card">
+<div class="eks-filter-row">
+<div class="eks-filter-select-wrap">
+<label class="eks-filter-label">Ekstrakurikuler:</label>
 <select id="sel-grade-eks">${eksOpts}</select>
+<select id="sel-grade-eks-sem">${semOpts}</select>
+</div>
 </div>
 </div>
 <div class="card"><p class="text-muted">Belum ada murid yang didaftarkan pada ekstrakurikuler ini oleh Kesiswaan/Admin.</p></div>
 `;
-document.getElementById('sel-grade-eks').onchange = (e) => renderGradeForm(e.target.value);
+document.getElementById('sel-grade-eks').onchange = (e) => renderGradeForm(e.target.value, currentSem);
+document.getElementById('sel-grade-eks-sem').onchange = (e) => renderGradeForm(activeEks.id, e.target.value);
 if (typeof FeatureGuides !== 'undefined') {
 FeatureGuides.attach(container, '#/guru/extracurriculars');
 }
@@ -4402,26 +4423,34 @@ return;
 }
 viewContainer.innerHTML = `<div class="loader" style="margin:40px auto;"></div>`;
 const gradesData = {};
-await Promise.all(enrolledStudents.map(async (s) => {
-const dt = await DB.getStudentExtracurriculars(year, sem, s.id);
+const classFinalizationMap = {};
+const classIds = [...new Set(enrolledStudents.map(s => s.classId).filter(Boolean))];
+await Promise.all([
+...enrolledStudents.map(async (s) => {
+const dt = await DB.getStudentExtracurriculars(year, currentSem, s.id);
 gradesData[s.id] = dt[activeEks.id] || { score: '', description: '' };
-}));
+}),
+...classIds.map(async (cid) => {
+classFinalizationMap[cid] = await DB.getRaporFinalization(year, currentSem, cid).catch(() => null);
+})
+]);
 const rows = enrolledStudents.map((s, idx) => {
 const g = gradesData[s.id] || { score: '', description: '' };
+const isStuLocked = Boolean(s.classId && classFinalizationMap[s.classId]?.finalized) && !isAdminOrCurrEks;
 const curScore = g.score || '';
 const curShort = g.shortDescription || AppConfig.extractEkstraShortDesc(g.description || g.desc || '');
 const previewTxt = AppConfig.formatEkstraDescription(curScore, curShort, activeEks.name);
 return `
-<div class="card eks-grade-card">
-<h4 class="eks-grade-student-title">${idx + 1}. ${AppConfig.escapeHtml(s.name)}</h4>
+<div class="card eks-grade-card ${isStuLocked ? 'btq-rapor-card-locked' : ''}" data-sid="${s.id}" data-locked="${isStuLocked ? '1' : '0'}">
+<h4 class="eks-grade-student-title">${idx + 1}. ${AppConfig.escapeHtml(s.name)} ${isStuLocked ? '<span class="badge badge-warning"><i class="ph ph-lock"></i> Rapor Kelas Difinalisasi</span>' : ''}</h4>
 <div class="eks-grade-inputs-row">
 <div class="form-group eks-grade-score-group">
 <label>Predikat (A/B/C/D)</label>
-<select class="eks-input-score" data-sid="${s.id}">${GuruPages._renderEkstraGradeOptions(curScore)}</select>
+<select class="eks-input-score" data-sid="${s.id}" data-locked="${isStuLocked ? '1' : '0'}" ${isStuLocked ? 'disabled' : ''}>${GuruPages._renderEkstraGradeOptions(curScore)}</select>
 </div>
 <div class="form-group eks-grade-desc-group">
 <label>Keterangan Singkat (Materi / Kompetensi)</label>
-<input type="text" class="eks-input-desc" data-sid="${s.id}" value="${AppConfig.escapeHtml(curShort)}" placeholder="Contoh: memperagakan jurus tunggal IPSI">
+<input type="text" class="eks-input-desc" data-sid="${s.id}" data-locked="${isStuLocked ? '1' : '0'}" value="${AppConfig.escapeHtml(curShort)}" placeholder="Contoh: memperagakan jurus tunggal IPSI" ${isStuLocked ? 'disabled' : ''}>
 </div>
 </div>
 <div class="eks-desc-preview">
@@ -4437,8 +4466,9 @@ viewContainer.innerHTML = `
 <div class="eks-filter-select-wrap">
 <label class="eks-filter-label">Ekstrakurikuler:</label>
 <select id="sel-grade-eks">${eksOpts}</select>
+<select id="sel-grade-eks-sem">${semOpts}</select>
 </div>
-<span class="badge badge-primary">Tahun Ajaran ${AppConfig.escapeHtml(year)} (Sem. ${sem})</span>
+<span class="badge badge-primary">Tahun Ajaran ${AppConfig.escapeHtml(year)} (Sem. ${currentSem})</span>
 </div>
 </div>
 <div class="card eks-batch-card">
@@ -4456,7 +4486,8 @@ ${rows}
 </div>
 </form>
 `;
-document.getElementById('sel-grade-eks').onchange = (e) => renderGradeForm(e.target.value);
+document.getElementById('sel-grade-eks').onchange = (e) => renderGradeForm(e.target.value, currentSem);
+document.getElementById('sel-grade-eks-sem').onchange = (e) => renderGradeForm(activeEks.id, e.target.value);
 GuruPages._bindEkstraCardAutoDesc(viewContainer, {
 cardSel: '.eks-grade-card',
 scoreSel: '.eks-input-score',
@@ -4473,7 +4504,7 @@ alert('Tuliskan keterangan singkat materi terlebih dahulu.');
 document.getElementById('batch-eks-short-desc')?.focus();
 return;
 }
-const inputs = Array.from(viewContainer.querySelectorAll('.eks-input-desc'));
+const inputs = Array.from(viewContainer.querySelectorAll('.eks-input-desc')).filter(inp => inp.dataset.locked !== '1');
 const hasFilled = inputs.some((inp) => inp.value.trim() !== '' && inp.value.trim() !== batchVal);
 const overwriteAll = hasFilled ? confirm('Beberapa siswa sudah memiliki keterangan. Klik OK untuk mengganti semua, atau Cancel untuk hanya mengisi yang masih kosong.') : true;
 inputs.forEach((inp) => {
@@ -4494,6 +4525,7 @@ const scores = viewContainer.querySelectorAll('.eks-input-score');
 const descs = viewContainer.querySelectorAll('.eks-input-desc');
 const tasks = [];
 for (let i = 0; i < scores.length; i++) {
+if (scores[i].dataset.locked === '1') continue;
 const sid = scores[i].dataset.sid;
 const score = scores[i].value;
 const shortDescription = descs[i].value.trim();
@@ -4506,9 +4538,9 @@ return;
 }
 const description = AppConfig.formatEkstraDescription(score, shortDescription, activeEks.name);
 if (score) {
-tasks.push(DB.saveStudentExtracurricular(year, sem, sid, activeEks.id, { score, shortDescription, description, updatedBy: uid }));
+tasks.push(DB.saveStudentExtracurricular(year, currentSem, sid, activeEks.id, { score, shortDescription, description, updatedBy: uid }));
 } else {
-tasks.push(DB.deleteStudentExtracurricular(year, sem, sid, activeEks.id));
+tasks.push(DB.deleteStudentExtracurricular(year, currentSem, sid, activeEks.id));
 }
 }
 await Promise.all(tasks);
@@ -4527,7 +4559,7 @@ if (typeof FeatureGuides !== 'undefined') {
 FeatureGuides.attach(container, '#/guru/extracurriculars');
 }
 };
-await renderGradeForm(activeEks.id);
+await renderGradeForm(activeEks.id, currentSem);
 if (typeof FeatureGuides !== 'undefined') {
 FeatureGuides.attach(container, '#/guru/extracurriculars');
 }

@@ -3817,5 +3817,430 @@ async renderUmmiClasses(container) {
         btn.innerHTML = '<i class="ph ph-floppy-disk"></i> Simpan Hasil Ujian';
       }
     };
+  },
+  async renderBtqRapor(container) {
+    Router.setTitle('Nilai Rapor BTQ (UMMI)', 'Input PH, STS, SAS/SAT, Nilai Akhir, dan Capaian Kompetensi BTQ per rombel UMMI.');
+    const uid = Auth.currentUser?.uid || '';
+    const assigns = AppConfig.getRoleAssignments(Auth.userData || {});
+    const isAdminOrCurr = DB._currentUserIsAdmin() || Auth.hasRole(AppConfig.ROLES.CURRICULUM) || Auth.hasUnit('WAKA_KURIKULUM') || Auth.hasUnit('STAF_KURIKULUM');
+    const isAdminOrKoord = isAdminOrCurr || Auth.hasRole(AppConfig.ROLES.KEPSEK) || Auth.hasUnit('KOORD_UMMI') || assigns.includes('KOORD_UMMI');
+    const [ummiClasses, formalClasses, allStudents, settings] = await Promise.all([
+      DB.getUmmiClasses(),
+      DB.getClasses(),
+      DB.getAllStudents(),
+      DB.getSettings()
+    ]);
+    const allStudentsArr = DB.toArray(allStudents).filter((s) => AppConfig.isActiveStudent(s));
+    const ummiArr = DB.toArray(ummiClasses).sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'id'));
+    const enrolledIds = new Set();
+    ummiArr.forEach((u) => {
+      Object.keys(u.students || {}).forEach((sid) => {
+        if (u.students[sid]) enrolledIds.add(sid);
+      });
+    });
+    const unmappedStudents = allStudentsArr
+      .filter((s) => !enrolledIds.has(s.id))
+      .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'id'));
+    const visibleRombels = isAdminOrKoord ? ummiArr : ummiArr.filter((u) => u.teacherId === uid);
+    if (!visibleRombels.length && !(isAdminOrKoord && unmappedStudents.length)) {
+      container.innerHTML = `<div class="card"><p class="text-muted">Belum ada rombel UMMI yang ditugaskan kepada Anda. Hubungi Koordinator UMMI untuk pemetaan rombel.</p></div>`;
+      return;
+    }
+    const year = settings?.currentAcademicYear || AppConfig.DEFAULT_SETTINGS.currentAcademicYear;
+    const defaultSem = AppConfig.normalizeSemesterCode ? AppConfig.normalizeSemesterCode(settings?.currentSemester || '1') : String(settings?.currentSemester || '1');
+    const rombelOpts = [
+      ...visibleRombels.map((u) => `<option value="${AppConfig.escapeHtml(u.id)}">${AppConfig.escapeHtml(u.name || u.id)} (${AppConfig.escapeHtml(u.level || '-')})</option>`),
+      ...(isAdminOrKoord && unmappedStudents.length ? [`<option value="__UNMAPPED__">Santri Belum Masuk Rombel UMMI (${unmappedStudents.length} siswa)</option>`] : [])
+    ].join('');
+    container.innerHTML = `
+      <div class="card academic-filter-card">
+        <form id="filter-btq-rapor" class="inline-form">
+          <div class="form-group filter-group-wide">
+            <label>Pilih Rombel UMMI</label>
+            <select id="btq-rombel" required>${rombelOpts}</select>
+          </div>
+          <div class="form-group filter-group-compact">
+            <label>Semester</label>
+            <select id="btq-sem" required>
+              <option value="1" ${defaultSem === '1' ? 'selected' : ''}>Semester 1 (Ganjil)</option>
+              <option value="2" ${defaultSem === '2' ? 'selected' : ''}>Semester 2 (Genap)</option>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-primary"><i class="ph ph-arrows-clockwise"></i> Muat Data</button>
+        </form>
+      </div>
+      <div id="btq-rapor-container"></div>
+    `;
+    const listWrap = document.getElementById('btq-rapor-container');
+    let isDirty = false;
+    let activeToken = 0;
+    const markDirty = (dirty = true) => {
+      isDirty = Boolean(dirty);
+      const badge = document.getElementById('btq-dirty-badge');
+      if (!badge) return;
+      badge.className = `badge ${isDirty ? 'badge-warning' : 'badge-success'}`;
+      badge.innerHTML = isDirty ? '<i class="ph ph-warning-circle"></i> Perubahan Belum Disimpan' : '<i class="ph ph-check-circle"></i> Tersimpan';
+    };
+    const handleBeforeUnload = (ev) => {
+      if (!isDirty) return;
+      ev.preventDefault();
+      ev.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    const handleHashGuard = () => {
+      if (!window.location.hash.startsWith('#/guru/ummi/rapor')) {
+        window.removeEventListener('beforeunload', handleBeforeUnload);
+        window.removeEventListener('hashchange', handleHashGuard);
+      }
+    };
+    window.addEventListener('hashchange', handleHashGuard);
+    const loadRombel = async () => {
+      const rombelId = document.getElementById('btq-rombel')?.value || '';
+      const semNum = parseInt(document.getElementById('btq-sem')?.value || defaultSem, 10) || 1;
+      const semStr = String(semNum);
+      if (!rombelId) return;
+      const token = ++activeToken;
+      listWrap.innerHTML = '<div class="loader academic-loader-center"></div>';
+      const rombelObj = visibleRombels.find((u) => u.id === rombelId) || null;
+      const studentMap = allStudentsArr.reduce((acc, s) => { acc[s.id] = s; return acc; }, {});
+      const studentArr = rombelId === '__UNMAPPED__'
+        ? unmappedStudents
+        : Object.keys(rombelObj?.students || {})
+          .filter((sid) => rombelObj.students[sid] && studentMap[sid])
+          .map((sid) => studentMap[sid])
+          .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'id'));
+      if (!studentArr.length) {
+        isDirty = false;
+        listWrap.innerHTML = `<div class="card academic-empty-state"><i class="ph ph-users-three"></i><p class="mb-0">Belum ada santri aktif pada rombel ini.</p></div>`;
+        return;
+      }
+      const semRange = AppConfig.getSemesterDateRange ? AppConfig.getSemesterDateRange(year, semNum) : null;
+      const classIds = [...new Set(studentArr.map((s) => s.classId).filter(Boolean))];
+      const gradesMap = {};
+      const journalPhMap = {};
+      const finalizationMap = {};
+      await Promise.all([
+        ...studentArr.map(async (s) => {
+          const [gAll, jAll] = await Promise.all([
+            DB.getAcademicGrades(year, semNum, s.id),
+            DB.getUmmiJournals(s.id).catch(() => ({}))
+          ]);
+          if (token !== activeToken) return;
+          gradesMap[s.id] = gAll?.SUB_BTQ || {};
+          const jList = DB.toArray(jAll || {}).filter((j) => {
+            if (!j) return false;
+            const st = String(j.sessionType || j.status || 'belajar').trim().toLowerCase();
+            if (st !== 'belajar') return false;
+            const pageStr = String(j.page || '').trim().toUpperCase();
+            if (pageStr.includes('TIDAK MASUK') || pageStr === '(ALPA)' || pageStr === '(SAKIT)' || pageStr === '(IZIN)') return false;
+            if (semRange && j.date && (j.date < semRange.startDateStr || j.date > semRange.endDateStr)) return false;
+            return Number(j.score) > 0;
+          });
+          if (jList.length) {
+            const sum = jList.reduce((acc, j) => acc + (Number(j.score) || 0), 0);
+            const sorted = [...jList].sort((a, b) => (Number(b.meetingNo || b.meetingNumber) || 0) - (Number(a.meetingNo || a.meetingNumber) || 0));
+            journalPhMap[s.id] = { avg: Math.round(sum / jList.length), count: jList.length, latest: sorted[0] };
+          } else {
+            journalPhMap[s.id] = { avg: null, count: 0, latest: null };
+          }
+        }),
+        ...classIds.map(async (cid) => {
+          finalizationMap[cid] = await DB.getRaporFinalization(year, semNum, cid).catch(() => null);
+        })
+      ]);
+      if (token !== activeToken) return;
+      isDirty = false;
+      const roundScore = (rawVal) => {
+        const s = String(rawVal ?? '').trim();
+        if (s === '') return null;
+        const n = Number(s);
+        return Number.isFinite(n) ? Math.round(n) : null;
+      };
+      const buildAutoBtqDesc = (stu, jInfo) => {
+        const lvl = jInfo?.latest?.level || stu.ummiLevel || rombelObj?.level || 'Ummi';
+        const page = jInfo?.latest?.page || '';
+        const coreDesc = UMMI_LEVEL_DESCS[lvl] || `pembelajaran Al-Qur'an metode Ummi tingkat ${lvl}`;
+        return page
+          ? `Menunjukkan penguasaan yang baik dalam ${coreDesc} (${lvl}, capaian terakhir ${page}).`
+          : `Menunjukkan penguasaan yang baik dalam ${coreDesc} (${lvl}).`;
+      };
+      const cardsHtml = studentArr.map((s, idx) => {
+        const g = gradesMap[s.id] || {};
+        const jInfo = journalPhMap[s.id] || { avg: null, count: 0, latest: null };
+        const isLocked = Boolean(s.classId && finalizationMap[s.classId]?.finalized) && !isAdminOrCurr;
+        const clsName = formalClasses[s.classId]?.name || '-';
+        const lvl = s.ummiLevel || rombelObj?.level || '-';
+        const savedPh = roundScore(g.ph);
+        const initPh = savedPh !== null ? savedPh : jInfo.avg;
+        const stsVal = semNum === 1 ? roundScore(g.sts1) : roundScore(g.sts2);
+        const endVal = semNum === 1 ? roundScore(g.sas) : roundScore(g.sat);
+        const savedScore = roundScore(g.score);
+        const calcSummary = AppConfig.calculateGradeSummary(
+          initPh !== null ? [{ chapterNo: 1, score: initPh }] : [],
+          stsVal,
+          endVal,
+          null,
+          null,
+          { sem: semStr, minScore: 0 }
+        );
+        const initFinal = savedScore !== null ? savedScore : calcSummary.finalScore;
+        const initComp = String(g.competency || g.descPositive || g.desc || '').trim() || buildAutoBtqDesc(s, jInfo);
+        const jBadgeText = jInfo.avg !== null ? `Jurnal Sem ${semStr}: ${jInfo.avg} (${jInfo.count} sesi)` : `Belum ada jurnal Sem ${semStr}`;
+        return `
+          <div class="card section-block stu-grade-card ${isLocked ? 'btq-rapor-card-locked' : ''}" data-stu="${s.id}" data-locked="${isLocked ? '1' : '0'}" data-journal-ph="${jInfo.avg !== null ? jInfo.avg : ''}" data-score-manual="${g.scoreManual ? '1' : '0'}" data-ph-manual="${g.phManual ? '1' : '0'}" data-comp-manual="${g.compManual ? '1' : '0'}">
+            <div class="btq-rapor-student-head">
+              <h4 class="btq-rapor-student-title">${idx + 1}. ${AppConfig.escapeHtml(s.name)}</h4>
+              <div class="btq-rapor-meta-badges">
+                <span class="badge badge-outline">${AppConfig.escapeHtml(clsName)}</span>
+                <span class="badge badge-primary">${AppConfig.escapeHtml(lvl)}</span>
+                <span class="badge ${jInfo.avg !== null ? 'badge-success' : 'badge-secondary'}">${AppConfig.escapeHtml(jBadgeText)}</span>
+                ${isLocked ? '<span class="badge badge-warning"><i class="ph ph-lock"></i> Rapor Kelas Difinalisasi</span>' : ''}
+              </div>
+            </div>
+            <div class="btq-rapor-grid">
+              <div class="form-group mb-0">
+                <label>PH (Jurnal Harian)</label>
+                <input type="number" class="btq-ph" value="${initPh !== null ? initPh : ''}" placeholder="0-100" min="0" max="100" ${isLocked ? 'disabled' : ''}>
+              </div>
+              ${semNum === 1 ? `
+              <div class="form-group mb-0">
+                <label>STS 1 (Ganjil)</label>
+                <input type="number" class="btq-sts1" value="${stsVal !== null ? stsVal : ''}" placeholder="0-100" min="0" max="100" ${isLocked ? 'disabled' : ''}>
+              </div>
+              <div class="form-group mb-0">
+                <label>SAS (Semester 1)</label>
+                <input type="number" class="btq-sas" value="${endVal !== null ? endVal : ''}" placeholder="0-100" min="0" max="100" ${isLocked ? 'disabled' : ''}>
+              </div>
+              ` : `
+              <div class="form-group mb-0">
+                <label>STS 2 (Genap)</label>
+                <input type="number" class="btq-sts2" value="${stsVal !== null ? stsVal : ''}" placeholder="0-100" min="0" max="100" ${isLocked ? 'disabled' : ''}>
+              </div>
+              <div class="form-group mb-0">
+                <label>SAT (Akhir Tahun)</label>
+                <input type="number" class="btq-sat" value="${endVal !== null ? endVal : ''}" placeholder="0-100" min="0" max="100" ${isLocked ? 'disabled' : ''}>
+              </div>
+              `}
+              <div class="form-group mb-0">
+                <label class="grade-final-label">Nilai Akhir Rapor Sem ${semStr}</label>
+                <input type="number" class="btq-score" value="${initFinal !== null ? initFinal : ''}" placeholder="0-100" min="0" max="100" ${isLocked ? 'disabled' : ''}>
+              </div>
+            </div>
+            <div class="form-group mb-0">
+              <label>Capaian Kompetensi Rapor BTQ</label>
+              <textarea class="btq-comp btq-rapor-comp" rows="2" ${isLocked ? 'disabled' : ''}>${AppConfig.escapeHtml(initComp)}</textarea>
+            </div>
+          </div>
+        `;
+      }).join('');
+      const rombelLabel = rombelId === '__UNMAPPED__' ? 'Santri Belum Masuk Rombel UMMI' : (rombelObj?.name || rombelId);
+      listWrap.innerHTML = `
+        <div class="academic-context-banner">
+          <div class="academic-context-info">
+            <div class="academic-context-icon"><i class="ph ph-book-open-text"></i></div>
+            <div>
+              <h4 class="academic-context-title">Baca Tulis Qur'an (BTQ) — ${AppConfig.escapeHtml(rombelLabel)}</h4>
+              <div class="academic-context-meta">Tahun Ajaran ${AppConfig.escapeHtml(year)} · Semester ${semStr} (${semNum === 1 ? 'Ganjil' : 'Genap'}) · ${studentArr.length} Santri</div>
+            </div>
+          </div>
+          <div class="academic-context-badges">
+            <span id="btq-dirty-badge" class="badge badge-success"><i class="ph ph-check-circle"></i> Tersimpan</span>
+          </div>
+        </div>
+        <div class="card btq-rapor-actions-bar">
+          <span class="text-muted small">Nilai PH otomatis mengambil rata-rata Jurnal Harian UMMI semester aktif jika belum diisi manual, lalu dihitung bersama STS &amp; SAS/SAT menjadi Nilai Akhir Rapor.</span>
+          <button type="button" id="btn-sync-btq-ph" class="btn btn-outline btn-sm"><i class="ph ph-arrows-clockwise"></i> Tarik Rata-rata Jurnal ke PH</button>
+        </div>
+        ${cardsHtml}
+        <div class="eks-save-sticky">
+          <button type="button" id="btn-save-btq-rapor" class="btn btn-primary eks-save-btn"><i class="ph ph-floppy-disk"></i> Simpan Semua Nilai Rapor BTQ</button>
+        </div>
+      `;
+      const recalcCard = (card) => {
+        if (card.dataset.locked === '1') return;
+        const phVal = roundScore(card.querySelector('.btq-ph')?.value);
+        const stsVal = roundScore(card.querySelector(semNum === 1 ? '.btq-sts1' : '.btq-sts2')?.value);
+        const endVal = roundScore(card.querySelector(semNum === 1 ? '.btq-sas' : '.btq-sat')?.value);
+        const summary = AppConfig.calculateGradeSummary(
+          phVal !== null ? [{ chapterNo: 1, score: phVal }] : [],
+          stsVal,
+          endVal,
+          null,
+          null,
+          { sem: semStr, minScore: 0 }
+        );
+        const scoreInp = card.querySelector('.btq-score');
+        if (scoreInp && card.dataset.scoreManual !== '1') {
+          scoreInp.value = summary.finalScore !== null ? summary.finalScore : '';
+        }
+      };
+      listWrap.querySelectorAll('.stu-grade-card').forEach((card) => {
+        const phInp = card.querySelector('.btq-ph');
+        const stsInp = card.querySelector(semNum === 1 ? '.btq-sts1' : '.btq-sts2');
+        const endInp = card.querySelector(semNum === 1 ? '.btq-sas' : '.btq-sat');
+        const scoreInp = card.querySelector('.btq-score');
+        const compInp = card.querySelector('.btq-comp');
+        const onComponentInput = () => {
+          card.dataset.scoreManual = '0';
+          recalcCard(card);
+          markDirty(true);
+        };
+        if (phInp) {
+          phInp.addEventListener('input', () => {
+            const jPh = card.dataset.journalPh;
+            card.dataset.phManual = (jPh !== '' && String(roundScore(phInp.value) ?? '') === jPh) ? '0' : (String(phInp.value).trim() !== '' ? '1' : '0');
+            onComponentInput();
+          });
+        }
+        if (stsInp) stsInp.addEventListener('input', onComponentInput);
+        if (endInp) endInp.addEventListener('input', onComponentInput);
+        if (scoreInp) {
+          scoreInp.addEventListener('input', () => {
+            card.dataset.scoreManual = String(scoreInp.value).trim() !== '' ? '1' : '0';
+            markDirty(true);
+          });
+        }
+        if (compInp) {
+          compInp.addEventListener('input', () => {
+            card.dataset.compManual = '1';
+            markDirty(true);
+          });
+        }
+      });
+      const btnPullPh = document.getElementById('btn-sync-btq-ph');
+      if (btnPullPh) {
+        btnPullPh.addEventListener('click', () => {
+          const cards = Array.from(listWrap.querySelectorAll('.stu-grade-card')).filter((c) => c.dataset.locked !== '1' && c.dataset.journalPh !== '');
+          if (!cards.length) {
+            alert('Belum ada data rata-rata jurnal UMMI pada semester ini untuk ditarik ke PH.');
+            return;
+          }
+          const hasExistingPh = cards.some((c) => String(c.querySelector('.btq-ph')?.value || '').trim() !== '');
+          const overwrite = hasExistingPh ? confirm('Klik OK untuk memperbarui semua PH sesuai rata-rata jurnal semester ini, atau Cancel untuk hanya mengisi PH yang masih kosong.') : true;
+          cards.forEach((c) => {
+            const phInp = c.querySelector('.btq-ph');
+            if (!phInp) return;
+            if (overwrite || String(phInp.value).trim() === '') {
+              phInp.value = c.dataset.journalPh;
+              c.dataset.phManual = '0';
+              c.dataset.scoreManual = '0';
+              recalcCard(c);
+            }
+          });
+          markDirty(true);
+        });
+      }
+      const btnSave = document.getElementById('btn-save-btq-rapor');
+      if (btnSave) {
+        btnSave.addEventListener('click', async () => {
+          const cards = Array.from(listWrap.querySelectorAll('.stu-grade-card'));
+          for (const card of cards) {
+            if (card.dataset.locked === '1') continue;
+            for (const inp of card.querySelectorAll('input[type="number"]')) {
+              const raw = String(inp.value ?? '').trim();
+              if (!raw) continue;
+              const num = Number(raw);
+              if (!Number.isFinite(num) || num < 0 || num > 100) {
+                alert('Semua nilai angka harus berada di rentang 0 sampai 100.');
+                inp.focus();
+                return;
+              }
+            }
+          }
+          btnSave.disabled = true;
+          btnSave.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Menyimpan...';
+          try {
+            const tasks = [];
+            let savedCount = 0;
+            let skippedLocked = 0;
+            cards.forEach((card) => {
+              if (card.dataset.locked === '1') {
+                skippedLocked++;
+                return;
+              }
+              const sid = card.dataset.stu;
+              const stuObj = studentMap[sid];
+              const prev = gradesMap[sid] || {};
+              const phVal = roundScore(card.querySelector('.btq-ph')?.value);
+              const sts1Val = semNum === 1 ? roundScore(card.querySelector('.btq-sts1')?.value) : roundScore(prev.sts1);
+              const sasVal = semNum === 1 ? roundScore(card.querySelector('.btq-sas')?.value) : roundScore(prev.sas);
+              const sts2Val = semNum === 2 ? roundScore(card.querySelector('.btq-sts2')?.value) : roundScore(prev.sts2);
+              const satVal = semNum === 2 ? roundScore(card.querySelector('.btq-sat')?.value) : roundScore(prev.sat);
+              const scoreVal = roundScore(card.querySelector('.btq-score')?.value);
+              const compVal = card.querySelector('.btq-comp')?.value.trim() || '';
+              const hasAny = [phVal, sts1Val, sasVal, sts2Val, satVal, scoreVal].some((v) => v !== null);
+              if (hasAny) {
+                savedCount++;
+                tasks.push(DB.saveAcademicGrade(year, semNum, sid, 'SUB_BTQ', {
+                  ph: phVal,
+                  sts1: sts1Val,
+                  sas: sasVal,
+                  sts2: sts2Val,
+                  sat: satVal,
+                  score: scoreVal,
+                  competency: compVal,
+                  descPositive: compVal,
+                  phManual: card.dataset.phManual === '1',
+                  scoreManual: card.dataset.scoreManual === '1',
+                  compManual: card.dataset.compManual === '1',
+                  source: 'manual_btq',
+                  updatedBy: uid,
+                  updatedByRole: isAdminOrKoord ? 'KOORD_UMMI' : 'GURU_UMMI'
+                }, { classId: stuObj?.classId || '' }));
+              } else if (prev && Object.keys(prev).length) {
+                tasks.push(DB.saveAcademicGrade(year, semNum, sid, 'SUB_BTQ', {}, { clear: true, classId: stuObj?.classId || '' }));
+              }
+            });
+            await Promise.all(tasks);
+            markDirty(false);
+            btnSave.innerHTML = `<i class="ph ph-check"></i> Tersimpan (${savedCount} santri)`;
+            if (typeof App !== 'undefined' && App.showToast) {
+              App.showToast(`Nilai BTQ ${savedCount} santri berhasil disimpan${skippedLocked ? ` (${skippedLocked} santri kelas terkunci dilewati)` : ''}.`, 'success');
+            }
+          } catch (err) {
+            alert('Gagal menyimpan nilai BTQ: ' + (err.message || err));
+            btnSave.innerHTML = '<i class="ph ph-floppy-disk"></i> Simpan Semua Nilai Rapor BTQ';
+          } finally {
+            setTimeout(() => {
+              btnSave.disabled = false;
+              btnSave.innerHTML = '<i class="ph ph-floppy-disk"></i> Simpan Semua Nilai Rapor BTQ';
+            }, 2000);
+          }
+        });
+      }
+    };
+    const rombelSel = document.getElementById('btq-rombel');
+    const semSel = document.getElementById('btq-sem');
+    const filterForm = document.getElementById('filter-btq-rapor');
+    let prevRombel = rombelSel?.value || '';
+    let prevSem = semSel?.value || defaultSem;
+    if (rombelSel) {
+      rombelSel.addEventListener('change', () => {
+        if (isDirty && !confirm('Perubahan nilai BTQ belum disimpan. Pindah rombel tanpa menyimpan?')) {
+          rombelSel.value = prevRombel;
+          return;
+        }
+        prevRombel = rombelSel.value;
+        loadRombel();
+      });
+    }
+    if (semSel) {
+      semSel.addEventListener('change', () => {
+        if (isDirty && !confirm('Perubahan nilai BTQ belum disimpan. Pindah semester tanpa menyimpan?')) {
+          semSel.value = prevSem;
+          return;
+        }
+        prevSem = semSel.value;
+        loadRombel();
+      });
+    }
+    if (filterForm) {
+      filterForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (isDirty && !confirm('Muat ulang data dan buang perubahan yang belum disimpan?')) return;
+        loadRombel();
+      });
+    }
+    await loadRombel();
   }
 };
