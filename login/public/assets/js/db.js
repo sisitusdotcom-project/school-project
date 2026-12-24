@@ -76,6 +76,10 @@ const DB = {
     if (data.client_action_timestamp) payload.client_action_timestamp = data.client_action_timestamp;
     if (data.accuracy !== undefined && data.accuracy !== null) payload.accuracy = Number(data.accuracy);
     if (data.submission_source) payload.submission_source = data.submission_source;
+    if (data.scheduleSnapshot && typeof data.scheduleSnapshot === 'object') payload.scheduleSnapshot = data.scheduleSnapshot;
+    if (typeof data.isLate === 'boolean') payload.isLate = data.isLate;
+    if (Number.isFinite(Number(data.lateMinutes))) payload.lateMinutes = Math.max(0, Math.round(Number(data.lateMinutes)));
+    if (Number.isFinite(Number(data.earlyLeaveMinutes))) payload.earlyLeaveMinutes = Math.max(0, Math.round(Number(data.earlyLeaveMinutes)));
     return payload;
   },
   _serializeStudentAttendance(data = {}) {
@@ -330,21 +334,44 @@ const DB = {
     };
     const executeDirectFallback = async (reason = 'direct') => {
       const rules = await this.getSettings().then(s => s?.attendanceRules || {}).catch(() => ({}));
-      const sched = AppConfig.getAttendanceSchedule(rules, isUmmi, new Date(actionIso));
+      const sched = AppConfig.getAttendanceSchedule(rules, isUmmi, dateStr || new Date(actionIso));
       if (typeof AppConfig !== 'undefined' && AppConfig.validateAttendanceWindow) {
         const val = AppConfig.validateAttendanceWindow(type, sched, timeStr || new Date(actionIso));
         if (!val.allowed) {
           throw new Error(val.reason);
         }
       }
-      await this.saveTeacherAttendance(dateStr, teacherId, {
+      const existingRec = type === 'out' ? await this.getTeacherAttendance(dateStr, teacherId).catch(() => null) : null;
+      const snapshot = AppConfig.buildAttendanceScheduleSnapshot ? AppConfig.buildAttendanceScheduleSnapshot(sched) : null;
+      const snapshotPatch = {};
+      if (type === 'in') {
+        const evalLate = AppConfig.evaluateAttendanceLateness ? AppConfig.evaluateAttendanceLateness(timeStr, sched, directPayload) : { isLate: false, lateMinutes: 0 };
+        snapshotPatch.isLate = evalLate.isLate;
+        snapshotPatch.lateMinutes = evalLate.lateMinutes;
+        if (snapshot) snapshotPatch.scheduleSnapshot = snapshot;
+        if (!directPayload.attendance_type && sched.attendanceType) snapshotPatch.attendance_type = sched.attendanceType;
+        if (!directPayload.activity_name && sched.customActivity) snapshotPatch.activity_name = sched.customActivity;
+      } else {
+        const outRefSched = (existingRec && existingRec.scheduleSnapshot) || sched;
+        const curMin = AppConfig.timeToMinutes ? AppConfig.timeToMinutes(timeStr) : null;
+        const outMin = AppConfig.timeToMinutes ? AppConfig.timeToMinutes(outRefSched.outStart) : null;
+        snapshotPatch.earlyLeaveMinutes = (!outRefSched.isOff && !outRefSched.noLatePenalty && curMin !== null && outMin !== null && curMin < outMin)
+          ? (outMin - curMin)
+          : 0;
+        if (snapshot && (!existingRec || !existingRec.scheduleSnapshot)) {
+          snapshotPatch.scheduleSnapshot = snapshot;
+        }
+      }
+      const finalPayload = {
         ...directPayload,
+        ...snapshotPatch,
         submission_source: reason
-      });
+      };
+      await this.saveTeacherAttendance(dateStr, teacherId, finalPayload);
       if (photoDataUrl) {
         void this.saveTeacherAttendanceProof(dateStr, teacherId, photoDataUrl, 'image/jpeg', type);
       }
-      return { status: 'success', proof_url: '', record: directPayload, serverTimestamp: actionIso, source: reason };
+      return { status: 'success', proof_url: '', record: finalPayload, serverTimestamp: actionIso, source: reason };
     };
     if (!workerUrl || workerUrl.includes('your-subdomain')) {
       return executeDirectFallback('no_worker_configured');

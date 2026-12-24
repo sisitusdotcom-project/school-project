@@ -1658,7 +1658,8 @@ const dateKeys = Object.keys(rangeAttData || {}).sort();
 let totalWorkDays = 0;
 const cur = new Date(currentCutoff.sD);
 while (cur <= currentCutoff.eD) {
-if (cur.getDay() !== 0) totalWorkDays++;
+const daySched = AppConfig.getAttendanceSchedule ? AppConfig.getAttendanceSchedule(settings.attendanceRules, false, cur) : null;
+if (daySched ? (!daySched.isOff && !daySched.isCustom && !daySched.isOptional) : (cur.getDay() !== 0)) totalWorkDays++;
 cur.setDate(cur.getDate() + 1);
 }
 const recapRows = teacherArr.map((g, idx) => {
@@ -1667,7 +1668,7 @@ dateKeys.forEach(dk => {
 const dayAtt = rangeAttData[dk] && rangeAttData[dk][g.id];
 if (dayAtt && dayAtt.time_in) {
 const isUmmi = AppConfig.isPureGuruUmmi(g);
-const sched = AppConfig.getAttendanceSchedule ? AppConfig.getAttendanceSchedule(settings.attendanceRules, isUmmi, dk) : null;
+const sched = AppConfig.getAttendanceSchedule ? AppConfig.getAttendanceSchedule(settings.attendanceRules, isUmmi, dk, dayAtt) : null;
 const isLate = sched && AppConfig.isAttendanceLate ? AppConfig.isAttendanceLate(dayAtt.time_in, sched, dayAtt) : false;
 if (isLate) late++;
 else onTime++;
@@ -1697,7 +1698,7 @@ const status = att.time_in ? (att.time_out ? 'Selesai' : 'Datang') : 'Belum hadi
 const timeIn = att.time_in || '-';
 const timeOut = att.time_out || '-';
 const isUmmi = AppConfig.isPureGuruUmmi(g);
-const sched = AppConfig.getAttendanceSchedule ? AppConfig.getAttendanceSchedule(settings.attendanceRules, isUmmi, selectedDailyDate) : null;
+const sched = AppConfig.getAttendanceSchedule ? AppConfig.getAttendanceSchedule(settings.attendanceRules, isUmmi, selectedDailyDate, att) : null;
 let lateBadge = '';
 if (att.time_in && sched) {
 const isLate = AppConfig.isAttendanceLate ? AppConfig.isAttendanceLate(att.time_in, sched, att) : false;

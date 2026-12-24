@@ -505,6 +505,8 @@
             checkOutEnd: '17:30',
             attendanceStartDate: '',
             attendanceEndDate: '',
+            dateOverrides: Object.freeze({}),
+            scheduleHistory: Object.freeze([]),
             schedules: Object.freeze({
                 gtk: Object.freeze({
                     senin: { inStart: '06:00', inEnd: '06:45', outStart: '14:30', outEnd: '17:30', isOff: false, isOptional: false, isCustom: false, attendanceType: 'daily' },
@@ -564,6 +566,8 @@
                 checkInEnd: attendanceRules.checkInEnd || resolvedSchedules.gtk?.senin?.inEnd || DEFAULT_SETTINGS.attendanceRules.checkInEnd,
                 checkOutStart: attendanceRules.checkOutStart || resolvedSchedules.gtk?.senin?.outStart || DEFAULT_SETTINGS.attendanceRules.checkOutStart,
                 checkOutEnd: attendanceRules.checkOutEnd || resolvedSchedules.gtk?.senin?.outEnd || DEFAULT_SETTINGS.attendanceRules.checkOutEnd,
+                dateOverrides: (attendanceRules.dateOverrides && typeof attendanceRules.dateOverrides === 'object') ? attendanceRules.dateOverrides : {},
+                scheduleHistory: toArray(attendanceRules.scheduleHistory || []),
                 schedules: resolvedSchedules
             }
         };
@@ -632,50 +636,127 @@
         const d = date instanceof Date ? date : new Date(date);
         return getLocalDateStr(d).slice(0, 7);
     }
-    function getAttendanceSchedule(rules = {}, isUmmi = false, date = new Date()) {
-        const r = rules || {};
-        const d = date instanceof Date ? date : new Date(date);
-        const dayEn = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Jakarta', weekday: 'long' }).format(d).toLowerCase();
+    function _resolveDateAndKeyWib(date = new Date()) {
+        const rawStr = typeof date === 'string' ? date.trim() : '';
+        const ymdMatch = rawStr.match(/^(\d{4}-\d{2}-\d{2})/);
+        const d = ymdMatch ? new Date(`${ymdMatch[1]}T00:00:00+07:00`) : (date instanceof Date ? date : new Date(date));
+        const safeDate = isNaN(d.getTime()) ? new Date() : d;
+        const dateStr = ymdMatch ? ymdMatch[1] : getLocalDateStr(safeDate);
+        const dayEn = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Jakarta', weekday: 'long' }).format(safeDate).toLowerCase();
         const dayMap = { sunday: 'minggu', monday: 'senin', tuesday: 'selasa', wednesday: 'rabu', thursday: 'kamis', friday: 'jumat', saturday: 'sabtu' };
-        const dayKey = dayMap[dayEn] || 'senin';
-        const groupKey = isUmmi ? 'ummi' : 'gtk';
-        const schedules = r.schedules || DEFAULT_SETTINGS.attendanceRules.schedules;
-        const groupSched = schedules[groupKey] || DEFAULT_SETTINGS.attendanceRules.schedules[groupKey] || {};
-        const defGroup = DEFAULT_SETTINGS.attendanceRules.schedules[groupKey] || {};
-        const daySched = groupSched[dayKey] || defGroup[dayKey] || {};
-        const isOff = daySched.isOff === true;
-        const isOptional = daySched.isOptional === true;
-        const isCustom = daySched.isCustom === true || daySched.status === 'custom' || (!isOff && (dayKey === 'sabtu' || dayKey === 'minggu'));
+        return { dateStr, dayKey: dayMap[dayEn] || 'senin', dateObj: safeDate };
+    }
+    function _formatResolvedAttendanceSchedule(daySched = {}, dayKey = 'senin', groupKey = 'gtk', allowFlexible = false, source = 'weekly', extra = {}) {
+        const isOff = daySched.isOff === true || daySched.status === 'off';
+        const isOptional = !isOff && (daySched.isOptional === true || daySched.status === 'optional');
+        const isCustom = !isOff && (daySched.isCustom === true || daySched.status === 'custom' || (source === 'weekly' && (dayKey === 'sabtu' || dayKey === 'minggu') && !daySched.status));
         const customActivity = isCustom
             ? (daySched.customActivity || (dayKey === 'sabtu' ? 'Kajian Rutin GTK' : (dayKey === 'minggu' ? 'Pelatihan & Pembinaan GTK' : 'Kegiatan Khusus')))
             : '';
-        const noLatePenalty = daySched.noLatePenalty === true || (isOptional && isUmmi);
+        const noLatePenalty = daySched.noLatePenalty === true || (isOptional && groupKey === 'ummi');
+        const inStart = daySched.inStart || '06:00';
+        const inEnd = daySched.inEnd || (groupKey === 'ummi' ? '07:15' : '06:45');
+        const outStart = daySched.outStart || (groupKey === 'ummi' ? '12:30' : '14:30');
+        const outEnd = daySched.outEnd || '17:30';
+        const whoLabel = groupKey === 'ummi' ? 'Guru Ummi' : 'GTK';
         let label = '';
         if (isOff) {
-            label = `${isUmmi ? 'Guru Ummi' : 'GTK'}: Hari Libur (Tidak Ada Presensi)`;
+            label = `${whoLabel}: Hari Libur${extra.overrideTitle ? ` (${extra.overrideTitle})` : ' (Tidak Ada Presensi)'}`;
         } else if (isCustom) {
-            label = `📌 Absensi Custom: ${customActivity} (${daySched.inStart || '07:00'}-${daySched.inEnd || '08:00'} | Pulang ${daySched.outStart || '11:00'})`;
+            label = `📌 Absensi Custom: ${customActivity || extra.overrideTitle || 'Kegiatan Khusus'} (${inStart}-${inEnd} | Pulang ${outStart})`;
         } else if (isOptional) {
-            label = isUmmi ? 'Guru Ummi: Sabtu Opsional (Pembinaan)' : 'GTK: Sabtu Opsional (Masuk 07.00-08.00 | Pulang Bebas)';
+            label = `${whoLabel}: Opsional Pembinaan (${inStart}-${inEnd})`;
         } else {
-            label = `${isUmmi ? 'Guru Ummi' : 'GTK'}: Masuk ${daySched.inStart}-${daySched.inEnd} | Pulang ${daySched.outStart}`;
+            label = `${whoLabel}: Masuk ${inStart}-${inEnd} | Pulang ${outStart}${extra.overrideTitle ? ` (${extra.overrideTitle})` : ''}`;
         }
         return {
             dayKey,
             groupKey,
-            inStart: daySched.inStart || '06:00',
-            inEnd: daySched.inEnd || (groupKey === 'ummi' ? '07:15' : '06:45'),
-            outStart: daySched.outStart || (groupKey === 'ummi' ? '12:30' : '14:30'),
-            outEnd: daySched.outEnd || '17:30',
+            inStart,
+            inEnd,
+            outStart,
+            outEnd,
             isOff,
             isOptional,
             isCustom,
             customActivity,
             attendanceType: isCustom ? 'custom' : 'daily',
             noLatePenalty,
-            allowFlexible: r.allowFlexibleTime === true,
-            label
+            allowFlexible: Boolean(allowFlexible),
+            source,
+            label,
+            ...extra
         };
+    }
+    function buildAttendanceScheduleSnapshot(sched = {}) {
+        if (!sched || typeof sched !== 'object') return null;
+        return {
+            dayKey: sched.dayKey || 'senin',
+            groupKey: sched.groupKey || 'gtk',
+            inStart: sched.inStart || '06:00',
+            inEnd: sched.inEnd || (sched.groupKey === 'ummi' ? '07:15' : '06:45'),
+            outStart: sched.outStart || (sched.groupKey === 'ummi' ? '12:30' : '14:30'),
+            outEnd: sched.outEnd || '17:30',
+            isOff: sched.isOff === true,
+            isOptional: sched.isOptional === true,
+            isCustom: sched.isCustom === true,
+            customActivity: sched.customActivity || '',
+            attendanceType: sched.attendanceType || (sched.isCustom ? 'custom' : 'daily'),
+            noLatePenalty: sched.noLatePenalty === true,
+            allowFlexible: sched.allowFlexible === true,
+            source: sched.source || 'weekly',
+            ...(sched.overrideTitle ? { overrideTitle: sched.overrideTitle } : {})
+        };
+    }
+    function getAttendanceSchedule(rules = {}, isUmmi = false, date = new Date(), attRecord = null) {
+        const r = rules || {};
+        const { dateStr, dayKey } = _resolveDateAndKeyWib(date);
+        const groupKey = isUmmi ? 'ummi' : 'gtk';
+        if (attRecord && attRecord.scheduleSnapshot && typeof attRecord.scheduleSnapshot === 'object') {
+            const snap = attRecord.scheduleSnapshot;
+            return _formatResolvedAttendanceSchedule(snap, snap.dayKey || dayKey, snap.groupKey || groupKey, snap.allowFlexible === true, snap.source || 'snapshot', {
+                fromSnapshot: true,
+                ...(snap.overrideTitle ? { overrideTitle: snap.overrideTitle } : {})
+            });
+        }
+        const overrides = toArray(r.dateOverrides || {}).filter((ov) => {
+            if (!ov || !ov.startDate) return false;
+            const endD = ov.endDate || ov.startDate;
+            if (dateStr < ov.startDate || dateStr > endD) return false;
+            const grp = ov.group || 'all';
+            return grp === 'all' || grp === groupKey;
+        });
+        if (overrides.length) {
+            overrides.sort((a, b) => {
+                const spanA = (new Date(`${a.endDate || a.startDate}T00:00:00Z`) - new Date(`${a.startDate}T00:00:00Z`));
+                const spanB = (new Date(`${b.endDate || b.startDate}T00:00:00Z`) - new Date(`${b.startDate}T00:00:00Z`));
+                if (spanA !== spanB) return spanA - spanB;
+                return (Number(b.updatedAt || b.createdAt || 0)) - (Number(a.updatedAt || a.createdAt || 0));
+            });
+            const ov = overrides[0];
+            return _formatResolvedAttendanceSchedule(ov, dayKey, groupKey, ov.allowFlexible === true || r.allowFlexibleTime === true, 'override', {
+                overrideId: ov.id || '',
+                overrideTitle: ov.title || ''
+            });
+        }
+        let targetSchedules = r.schedules || DEFAULT_SETTINGS.attendanceRules.schedules;
+        let targetAllowFlex = r.allowFlexibleTime === true;
+        let resolvedSource = 'weekly';
+        const historyList = toArray(r.scheduleHistory || {})
+            .filter((h) => h && h.effectiveFrom && h.schedules)
+            .sort((a, b) => String(b.effectiveFrom).localeCompare(String(a.effectiveFrom)));
+        if (historyList.length) {
+            const matchedHist = historyList.find((h) => String(h.effectiveFrom) <= dateStr);
+            if (matchedHist) {
+                targetSchedules = matchedHist.schedules;
+                targetAllowFlex = matchedHist.allowFlexibleTime === true;
+                resolvedSource = 'history';
+            }
+        }
+        const groupSched = targetSchedules[groupKey] || DEFAULT_SETTINGS.attendanceRules.schedules[groupKey] || {};
+        const defGroup = DEFAULT_SETTINGS.attendanceRules.schedules[groupKey] || {};
+        const daySched = groupSched[dayKey] || defGroup[dayKey] || {};
+        return _formatResolvedAttendanceSchedule(daySched, dayKey, groupKey, targetAllowFlex, resolvedSource);
     }
     function timeToMinutes(val) {
         if (!val || typeof val !== 'string') return null;
@@ -775,15 +856,27 @@
         }
         return buttons.length ? `<div class="action-cell">${buttons.join('')}</div>` : emptyHtml;
     }
-    function isAttendanceLate(timeIn, sched, attRecord = null) {
-        if (!timeIn || !sched) return false;
-        if (sched.isOff || sched.noLatePenalty) return false;
+    function evaluateAttendanceLateness(timeIn, sched, attRecord = null) {
+        const effectiveSched = (attRecord && attRecord.scheduleSnapshot && typeof attRecord.scheduleSnapshot === 'object')
+            ? attRecord.scheduleSnapshot
+            : sched;
+        if (!timeIn || !effectiveSched) return { isLate: false, lateMinutes: 0 };
+        if (effectiveSched.isOff || effectiveSched.noLatePenalty) return { isLate: false, lateMinutes: 0 };
         if (attRecord && (attRecord.appeal_status === 'approved' || attRecord.appeal_status === 'accepted' || attRecord.appeal_status === 'tolerated')) {
-            return false;
+            return { isLate: false, lateMinutes: 0 };
         }
-        const limit = (sched.inEnd || '06:45').replace('.', ':');
+        const limit = String(effectiveSched.inEnd || '06:45').replace('.', ':');
         const normalizedTime = String(timeIn).replace('.', ':');
-        return normalizedTime > limit;
+        const inMin = timeToMinutes(normalizedTime);
+        const limMin = timeToMinutes(limit);
+        if (inMin !== null && limMin !== null) {
+            const diff = inMin - limMin;
+            return { isLate: diff > 0, lateMinutes: diff > 0 ? diff : 0 };
+        }
+        return { isLate: normalizedTime > limit, lateMinutes: 0 };
+    }
+    function isAttendanceLate(timeIn, sched, attRecord = null) {
+        return evaluateAttendanceLateness(timeIn, sched, attRecord).isLate;
     }
     function calculateGradeSummary(chapters = [], sts1 = null, sas = null, sts2 = null, sat = null, options = {}) {
         if (S.calculateGradeSummary) {
@@ -1328,10 +1421,10 @@
         const cur = new Date(sD.getFullYear(), sD.getMonth(), sD.getDate());
         while (cur <= eD) {
             const curDateStr = `${cur.getFullYear()}-${pad(cur.getMonth() + 1)}-${pad(cur.getDate())}`;
-            const sched = getAttendanceSchedule(attendanceRules, isUmmi, cur);
             const isFuture = curDateStr > todayStr;
             const isToday = curDateStr === todayStr;
             const rec = recordMap[curDateStr] || null;
+            const sched = getAttendanceSchedule(attendanceRules, isUmmi, curDateStr, rec);
             if (sched.isOff) {
                 cur.setDate(cur.getDate() + 1);
                 continue;
@@ -2589,6 +2682,8 @@
         isCustomAttendanceRecord,
         getAttendanceProofUrls,
         renderAttendanceProofButtonsHtml,
+        buildAttendanceScheduleSnapshot,
+        evaluateAttendanceLateness,
         isAttendanceLate,
         validateAttendanceWindow,
         TAHFIDZ_ENTRY_TYPES,

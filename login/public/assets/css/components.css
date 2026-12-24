@@ -15660,3 +15660,19 @@ td[colspan]>.text-muted {
     border-left: 4px solid var(--warning, #f59e0b);
     background: #fffbeb
 }
+.sched-override-note {
+    margin: 0 0 12px 0;
+    font-size: 13px
+}
+.sched-override-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 12px;
+    margin-bottom: 12px
+}
+.sched-override-actions {
+    margin-bottom: 16px
+}
+.sched-override-table-wrap {
+    margin-top: 8px
+}

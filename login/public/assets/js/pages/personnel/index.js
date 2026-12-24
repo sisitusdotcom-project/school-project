@@ -156,7 +156,7 @@ const PersonnelPages = {
               </div>
             </div>
             <div class="panel-callout attendance-guide-callout">
-              <div><i class="ph ph-check-circle attendance-guide-callout-success"></i> <strong>Sistem Otomatis (Tidak Perlu Diatur Tiap Hari):</strong> Template jadwal Senin s/d Sabtu ini cukup disimpan <strong>sekali saja</strong> dan akan berlaku otomatis setiap minggunya. Personalia <strong>TIDAK PERLU</strong> mengatur ulang setiap hari.</div>
+              <div><i class="ph ph-check-circle attendance-guide-callout-success"></i> <strong>Hari Ini Untuk Hari Ini (Anti-Retroaktif):</strong> Perubahan jadwal mingguan ini berlaku <strong>mulai hari ini (${todayStr})</strong> dan tidak mengubah riwayat absensi guru di masa lalu. Untuk pekan tidak efektif / hari libur sementara, gunakan <strong>Kalender Pengecualian Per Tanggal</strong> di bawah agar jadwal standar mingguan tetap utuh.</div>
               <div><i class="ph ph-info"></i> <strong>Aturan Keterlambatan:</strong> Batas akhir absen = jam yang tertulis. Lewat 1 menit (misal 06.46 bagi GTK atau 07.16 bagi Ummi) otomatis terhitung terlambat. Hari Sabtu bersifat opsional (pembinaan). Guru Ummi hari Jumat libur.</div>
               <div><i class="ph ph-sliders"></i> <strong>Mode Fleksibel:</strong> Biarkan tidak dicentang untuk hari kerja normal agar jam disiplin ditegakkan. Centang hanya jika ada agenda khusus (ujian, rapat luar, dsb) di mana pengajar hadir/pulang di jam bebas.</div>
             </div>
@@ -180,6 +180,70 @@ const PersonnelPages = {
             </div>
             <button type="submit" class="btn btn-primary sched-save-btn"><i class="ph ph-floppy-disk"></i> Simpan Seluruh Jadwal Presensi</button>
           </form>
+        </div>
+      </section>
+      <section class="card section-spacer">
+        <div class="card-header mk-header">
+          <h3 class="card-title"><i class="ph ph-calendar-x"></i> Kalender Pengecualian &amp; Jadwal Khusus Per Tanggal</h3>
+          <span class="badge badge-primary">Disarankan Untuk Pekan Tidak Efektif / Libur</span>
+        </div>
+        <div class="card-body">
+          <p class="text-muted sched-override-note">
+            <i class="ph ph-info"></i> Gunakan fitur ini saat ada <strong>pekan tidak efektif pasca ujian, libur khusus, atau jam pulang dipercepat</strong> pada tanggal tertentu. Jadwal hanya berubah untuk rentang tanggal yang dipilih tanpa merusak jadwal mingguan standar maupun riwayat absensi sebelumnya.
+          </p>
+          <form id="form-attendance-override" class="sched-override-form">
+            <div class="sched-override-grid">
+              <div class="form-group">
+                <label>Nama Agenda / Keterangan</label>
+                <input type="text" id="ov-title" class="form-control" placeholder="Contoh: Pekan Tidak Efektif Pasca Ujian" required>
+              </div>
+              <div class="form-group">
+                <label>Dari Tanggal</label>
+                <input type="date" id="ov-start" class="form-control" value="${todayStr}" required>
+              </div>
+              <div class="form-group">
+                <label>Sampai Tanggal</label>
+                <input type="date" id="ov-end" class="form-control" value="${todayStr}" required>
+              </div>
+              <div class="form-group">
+                <label>Berlaku Untuk</label>
+                <select id="ov-group" class="form-control">
+                  <option value="all">Semua (GTK &amp; Guru Ummi)</option>
+                  <option value="gtk">Hanya GTK / Tendik</option>
+                  <option value="ummi">Hanya Guru Ummi</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Status Hari</label>
+                <select id="ov-status" class="form-control">
+                  <option value="active">Wajib Masuk (Jam Khusus)</option>
+                  <option value="off">Libur (Tidak Ada Absen)</option>
+                  <option value="custom">Absensi Custom (Kajian / Pelatihan)</option>
+                  <option value="optional">Opsional (Pembinaan)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Mulai Masuk</label>
+                <input type="time" id="ov-in-start" class="form-control" value="06:00">
+              </div>
+              <div class="form-group">
+                <label>Batas Masuk</label>
+                <input type="time" id="ov-in-end" class="form-control" value="08:00">
+              </div>
+              <div class="form-group">
+                <label>Mulai Pulang</label>
+                <input type="time" id="ov-out-start" class="form-control" value="11:30">
+              </div>
+              <div class="form-group">
+                <label>Batas Pulang</label>
+                <input type="time" id="ov-out-end" class="form-control" value="17:30">
+              </div>
+            </div>
+            <div class="sched-override-actions">
+              <button type="submit" class="btn btn-primary btn-sm"><i class="ph ph-plus-circle"></i> Simpan Pengecualian Tanggal</button>
+            </div>
+          </form>
+          <div id="overrides-list-wrap" class="table-wrap sched-override-table-wrap"></div>
         </div>
       </section>
       <section class="card">
@@ -226,9 +290,37 @@ const PersonnelPages = {
         try {
           const payload = buildPayload();
           const current = await DB.getSettings();
+          const prevRules = current.attendanceRules || {};
+          let extraUpdates = {};
+          if (formId === 'form-attendance-time-settings' && payload.schedules) {
+            const existingHist = AppConfig.toArray(prevRules.scheduleHistory || {})
+              .filter((h) => h && h.effectiveFrom && h.schedules)
+              .sort((a, b) => String(a.effectiveFrom).localeCompare(String(b.effectiveFrom)));
+            if (!existingHist.length && prevRules.schedules) {
+              existingHist.push({
+                effectiveFrom: '2020-01-01',
+                allowFlexibleTime: prevRules.allowFlexibleTime === true,
+                schedules: prevRules.schedules,
+                savedAt: Date.now() - 1000
+              });
+            }
+            const nextHist = existingHist.filter((h) => h.effectiveFrom !== todayStr);
+            nextHist.push({
+              effectiveFrom: todayStr,
+              allowFlexibleTime: payload.allowFlexibleTime === true,
+              schedules: payload.schedules,
+              savedAt: Date.now()
+            });
+            extraUpdates = {
+              scheduleHistory: nextHist
+                .sort((a, b) => String(a.effectiveFrom).localeCompare(String(b.effectiveFrom)))
+                .slice(-30)
+            };
+          }
           const updatedRules = {
-            ...(current.attendanceRules || {}),
-            ...payload
+            ...prevRules,
+            ...payload,
+            ...extraUpdates
           };
           await DB.updateSettings({ attendanceRules: updatedRules });
           btn.innerHTML = '<i class="ph ph-check"></i> Berhasil Disimpan';
@@ -374,6 +466,139 @@ const PersonnelPages = {
         await DB.updateSettings({ attendanceRules: updatedRules });
         alert('Batasan tanggal presensi telah dikosongkan. Presensi sekarang aktif berkelanjutan sepanjang tahun.');
       };
+    }
+    const ovStatusEl = document.getElementById('ov-status');
+    const toggleOvTimeInputs = () => {
+      const isOff = ovStatusEl?.value === 'off';
+      ['ov-in-start', 'ov-in-end', 'ov-out-start', 'ov-out-end'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.disabled = isOff;
+      });
+    };
+    if (ovStatusEl) {
+      ovStatusEl.addEventListener('change', toggleOvTimeInputs);
+      toggleOvTimeInputs();
+    }
+    const renderOverridesTable = (overridesRaw = {}) => {
+      const wrap = document.getElementById('overrides-list-wrap');
+      if (!wrap) return;
+      const list = AppConfig.toArray(overridesRaw).sort((a, b) => String(b.startDate || '').localeCompare(String(a.startDate || '')));
+      if (!list.length) {
+        wrap.innerHTML = '<p class="text-muted small">Belum ada pengecualian jadwal tanggal khusus. Sistem mengikuti jadwal mingguan standar.</p>';
+        return;
+      }
+      const grpLabels = { all: 'Semua GTK & Ummi', gtk: 'GTK / Tendik', ummi: 'Guru Ummi' };
+      const stLabels = { active: 'Wajib Masuk (Khusus)', off: 'Libur', custom: 'Custom / Kajian', optional: 'Opsional' };
+      wrap.innerHTML = `
+        <table class="table">
+          <thead><tr><th>Rentang Tanggal</th><th>Agenda / Keterangan</th><th>Sasaran</th><th>Status &amp; Jam</th><th>Aksi</th></tr></thead>
+          <tbody>
+            ${list.map((ov) => `
+              <tr>
+                <td><strong>${AppConfig.escapeHtml(ov.startDate || '-')}</strong>${ov.endDate && ov.endDate !== ov.startDate ? ` s/d <strong>${AppConfig.escapeHtml(ov.endDate)}</strong>` : ''}</td>
+                <td>${AppConfig.escapeHtml(ov.title || '-')}</td>
+                <td><span class="badge badge-outline">${AppConfig.escapeHtml(grpLabels[ov.group || 'all'] || 'Semua')}</span></td>
+                <td>
+                  <span class="badge ${ov.isOff || ov.status === 'off' ? 'badge-secondary' : 'badge-primary'}">${AppConfig.escapeHtml(stLabels[ov.status] || (ov.isOff ? 'Libur' : 'Aktif'))}</span>
+                  ${!(ov.isOff || ov.status === 'off') ? `<div class="small text-muted">Masuk ${AppConfig.escapeHtml(ov.inStart || '-')}-${AppConfig.escapeHtml(ov.inEnd || '-')} · Pulang ${AppConfig.escapeHtml(ov.outStart || '-')}</div>` : ''}
+                </td>
+                <td><button type="button" class="btn btn-xs btn-outline-danger btn-del-override" data-id="${AppConfig.escapeHtml(ov.id)}"><i class="ph ph-trash"></i> Hapus</button></td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    };
+    renderOverridesTable(settings.attendanceRules?.dateOverrides || {});
+    const ovWrap = document.getElementById('overrides-list-wrap');
+    if (ovWrap) {
+      ovWrap.addEventListener('click', async (ev) => {
+        const delBtn = ev.target.closest('.btn-del-override');
+        if (!delBtn) return;
+        const ovId = delBtn.dataset.id;
+        if (!ovId || !confirm('Hapus pengecualian jadwal tanggal ini?')) return;
+        delBtn.disabled = true;
+        try {
+          const current = await DB.getSettings();
+          const prevRules = current.attendanceRules || {};
+          const nextOverrides = { ...(prevRules.dateOverrides || {}) };
+          delete nextOverrides[ovId];
+          await DB.updateSettings({
+            attendanceRules: {
+              ...prevRules,
+              dateOverrides: nextOverrides
+            }
+          });
+          renderOverridesTable(nextOverrides);
+        } catch (err) {
+          alert('Gagal menghapus pengecualian tanggal: ' + (err.message || err));
+          delBtn.disabled = false;
+        }
+      });
+    }
+    const formOv = document.getElementById('form-attendance-override');
+    if (formOv) {
+      formOv.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const title = document.getElementById('ov-title')?.value.trim() || '';
+        const startDate = document.getElementById('ov-start')?.value || '';
+        const endDate = document.getElementById('ov-end')?.value || startDate;
+        const group = document.getElementById('ov-group')?.value || 'all';
+        const status = document.getElementById('ov-status')?.value || 'active';
+        if (!title || !startDate) return;
+        if (endDate < startDate) {
+          alert('Tanggal selesai tidak boleh lebih awal dari tanggal mulai.');
+          return;
+        }
+        const btn = formOv.querySelector('button[type="submit"]');
+        const origHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Menyimpan...';
+        try {
+          const current = await DB.getSettings();
+          const prevRules = current.attendanceRules || {};
+          const ovId = `ov_${Date.now()}`;
+          const newOv = {
+            id: ovId,
+            title,
+            startDate,
+            endDate,
+            group,
+            status,
+            isOff: status === 'off',
+            isOptional: status === 'optional',
+            isCustom: status === 'custom',
+            customActivity: status === 'custom' ? title : '',
+            noLatePenalty: status === 'optional' || status === 'custom',
+            inStart: document.getElementById('ov-in-start')?.value || '06:00',
+            inEnd: document.getElementById('ov-in-end')?.value || '08:00',
+            outStart: document.getElementById('ov-out-start')?.value || '11:30',
+            outEnd: document.getElementById('ov-out-end')?.value || '17:30',
+            createdAt: Date.now()
+          };
+          const nextOverrides = {
+            ...(prevRules.dateOverrides || {}),
+            [ovId]: newOv
+          };
+          await DB.updateSettings({
+            attendanceRules: {
+              ...prevRules,
+              dateOverrides: nextOverrides
+            }
+          });
+          renderOverridesTable(nextOverrides);
+          document.getElementById('ov-title').value = '';
+          btn.innerHTML = '<i class="ph ph-check"></i> Pengecualian Disimpan';
+        } catch (err) {
+          alert('Gagal menyimpan pengecualian: ' + (err.message || err));
+          btn.innerHTML = '<i class="ph ph-x"></i> Gagal';
+        } finally {
+          setTimeout(() => {
+            btn.disabled = false;
+            btn.innerHTML = origHtml;
+          }, 2000);
+        }
+      });
     }
   }
 };

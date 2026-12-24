@@ -2885,13 +2885,14 @@ filteredHist = fullHist.filter((h) => h.date >= gradeResult.startDateStr && h.da
 }
 const displayList = filteredHist.length > 0 ? filteredHist : fullHist;
 const rowsHtml = displayList.map((h) => {
-const isCustomAtt = AppConfig.isCustomAttendanceRecord ? AppConfig.isCustomAttendanceRecord(h) : (h.attendance_type === 'custom');
-const typeBadge = isCustomAtt ? `<div class="att-type-tag badge-info">Custom: ${AppConfig.escapeHtml(h.activity_name || 'Kajian/Pelatihan')}</div>` : '';
-const isLate = AppConfig.isAttendanceLate ? AppConfig.isAttendanceLate(h.time_in, sched, h) : (h.time_in > (sched.inEnd || '06:45'));
+const rowSched = AppConfig.getAttendanceSchedule ? AppConfig.getAttendanceSchedule(settings?.attendanceRules, isUmmi, h.date, h) : sched;
+const isCustomAtt = AppConfig.isCustomAttendanceRecord ? AppConfig.isCustomAttendanceRecord(h) : (h.attendance_type === 'custom' || rowSched.isCustom);
+const typeBadge = isCustomAtt ? `<div class="att-type-tag badge-info">Custom: ${AppConfig.escapeHtml(h.activity_name || rowSched.customActivity || 'Kajian/Pelatihan')}</div>` : '';
+const isLate = AppConfig.isAttendanceLate ? AppConfig.isAttendanceLate(h.time_in, rowSched, h) : (h.time_in > (rowSched.inEnd || '06:45'));
 let statusBadge = '<span class="badge badge-warning">Terlambat</span>';
 if (isCustomAtt) {
 statusBadge = '<span class="badge badge-success">Hadir (Kegiatan Custom)</span>';
-} else if (sched.noLatePenalty || (sched.isOptional && isUmmi)) {
+} else if (rowSched.noLatePenalty || (rowSched.isOptional && isUmmi)) {
 statusBadge = '<span class="badge badge-success">Hadir (Pembinaan)</span>';
 } else if (!isLate && h.time_in) {
 if (h.appeal_status === 'approved') {
@@ -4590,7 +4591,7 @@ const isUmmi = AppConfig.isPureGuruUmmi(user);
 Object.entries(rangeAttData || {}).forEach(([dk, byTeacher]) => {
 const att = byTeacher && byTeacher[uid];
 if (att && att.time_in) {
-const sched = AppConfig.getAttendanceSchedule ? AppConfig.getAttendanceSchedule(settings.attendanceRules, isUmmi, dk) : null;
+const sched = AppConfig.getAttendanceSchedule ? AppConfig.getAttendanceSchedule(settings.attendanceRules, isUmmi, dk, att) : null;
 const isLate = sched && AppConfig.isAttendanceLate ? AppConfig.isAttendanceLate(att.time_in, sched, att) : false;
 if (isLate) lateCount++;
 else onTimeCount++;
@@ -4600,7 +4601,8 @@ const totalPresent = onTimeCount + lateCount;
 let totalWorkDays = 0;
 const cur = new Date(cutoff.sD);
 while (cur <= cutoff.eD) {
-if (cur.getDay() !== 0) totalWorkDays++;
+const daySched = AppConfig.getAttendanceSchedule ? AppConfig.getAttendanceSchedule(settings.attendanceRules, isUmmi, cur) : null;
+if (daySched ? (!daySched.isOff && !daySched.isCustom && !daySched.isOptional) : (cur.getDay() !== 0)) totalWorkDays++;
 cur.setDate(cur.getDate() + 1);
 }
 const ummiList = DB.toArray(ummiClassesData);

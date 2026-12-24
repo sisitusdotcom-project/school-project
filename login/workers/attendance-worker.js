@@ -111,7 +111,100 @@ function isDateRangeAllowed(dateStr, startDate, endDate) {
 }
 let cachedAttendanceRules = null;
 let cachedAttendanceRulesTime = 0;
-const ATTENDANCE_RULES_CACHE_TTL = 300000;
+const ATTENDANCE_RULES_CACHE_TTL = 15000;
+function toWorkerArray(val) {
+  if (!val) return [];
+  if (Array.isArray(val)) return val;
+  return Object.keys(val).map((k) => ({ id: k, ...(val[k] || {}) }));
+}
+function resolveWorkerDayKey(effectiveDate) {
+  const dayEn = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Jakarta', weekday: 'long' }).format(effectiveDate).toLowerCase();
+  const map = { sunday: 'minggu', monday: 'senin', tuesday: 'selasa', wednesday: 'rabu', thursday: 'kamis', friday: 'jumat', saturday: 'sabtu' };
+  return map[dayEn] || 'senin';
+}
+function resolveWorkerSchedule(attendanceRules, isUmmi, effectiveDate, dateStr) {
+  const r = attendanceRules || {};
+  const groupKey = isUmmi ? 'ummi' : 'gtk';
+  const dayKey = resolveWorkerDayKey(effectiveDate);
+  const overrides = toWorkerArray(r.dateOverrides || {}).filter((ov) => {
+    if (!ov || !ov.startDate) return false;
+    const endD = ov.endDate || ov.startDate;
+    if (dateStr < ov.startDate || dateStr > endD) return false;
+    const grp = ov.group || 'all';
+    return grp === 'all' || grp === groupKey;
+  });
+  let daySched = null;
+  let source = 'weekly';
+  let allowFlexible = r.allowFlexibleTime === true;
+  let overrideTitle = '';
+  if (overrides.length) {
+    overrides.sort((a, b) => {
+      const spanA = new Date(`${a.endDate || a.startDate}T00:00:00Z`) - new Date(`${a.startDate}T00:00:00Z`);
+      const spanB = new Date(`${b.endDate || b.startDate}T00:00:00Z`) - new Date(`${b.startDate}T00:00:00Z`);
+      if (spanA !== spanB) return spanA - spanB;
+      return (Number(b.updatedAt || b.createdAt || 0)) - (Number(a.updatedAt || a.createdAt || 0));
+    });
+    daySched = overrides[0];
+    source = 'override';
+    if (daySched.allowFlexible === true) allowFlexible = true;
+    overrideTitle = daySched.title || '';
+  } else {
+    let targetSchedules = r.schedules || DEFAULT_SCHEDULES;
+    const histList = toWorkerArray(r.scheduleHistory || {})
+      .filter((h) => h && h.effectiveFrom && h.schedules)
+      .sort((a, b) => String(b.effectiveFrom).localeCompare(String(a.effectiveFrom)));
+    if (histList.length) {
+      const matched = histList.find((h) => String(h.effectiveFrom) <= dateStr);
+      if (matched) {
+        targetSchedules = matched.schedules;
+        allowFlexible = matched.allowFlexibleTime === true;
+        source = 'history';
+      }
+    }
+    const groupSched = targetSchedules[groupKey] || DEFAULT_SCHEDULES[groupKey] || {};
+    const defGroup = DEFAULT_SCHEDULES[groupKey] || {};
+    daySched = groupSched[dayKey] || defGroup[dayKey] || {};
+  }
+  const isOff = daySched.isOff === true || daySched.status === 'off';
+  const isOptional = !isOff && (daySched.isOptional === true || daySched.status === 'optional');
+  const isCustom = !isOff && (daySched.isCustom === true || daySched.status === 'custom' || (source === 'weekly' && (dayKey === 'sabtu' || dayKey === 'minggu') && !daySched.status));
+  const customActivity = isCustom ? (daySched.customActivity || (dayKey === 'sabtu' ? 'Kajian Rutin GTK' : (dayKey === 'minggu' ? 'Pelatihan & Pembinaan GTK' : 'Kegiatan Khusus'))) : '';
+  const noLatePenalty = daySched.noLatePenalty === true || (isOptional && isUmmi);
+  const inStart = daySched.inStart || (dayKey === 'sabtu' && !isUmmi ? '07:00' : '06:00');
+  const inEnd = daySched.inEnd || (groupKey === 'ummi' ? '07:15' : '06:45');
+  const outStart = daySched.outStart || (groupKey === 'ummi' ? '12:00' : (dayKey === 'jumat' ? '12:45' : '14:30'));
+  const outEnd = daySched.outEnd || '17:30';
+  return {
+    dayKey,
+    groupKey,
+    inStart,
+    inEnd,
+    outStart,
+    outEnd,
+    isOff,
+    isOptional,
+    isCustom,
+    customActivity,
+    attendanceType: isCustom ? 'custom' : 'daily',
+    noLatePenalty,
+    allowFlexible,
+    source,
+    ...(overrideTitle ? { overrideTitle } : {})
+  };
+}
+async function getExistingAttendanceRecord(dateStr, teacherId, env) {
+  const runtimeEnv = typeof globalThis !== 'undefined' && globalThis.ATTENDANCE_ENV ? globalThis.ATTENDANCE_ENV : {};
+  const databaseUrl = env?.FIREBASE_DATABASE_URL || runtimeEnv.FIREBASE_DATABASE_URL || '';
+  const secret = env?.FIREBASE_DB_SECRET || runtimeEnv.FIREBASE_DB_SECRET || '';
+  if (!databaseUrl || !secret || !dateStr || !teacherId) return null;
+  try {
+    const res = await fetch(`${databaseUrl}/teacher_attendance/${dateStr}/${teacherId}.json?auth=${encodeURIComponent(secret)}`);
+    if (!res.ok) return null;
+    return await res.json();
+  } catch (_) {
+    return null;
+  }
+}
 async function getAttendanceRules(env) {
   const now = Date.now();
   if (cachedAttendanceRules && (now - cachedAttendanceRulesTime) < ATTENDANCE_RULES_CACHE_TTL) {
@@ -259,22 +352,18 @@ export default {
       }).format(effectiveDate).replace('.', ':');
       const currentTimeText = timeFormatted;
       const windowName = type === 'in' ? 'hadir' : 'pulang';
-      const currentDayKey = new Intl.DateTimeFormat('id-ID', {
-        timeZone: 'Asia/Jakarta',
-        weekday: 'long'
-      }).format(effectiveDate).toLowerCase();
       const isUmmi = body.isUmmi || body.roleGroup === 'ummi';
-      const groupKey = isUmmi ? 'ummi' : 'gtk';
-      const sched = attendanceRules.schedules?.[groupKey]?.[currentDayKey] || {};
-      const allowFlexible = attendanceRules.allowFlexibleTime === true;
+      const sched = resolveWorkerSchedule(attendanceRules, isUmmi, effectiveDate, effectiveDateStr);
+      const currentDayKey = sched.dayKey;
+      const allowFlexible = sched.allowFlexible === true;
       if (!allowFlexible && sched.isOff) {
         return jsonResponse(403, {
           status: 'error',
           message: `Hari ini (${currentDayKey}) adalah hari libur untuk ${isUmmi ? 'Guru Ummi' : 'GTK'}. Presensi tidak dibuka.`
         }, request);
       }
-      const inStart = sched.inStart || (currentDayKey === 'sabtu' && !isUmmi ? '07:00' : '06:00');
-      const outStart = sched.outStart || (groupKey === 'ummi' ? '12:00' : (currentDayKey === 'jumat' ? '12:45' : '14:30'));
+      const inStart = sched.inStart;
+      const outStart = sched.outStart;
       if (!allowFlexible) {
         if (type === 'in' && timeToMinutes(currentTimeText) < timeToMinutes(inStart)) {
           return jsonResponse(403, {
@@ -315,6 +404,16 @@ export default {
         photoHash
       };
       const serverSignature = await signPayload(signedPayload, env?.WORKER_SECRET || 'local-dev-secret');
+      const existingRec = type === 'out' ? await getExistingAttendanceRecord(effectiveDateStr, teacherId, env) : null;
+      const outRefSched = (existingRec && existingRec.scheduleSnapshot && typeof existingRec.scheduleSnapshot === 'object') ? existingRec.scheduleSnapshot : sched;
+      const curMin = timeToMinutes(currentTimeText);
+      const inEndMin = timeToMinutes(sched.inEnd);
+      const isLate = (type === 'in' && !sched.isOff && !sched.noLatePenalty && curMin !== null && inEndMin !== null) ? (curMin > inEndMin) : false;
+      const lateMinutes = isLate ? (curMin - inEndMin) : 0;
+      const outStartMin = timeToMinutes(outRefSched.outStart || outStart);
+      const earlyLeaveMinutes = (type === 'out' && !outRefSched.isOff && !outRefSched.noLatePenalty && curMin !== null && outStartMin !== null && curMin < outStartMin)
+        ? (outStartMin - curMin)
+        : 0;
       const initialPatch = {
         serverTimestamp,
         client_action_timestamp: clientTimestamp || serverTimestamp,
@@ -324,6 +423,11 @@ export default {
         ...(type === 'in' ? {
           time_in: timeFormatted,
           location_in: { lat: Number(location.lat), lng: Number(location.lng), accuracy: accuracyValue, checkedAt: effectiveTimestamp },
+          attendance_type: body.attendance_type || sched.attendanceType || 'daily',
+          ...(sched.customActivity || body.activity_name ? { activity_name: body.activity_name || sched.customActivity } : {}),
+          scheduleSnapshot: sched,
+          isLate,
+          lateMinutes,
           ...(body.lateReason ? {
             late_reason: body.lateReason,
             appeal_status: 'pending',
@@ -331,7 +435,9 @@ export default {
           } : {})
         } : {
           time_out: timeFormatted,
-          location_out: { lat: Number(location.lat), lng: Number(location.lng), accuracy: accuracyValue, checkedAt: effectiveTimestamp }
+          location_out: { lat: Number(location.lat), lng: Number(location.lng), accuracy: accuracyValue, checkedAt: effectiveTimestamp },
+          earlyLeaveMinutes,
+          ...(!existingRec || !existingRec.scheduleSnapshot ? { scheduleSnapshot: sched } : {})
         })
       };
       await saveAttendanceRecord({ dateStr: effectiveDateStr, teacherId, record: initialPatch }, env);
