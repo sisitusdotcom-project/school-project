@@ -695,7 +695,7 @@ async renderUmmiClasses(container) {
             <td><span class="badge badge-success">${AppConfig.escapeHtml(stuLevel)}</span></td>
             <td class="action-cell">
               <a href="#/guru/ummi/progress?classId=${cls.id}&studentId=${s.id}" class="btn btn-primary btn-sm"><i class="ph ph-book-open"></i> Buka Jurnal</a>
-              <button type="button" class="btn btn-outline btn-sm" data-correct-level="${s.id}" data-stu-name="${AppConfig.escapeHtml(s.name)}" data-cur-level="${AppConfig.escapeHtml(stuLevel)}" data-cls-id="${cls.id}"><i class="ph ph-pencil-simple"></i> Koreksi Jilid</button>
+              <button type="button" class="btn btn-outline btn-sm" data-correct-level="${s.id}" data-stu-name="${AppConfig.escapeHtml(s.name)}" data-cur-level="${AppConfig.escapeHtml(stuLevel)}" data-cls-id="${cls.id}" title="Koreksi Jilid" aria-label="Koreksi Jilid"><i class="ph ph-pencil-simple"></i></button>
               <button type="button" class="btn btn-outline btn-sm" data-req-exam="${s.id}" data-stu-name="${AppConfig.escapeHtml(s.name)}" data-cur-level="${AppConfig.escapeHtml(stuLevel)}" data-cls-id="${cls.id}"><i class="ph ph-arrow-circle-up"></i> Ajukan Tes</button>
             </td>
           </tr>
@@ -718,7 +718,7 @@ async renderUmmiClasses(container) {
             </div>
             <div class="ummi-student-item-actions">
               <a href="#/guru/ummi/progress?classId=${cls.id}&studentId=${s.id}" class="btn btn-primary btn-xs"><i class="ph ph-book-open"></i> Buka Jurnal</a>
-              <button type="button" class="btn btn-outline btn-xs" data-correct-level="${s.id}" data-stu-name="${AppConfig.escapeHtml(s.name)}" data-cur-level="${AppConfig.escapeHtml(stuLevel)}" data-cls-id="${cls.id}"><i class="ph ph-pencil-simple"></i> Koreksi Jilid</button>
+              <button type="button" class="btn btn-outline btn-xs" data-correct-level="${s.id}" data-stu-name="${AppConfig.escapeHtml(s.name)}" data-cur-level="${AppConfig.escapeHtml(stuLevel)}" data-cls-id="${cls.id}" title="Koreksi Jilid" aria-label="Koreksi Jilid"><i class="ph ph-pencil-simple"></i></button>
               <button type="button" class="btn btn-outline btn-xs" data-req-exam="${s.id}" data-stu-name="${AppConfig.escapeHtml(s.name)}" data-cur-level="${AppConfig.escapeHtml(stuLevel)}" data-cls-id="${cls.id}"><i class="ph ph-arrow-circle-up"></i> Ajukan Tes</button>
             </div>
           </div>
