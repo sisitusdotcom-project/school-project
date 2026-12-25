@@ -3727,10 +3727,7 @@ const empProfile = dirList.find(d => d.userId === uid || (d.name && d.name.toLow
 const user = Auth.userData || Auth.currentUser || {};
 const assigns = Auth.currentAssignments || AppConfig.getRoleAssignments(user);
 const classArr = DB.toArray(ummiClasses);
-let myClasses = classArr.filter(c => c.teacherId === uid);
-if (!myClasses.length) {
-myClasses = classArr.filter(c => assigns.some(a => a.toLowerCase().includes(c.name.toLowerCase().replace(/[^a-z0-9]/g, ''))));
-}
+const myClasses = classArr.filter(c => c.teacherId === uid);
 const totalEnrolled = myClasses.reduce((sum, c) => sum + Object.keys(c.students || {}).length, 0);
 const isKoord = assigns.includes('KOORD_UMMI');
 const position = empProfile.position || empProfile.jabatan || user.position || user.jabatan || (isKoord ? 'Koordinator BTQ Ummi' : 'Guru BTQ Ummi');
@@ -4606,11 +4603,11 @@ if (daySched ? (!daySched.isOff && !daySched.isCustom && !daySched.isOptional) :
 cur.setDate(cur.getDate() + 1);
 }
 const ummiList = DB.toArray(ummiClassesData);
-const myUmmiRombel = ummiList.filter(c => c.teacherId === uid || (c.teacherName && cleanUserName && c.teacherName.toLowerCase().replace(/[^a-z0-9]/g, '').includes(cleanUserName)));
+const myUmmiRombel = ummiList.filter(c => c.teacherId === uid);
 const slip = AppConfig.resolveSalarySlipData(user, empProfile, matchedSalary, {
 totalPresent, onTimeCount, lateCount, totalWorkDays
 }, {
-ummiClassesCount: myUmmiRombel.length || 3
+ummiClassesCount: myUmmiRombel.length
 });
 container.innerHTML = `
 <div class="salary-slip-actions">

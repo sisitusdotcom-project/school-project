@@ -59,6 +59,28 @@ function resolveUmmiLevel(rawLevel = '', fallbackLevel = 'Jilid 1') {
   const matched = UMMI_LEVELS.find(lvl => norm(lvl) === key);
   return matched || fallbackLevel;
 }
+function getUmmiLevelRank(rawLevel = '') {
+  const clean = String(rawLevel || '').trim().toLowerCase().replace(/['`’\-\s]+/g, '');
+  if (!clean) return -1;
+  if (clean.includes('prajilid')) return 0;
+  for (let i = 1; i <= 6; i++) {
+    if (clean.includes(`jilid${i}`)) return i;
+  }
+  if (clean.includes('alquran') || clean === 'quran') return 7;
+  if (clean.includes('gharib') || clean.includes('ghorib')) return 8;
+  if (clean.includes('tajwid')) return 9;
+  if (clean.includes('pasca')) return 10;
+  return -1;
+}
+function doesUmmiRombelMatchLevel(rombelLevel = '', targetLevel = '') {
+  const targetRank = getUmmiLevelRank(targetLevel);
+  if (targetRank < 0) return false;
+  const parts = String(rombelLevel || '').split(/\bs\.?d\.?\b/i).map(s => getUmmiLevelRank(s)).filter(r => r >= 0);
+  if (!parts.length) return false;
+  const minR = Math.min(...parts);
+  const maxR = Math.max(...parts);
+  return targetRank >= minR && targetRank <= maxR;
+}
 function resolveUmmiGrade(rawVal) {
   if (rawVal === undefined || rawVal === null || rawVal === '') return null;
   const str = String(rawVal).trim().toUpperCase();
@@ -364,8 +386,8 @@ const UMMIPages = {
             <div class="modal-body">
               <input type="hidden" id="ummi-id">
               <div class="form-group">
-                <label>Nama Rombel (Contoh: Ummi Kelas 1 - Ustadzah Aidah, Kelompok Pasca Munaqosyah)</label>
-                <input type="text" id="ummi-name" required placeholder="Masukkan nama rombel...">
+                <label>Nama Rombel (Contoh: Ummi Kelas 1 - Kelompok 1, Kelompok Pasca Munaqosyah)</label>
+                <input type="text" id="ummi-name" required placeholder="Contoh: Ummi Kelas 1 - Kelompok 1">
               </div>
               <div class="form-group">
                 <label>Sesi Pembelajaran</label>
@@ -576,12 +598,8 @@ const UMMIPages = {
       listCont.querySelectorAll('input[type="checkbox"]').forEach(chk => {
         chk.onchange = (ev) => {
           const sid = ev.target.dataset.studentId;
-          const sObj = studentArr.find(x => x.id === sid);
           if (ev.target.checked) {
-            selectedMap[sid] = {
-              level: (sObj && sObj.ummiLevel) || cls.level || 'Jilid 1',
-              enrolledAt: Date.now()
-            };
+            selectedMap[sid] = true;
           } else {
             delete selectedMap[sid];
           }
@@ -595,12 +613,7 @@ const UMMIPages = {
     document.getElementById('btn-map-select-all').onclick = () => {
       document.querySelectorAll('#modal-map-students-list input[type="checkbox"]').forEach(chk => {
         chk.checked = true;
-        const sid = chk.dataset.studentId;
-        const sObj = studentArr.find(x => x.id === sid);
-        selectedMap[sid] = {
-          level: (sObj && sObj.ummiLevel) || cls.level || 'Jilid 1',
-          enrolledAt: Date.now()
-        };
+        selectedMap[chk.dataset.studentId] = true;
       });
       updateCount();
     };
@@ -616,23 +629,33 @@ const UMMIPages = {
       btn.disabled = true;
       btn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Menyimpan...';
       try {
+        const allUmmi = await DB.getUmmiClasses().catch(() => ({}));
         const prevIds = Object.keys(cls.students || {});
         const enrolledIds = Object.keys(selectedMap);
         const removedIds = prevIds.filter((sid) => !selectedMap[sid]);
-        const cleanStudents = enrolledIds.length ? selectedMap : null;
-        await db.ref(`ummi_classes/${cls.id}/students`).set(cleanStudents);
-        await Promise.all([
-          ...enrolledIds.map((sid) => db.ref(`students/${sid}`).update({
-            ummiClassId: cls.id,
-            ummiClassName: cls.name,
-            ummiSession: sess
-          })),
-          ...removedIds.map((sid) => db.ref(`students/${sid}`).update({
-            ummiClassId: null,
-            ummiClassName: null,
-            ummiSession: null
-          }))
-        ]);
+        const updates = {};
+        const cleanStudents = {};
+        enrolledIds.forEach((sid) => { cleanStudents[sid] = true; });
+        updates[`ummi_classes/${cls.id}/students`] = enrolledIds.length ? cleanStudents : null;
+        enrolledIds.forEach((sid) => {
+          Object.entries(allUmmi || {}).forEach(([otherId, otherCls]) => {
+            if (otherId !== cls.id && otherCls && otherCls.students && otherCls.students[sid]) {
+              updates[`ummi_classes/${otherId}/students/${sid}`] = null;
+            }
+          });
+          updates[`students/${sid}/ummiClassId`] = cls.id;
+          updates[`students/${sid}/ummiClassName`] = cls.name;
+          updates[`students/${sid}/ummiSession`] = sess;
+        });
+        removedIds.forEach((sid) => {
+          const curStu = studentArr.find((s) => s.id === sid);
+          if (!curStu || !curStu.ummiClassId || curStu.ummiClassId === cls.id) {
+            updates[`students/${sid}/ummiClassId`] = null;
+            updates[`students/${sid}/ummiClassName`] = null;
+            updates[`students/${sid}/ummiSession`] = null;
+          }
+        });
+        await db.ref().update(updates);
         btn.disabled = false;
         btn.innerHTML = '<i class="ph ph-floppy-disk"></i> Simpan Pemetaan Santri';
         App.closeModal('modal-ummi-mapping-students');
@@ -656,11 +679,7 @@ async renderUmmiClasses(container) {
       DB.getClasses()
     ]);
     const classArr = DB.toArray(ummiClasses);
-    let myClasses = classArr.filter(c => c.teacherId === uid);
-    if (!myClasses.length) {
-      const assigns = Auth.currentAssignments || AppConfig.getRoleAssignments(Auth.userData || {});
-      myClasses = classArr.filter(c => assigns.some(a => a.toLowerCase().includes(c.name.toLowerCase().replace(/[^a-z0-9]/g, ''))));
-    }
+    const myClasses = classArr.filter(c => c.teacherId === uid);
     if (!myClasses.length) {
       container.innerHTML = `
         <div class="card section-block">
@@ -1686,13 +1705,15 @@ async renderUmmiClasses(container) {
   },
   async renderExams(container) {
     Router.setTitle('Antrean Ujian Jilid & Munaqosyah', 'Monitoring dan pengujian kelayakan kenaikan jilid santri.');
-    const [snapExams, users, settings, allStudents, allClasses] = await Promise.all([
+    const [snapExams, users, settings, allStudents, allClasses, ummiClassesObj] = await Promise.all([
       DB.getUmmiExams(),
       DB.getAllUsers(),
       DB.getSettings(),
       DB.getAllStudents(),
-      DB.getClasses()
+      DB.getClasses(),
+      DB.getUmmiClasses()
     ]);
+    const ummiClassesArr = DB.toArray(ummiClassesObj).sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'id'));
     const studentMap = DB.toArray(allStudents).filter((s) => AppConfig.isActiveStudent(s)).reduce((acc, s) => { acc[s.id] = s; return acc; }, {});
     const classMap = DB.toArray(allClasses).reduce((acc, c) => { acc[c.id] = c; return acc; }, {});
     const examArr = DB.toArray(snapExams).sort((a, b) => (b.requestedAt || 0) - (a.requestedAt || 0));
@@ -1851,7 +1872,7 @@ async renderUmmiClasses(container) {
           const id = btn.dataset.resultExam;
           const target = examArr.find(x => x.id === id);
           if (!target) return;
-          UMMIPages._openResultModal(target, container);
+          UMMIPages._openResultModal(target, container, ummiClassesArr, studentMap, classMap);
         };
       });
       container.querySelectorAll('[data-reopen-exam]').forEach(btn => {
@@ -1982,6 +2003,11 @@ async renderUmmiClasses(container) {
                   <option value="Ditolak">Belum Lolos — Perlu Pemantapan & Mengulang</option>
                 </select>
               </div>
+              <div class="form-group" id="res-move-class-wrap">
+                <label>Pindahkan ke Rombel Tujuan Setelah Lulus (Opsional)</label>
+                <select id="res-target-ummi-class"></select>
+                <small class="text-muted text-block-hint">Biarkan "Tetap di rombel saat ini" jika rombel pengampu mendukung tingkatan baru.</small>
+              </div>
               <div class="form-group">
                 <label>Catatan Hasil Ujian</label>
                 <textarea id="res-notes" rows="3" required placeholder="Tuliskan catatan kelulusan / evaluasi tajwid santri..."></textarea>
@@ -2061,16 +2087,57 @@ async renderUmmiClasses(container) {
       }
     };
   },
-  _openResultModal(target, container) {
+  _openResultModal(target, container, ummiClassesArr = [], studentMap = {}, classMap = {}) {
     document.getElementById('res-exam-id').value = target.id;
     document.getElementById('res-stu-id').value = target.studentId;
-    document.getElementById('res-cls-id').value = target.ummiClassId || '';
+    const stuObj = studentMap[target.studentId] || null;
+    const curUmmiId = target.ummiClassId || stuObj?.ummiClassId || '';
+    const curUmmiObj = ummiClassesArr.find((u) => u.id === curUmmiId) || null;
+    document.getElementById('res-cls-id').value = curUmmiId;
     document.getElementById('res-target-level').value = target.targetLevel;
     document.getElementById('res-stu-name').value = target.studentName || '-';
     document.getElementById('res-display-level').value = `${target.currentLevel} -> ${target.targetLevel}`;
     document.getElementById('res-score').value = 90;
     document.getElementById('res-decision').value = 'Lolos';
     document.getElementById('res-notes').value = 'Alhamdulillah telah lulus ujian kenaikan tingkat dengan bacaan tartil dan lancar.';
+    const moveSel = document.getElementById('res-target-ummi-class');
+    const moveWrap = document.getElementById('res-move-class-wrap');
+    const decisionSel = document.getElementById('res-decision');
+    if (moveSel) {
+      const stuGradeNum = stuObj?.classId ? (Number(classMap[stuObj.classId]?.grade) || parseInt(classMap[stuObj.classId]?.name || '', 10) || 0) : 0;
+      const stuSess = stuObj?.ummiSession || (curUmmiObj ? getUmmiClassSession(curUmmiObj) : (stuGradeNum >= 5 ? '3' : (stuGradeNum >= 3 ? '2' : '1')));
+      const others = ummiClassesArr.filter((u) => u.id !== curUmmiId);
+      const matched = others.filter((u) => {
+        const sameGradeOrSess = (stuGradeNum && Number(u.grade) === stuGradeNum) || getUmmiClassSession(u) === stuSess;
+        return sameGradeOrSess && doesUmmiRombelMatchLevel(u.level, target.targetLevel);
+      });
+      const remaining = others.filter((u) => !matched.includes(u));
+      const curLabel = curUmmiObj ? curUmmiObj.name : (stuObj?.ummiClassName || 'Saat ini');
+      let optHtml = `<option value="">— Tetap di rombel saat ini (${AppConfig.escapeHtml(curLabel)}) —</option>`;
+      if (matched.length) {
+        optHtml += `<optgroup label="★ Rekomendasi Cocok ${AppConfig.escapeHtml(target.targetLevel)} (${AppConfig.escapeHtml(UMMI_SESSIONS[stuSess]?.short || 'Sesuai Sesi')})">`;
+        matched.forEach((u) => {
+          optHtml += `<option value="${AppConfig.escapeHtml(u.id)}">${AppConfig.escapeHtml(u.name)} (${AppConfig.escapeHtml(u.level || '-')})</option>`;
+        });
+        optHtml += '</optgroup>';
+      }
+      if (remaining.length) {
+        optHtml += '<optgroup label="Rombel UMMI Lainnya">';
+        remaining.forEach((u) => {
+          optHtml += `<option value="${AppConfig.escapeHtml(u.id)}">${AppConfig.escapeHtml(u.name)} (${AppConfig.escapeHtml(u.level || '-')})</option>`;
+        });
+        optHtml += '</optgroup>';
+      }
+      moveSel.innerHTML = optHtml;
+      moveSel.value = '';
+    }
+    const syncMoveVisibility = () => {
+      if (moveWrap) moveWrap.classList.toggle('hidden', decisionSel?.value !== 'Lolos');
+    };
+    if (decisionSel) {
+      decisionSel.onchange = syncMoveVisibility;
+      syncMoveVisibility();
+    }
     App.openModal('modal-result-exam');
     document.getElementById('form-result-exam').onsubmit = async (e) => {
       e.preventDefault();
@@ -2081,6 +2148,8 @@ async renderUmmiClasses(container) {
       const score = Number(document.getElementById('res-score').value);
       const decision = document.getElementById('res-decision').value;
       const notes = document.getElementById('res-notes').value.trim();
+      const targetUmmiClsId = decision === 'Lolos' ? (document.getElementById('res-target-ummi-class')?.value || '') : '';
+      const targetUmmiClsObj = ummiClassesArr.find((u) => u.id === targetUmmiClsId) || null;
       const btn = document.getElementById('btn-save-result');
       btn.disabled = true;
       btn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Menyimpan...';
@@ -2092,6 +2161,7 @@ async renderUmmiClasses(container) {
           studentId: sid,
           targetLevel: targetLvl,
           ummiClassId: cid,
+          targetUmmiClassId: targetUmmiClsId,
           completedAt: Date.now()
         });
         if (typeof NotificationService !== 'undefined') {
@@ -2106,7 +2176,8 @@ async renderUmmiClasses(container) {
         }
         App.closeModal('modal-result-exam');
         if (decision === 'Lolos') {
-          alert(`Selamat! Santri berhasil lulus dan tingkat jilid resmi dinaikkan ke ${targetLvl}. Nilai rapor BTQ otomatis diperbarui.`);
+          const movedNote = targetUmmiClsObj ? ` & dipindahkan ke rombel ${targetUmmiClsObj.name}` : '';
+          alert(`Selamat! Santri berhasil lulus, tingkat jilid resmi dinaikkan ke ${targetLvl}${movedNote}. Nilai rapor BTQ otomatis diperbarui.`);
         } else {
           alert('Hasil ujian disimpan. Santri akan dibina kembali oleh guru pengampu.');
         }

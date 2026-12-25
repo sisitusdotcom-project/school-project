@@ -1681,7 +1681,7 @@
         let basic = 0, func = 0, teach = 0, ded = 0;
         let basicLabel = '', funcLabel = '', teachLabel = '', deductionLabel = '';
         if (isUmmi) {
-            const rombelCount = Math.max(1, Number(context.ummiClassesCount || 1));
+            const rombelCount = Math.max(0, Number(context.ummiClassesCount ?? 0));
             basic = rombelCount * 250000;
             basicLabel = `Honor Mengajar Ummi (${rombelCount} Kelompok Jilid)`;
             func = 0;

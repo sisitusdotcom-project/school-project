@@ -711,13 +711,31 @@ const DB = {
   },
   async saveUmmiClass(id, data) {
     if (!isDBReady()) return null;
+    const payload = { ...(data || {}) };
+    if (payload.teacherId) {
+      const teacherUser = await this._read(`users/${payload.teacherId}`, null).catch(() => null);
+      if (teacherUser) {
+        payload.teacherName = AppConfig.formatUserName ? AppConfig.formatUserName(teacherUser) : (teacherUser.name || teacherUser.displayName || '');
+      }
+    }
     if (id) {
-      await db.ref(`ummi_classes/${id}`).update(data);
+      const updates = {};
+      Object.entries(payload).forEach(([k, v]) => {
+        updates[`ummi_classes/${id}/${k}`] = v;
+      });
+      if (payload.name) {
+        const clsStudents = await this._read(`ummi_classes/${id}/students`, {}).catch(() => ({}));
+        Object.keys(clsStudents || {}).forEach((sid) => {
+          if (clsStudents[sid]) updates[`students/${sid}/ummiClassName`] = payload.name;
+        });
+      }
+      await db.ref().update(updates);
       return id;
     }
     const ref = db.ref('ummi_classes').push();
-    await ref.set(data);
-    return ref.key;
+    const newId = ref.key;
+    await ref.set({ ...payload, id: newId });
+    return newId;
   },
   async deleteUmmiClass(id) {
     if (!isDBReady()) return;
@@ -834,7 +852,7 @@ const DB = {
       });
     }
     if (data.status === 'Lolos' && data.studentId && data.targetLevel) {
-      await this.updateStudentUmmiLevel(data.studentId, data.targetLevel, data.ummiClassId);
+      await this.updateStudentUmmiLevel(data.studentId, data.targetLevel, data.ummiClassId, data.targetUmmiClassId || '');
     }
     return key;
   },
@@ -920,13 +938,55 @@ const DB = {
   async saveUmmiTasmiResult(id, data) {
     return this.saveUmmiTasmiSchedule(id, data);
   },
-  async updateStudentUmmiLevel(studentId, newLevel, ummiClassId) {
+  async moveStudentUmmiClass(studentId, targetClassId = '', newLevel = '') {
+    if (!isDBReady() || !studentId) return null;
+    const [ummiClasses, stu] = await Promise.all([
+      this.getUmmiClasses().catch(() => ({})),
+      this._read(`students/${studentId}`, null)
+    ]);
+    const updates = {};
+    let targetCls = null;
+    Object.entries(ummiClasses || {}).forEach(([cid, cls]) => {
+      if (!cls) return;
+      if (cid === targetClassId) targetCls = { id: cid, ...cls };
+      if (cls.students && cls.students[studentId] && cid !== targetClassId) {
+        updates[`ummi_classes/${cid}/students/${studentId}`] = null;
+      }
+    });
+    if (stu?.ummiClassId && stu.ummiClassId !== targetClassId) {
+      updates[`ummi_classes/${stu.ummiClassId}/students/${studentId}`] = null;
+    }
+    if (targetClassId && targetCls) {
+      updates[`ummi_classes/${targetClassId}/students/${studentId}`] = true;
+      updates[`students/${studentId}/ummiClassId`] = targetClassId;
+      updates[`students/${studentId}/ummiClassName`] = targetCls.name || targetClassId;
+      const g = Number(targetCls.grade || 0);
+      const inferredSess = (targetCls.session && String(targetCls.session))
+        || (g >= 5 ? '3' : (g >= 3 ? '2' : '1'));
+      updates[`students/${studentId}/ummiSession`] = inferredSess;
+    }
+    if (newLevel) {
+      updates[`students/${studentId}/ummiLevel`] = newLevel;
+    }
+    if (Object.keys(updates).length) {
+      await db.ref().update(updates);
+    }
+    return targetCls;
+  },
+  async updateStudentUmmiLevel(studentId, newLevel, ummiClassId, targetUmmiClassId = '') {
     if (!isDBReady() || !studentId || !newLevel) return;
-    await db.ref(`students/${studentId}/ummiLevel`).set(newLevel);
-    if (ummiClassId) {
-      await db.ref(`ummi_classes/${ummiClassId}/students/${studentId}`).update({
-        level: newLevel
-      });
+    if (targetUmmiClassId && targetUmmiClassId !== ummiClassId) {
+      await this.moveStudentUmmiClass(studentId, targetUmmiClassId, newLevel);
+    } else {
+      await db.ref(`students/${studentId}/ummiLevel`).set(newLevel);
+      if (ummiClassId) {
+        const curEntry = await this._read(`ummi_classes/${ummiClassId}/students/${studentId}`, null);
+        if (curEntry && typeof curEntry === 'object') {
+          await db.ref(`ummi_classes/${ummiClassId}/students/${studentId}`).update({ level: newLevel });
+        } else if (!curEntry) {
+          await db.ref(`ummi_classes/${ummiClassId}/students/${studentId}`).set(true);
+        }
+      }
     }
     await this.syncStudentBTQGrade(studentId);
   },
