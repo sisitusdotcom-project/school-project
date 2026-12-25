@@ -481,6 +481,57 @@
     });
     return filtered.sort((a, b) => (Number(a.order) || 999) - (Number(b.order) || 999) || String(a.name || '').localeCompare(String(b.name || ''), 'id'));
   }
+  const UMMI_LEVELS = Object.freeze([
+    'Pra-Jilid',
+    'Jilid 1',
+    'Jilid 2',
+    'Jilid 3',
+    'Jilid 4',
+    'Jilid 5',
+    'Jilid 6',
+    'Al-Quran',
+    'Gharibul Qur\'an',
+    'Tajwid Dasar',
+    'Pasca'
+  ]);
+  const UMMI_LEVEL_DESCS = Object.freeze({
+    'Pra-Jilid': 'Pengenalan huruf hijaiyah dasar dan persiapan masuk jilid',
+    'Jilid 1': 'Pengenalan huruf hijaiyah tunggal berbaris fathah, kasrah, dhammah, dan latihan dasar',
+    'Jilid 2': 'Pengenalan bacaan panjang (mad thabi\'i) dan variasinya',
+    'Jilid 3': 'Pengenalan bacaan tanwin, sukun, qalqalah, dan harakat panjang lainnya',
+    'Jilid 4': 'Pengenalan tasydid, nun mati/tanwin bertemu huruf hijaiyah (idgham, ikhfa, izhhar, iqlab), dan hukum tajwid dasar',
+    'Jilid 5': 'Pengenalan bacaan khusus, wakaf, dan pendalaman tajwid praktis',
+    'Jilid 6': 'Pelancaran bacaan Al-Qur\'an dengan tartil dan persiapan langsung membaca Al-Qur\'an mushaf standar',
+    'Al-Quran': 'Pelancaran tilawah mushaf Al-Qur\'an dengan tajwid dan fashahah',
+    'Gharibul Qur\'an': 'Khusus membahas bacaan khusus (isymam, imalah, tashil, saktah)',
+    'Tajwid Dasar': 'Panduan teori dan hukum ilmu tajwid praktis',
+    'Pasca': 'Tingkat pasca-munaqasyah bagi santri yang telah lulus seluruh tingkatan Ummi untuk muraja\'ah dan tahfidz lanjutan'
+  });
+  function getUmmiLevelRank(rawLevel = '') {
+    const clean = String(rawLevel || '').trim().toLowerCase().replace(/['`’\-\s]+/g, '');
+    if (!clean) return -1;
+    if (clean.includes('prajilid')) return 0;
+    for (let i = 1; i <= 6; i++) {
+      if (clean.includes(`jilid${i}`)) return i;
+    }
+    if (clean.includes('alquran') || clean === 'quran') return 7;
+    if (clean.includes('gharib') || clean.includes('ghorib')) return 8;
+    if (clean.includes('tajwid')) return 9;
+    if (clean.includes('pasca')) return 10;
+    return -1;
+  }
+  function normalizeUmmiLevel(rawLevel = '', fallback = '') {
+    const rank = getUmmiLevelRank(rawLevel);
+    if (rank >= 0 && UMMI_LEVELS[rank]) return UMMI_LEVELS[rank];
+    return fallback;
+  }
+  function doesUmmiRombelMatchLevel(rombelLevel = '', targetLevel = '') {
+    const targetRank = getUmmiLevelRank(targetLevel);
+    if (targetRank < 0) return false;
+    const parts = String(rombelLevel || '').split(/\bs\.?d\.?\b/i).map((s) => getUmmiLevelRank(s)).filter((r) => r >= 0);
+    if (!parts.length) return false;
+    return targetRank >= Math.min(...parts) && targetRank <= Math.max(...parts);
+  }
   function gMatchLaki(g) {
     return g.startsWith('LAKI');
   }
@@ -489,6 +540,11 @@
     DAPODIK_OPTIONS,
     GTK_SELF_EDITABLE_FIELDS,
     STUDENT_DAPODIK_FIELDS,
+    UMMI_LEVELS,
+    UMMI_LEVEL_DESCS,
+    getUmmiLevelRank,
+    normalizeUmmiLevel,
+    doesUmmiRombelMatchLevel,
     isGtkRole,
     isActiveStudent,
     normalizePeriodYear,

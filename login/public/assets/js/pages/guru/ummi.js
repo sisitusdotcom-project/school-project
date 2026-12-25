@@ -1,29 +1,9 @@
-const UMMI_LEVELS = [
-  'Pra-Jilid',
-  'Jilid 1',
-  'Jilid 2',
-  'Jilid 3',
-  'Jilid 4',
-  'Jilid 5',
-  'Jilid 6',
-  'Al-Quran',
-  'Gharibul Qur\'an',
-  'Tajwid Dasar',
-  'Pasca'
-];
-const UMMI_LEVEL_DESCS = {
-  'Pra-Jilid': 'Pengenalan huruf hijaiyah dasar dan persiapan masuk jilid',
-  'Jilid 1': 'Pengenalan huruf hijaiyah tunggal berbaris fathah, kasrah, dhammah, dan latihan dasar',
-  'Jilid 2': 'Pengenalan bacaan panjang (mad thabi\'i) dan variasinya',
-  'Jilid 3': 'Pengenalan bacaan tanwin, sukun, qalqalah, dan harakat panjang lainnya',
-  'Jilid 4': 'Pengenalan tasydid, nun mati/tanwin bertemu huruf hijaiyah (idgham, ikhfa, izhhar, iqlab), dan hukum tajwid dasar',
-  'Jilid 5': 'Pengenalan bacaan khusus, wakaf, dan pendalaman tajwid praktis',
-  'Jilid 6': 'Pelancaran bacaan Al-Qur\'an dengan tartil dan persiapan langsung membaca Al-Qur\'an mushaf standar',
-  'Al-Quran': 'Pelancaran tilawah mushaf Al-Qur\'an dengan tajwid dan fashahah',
-  'Gharibul Qur\'an': 'Khusus membahas bacaan khusus (isymam, imalah, tashil, saktah)',
-  'Tajwid Dasar': 'Panduan teori dan hukum ilmu tajwid praktis',
-  'Pasca': 'Tingkat pasca-munaqasyah bagi santri yang telah lulus seluruh tingkatan Ummi untuk muraja\'ah dan tahfidz lanjutan'
-};
+const UMMI_LEVELS = (typeof AppConfig !== 'undefined' && AppConfig.UMMI_LEVELS && AppConfig.UMMI_LEVELS.length)
+  ? AppConfig.UMMI_LEVELS
+  : ['Pra-Jilid', 'Jilid 1', 'Jilid 2', 'Jilid 3', 'Jilid 4', 'Jilid 5', 'Jilid 6', 'Al-Quran', 'Gharibul Qur\'an', 'Tajwid Dasar', 'Pasca'];
+const UMMI_LEVEL_DESCS = (typeof AppConfig !== 'undefined' && AppConfig.UMMI_LEVEL_DESCS && Object.keys(AppConfig.UMMI_LEVEL_DESCS).length)
+  ? AppConfig.UMMI_LEVEL_DESCS
+  : {};
 const UMMI_SESSIONS = Object.freeze({
   '1': { id: '1', label: 'Sesi 1 (Kelas 1 - 2)', short: 'Sesi 1', badge: 'badge-info', grades: [1, 2], phase: 'Fase A' },
   '2': { id: '2', label: 'Sesi 2 (Kelas 3 - 4)', short: 'Sesi 2', badge: 'badge-primary', grades: [3, 4], phase: 'Fase B' },
@@ -52,14 +32,8 @@ const UMMI_GRADES = [
   { score: 75, predicate: 'C+', label: '75 = C+ (Salah 4 kali, bisa membetulkan sendiri = Belum boleh dinaikkan/diulangi lagi)', action: 'Belum boleh dinaikkan / diulangi lagi' },
   { score: 70, predicate: 'C', label: '70 = C (Salah 5 kali, bisa membetulkan sendiri = Belum boleh dinaikkan/diulangi lagi)', action: 'Belum boleh dinaikkan / diulangi lagi' }
 ];
-function resolveUmmiLevel(rawLevel = '', fallbackLevel = 'Jilid 1') {
-  const norm = (s) => String(s || '').trim().toLowerCase().replace(/['`’\-\s]+/g, '');
-  const key = norm(rawLevel);
-  if (!key) return fallbackLevel;
-  const matched = UMMI_LEVELS.find(lvl => norm(lvl) === key);
-  return matched || fallbackLevel;
-}
 function getUmmiLevelRank(rawLevel = '') {
+  if (typeof AppConfig !== 'undefined' && AppConfig.getUmmiLevelRank) return AppConfig.getUmmiLevelRank(rawLevel);
   const clean = String(rawLevel || '').trim().toLowerCase().replace(/['`’\-\s]+/g, '');
   if (!clean) return -1;
   if (clean.includes('prajilid')) return 0;
@@ -72,14 +46,22 @@ function getUmmiLevelRank(rawLevel = '') {
   if (clean.includes('pasca')) return 10;
   return -1;
 }
+function resolveUmmiLevel(rawLevel = '', fallbackLevel = 'Jilid 1') {
+  if (typeof AppConfig !== 'undefined' && AppConfig.normalizeUmmiLevel) {
+    return AppConfig.normalizeUmmiLevel(rawLevel, fallbackLevel);
+  }
+  const rank = getUmmiLevelRank(rawLevel);
+  return (rank >= 0 && UMMI_LEVELS[rank]) ? UMMI_LEVELS[rank] : fallbackLevel;
+}
 function doesUmmiRombelMatchLevel(rombelLevel = '', targetLevel = '') {
+  if (typeof AppConfig !== 'undefined' && AppConfig.doesUmmiRombelMatchLevel) {
+    return AppConfig.doesUmmiRombelMatchLevel(rombelLevel, targetLevel);
+  }
   const targetRank = getUmmiLevelRank(targetLevel);
   if (targetRank < 0) return false;
   const parts = String(rombelLevel || '').split(/\bs\.?d\.?\b/i).map(s => getUmmiLevelRank(s)).filter(r => r >= 0);
   if (!parts.length) return false;
-  const minR = Math.min(...parts);
-  const maxR = Math.max(...parts);
-  return targetRank >= minR && targetRank <= maxR;
+  return targetRank >= Math.min(...parts) && targetRank <= Math.max(...parts);
 }
 function resolveUmmiGrade(rawVal) {
   if (rawVal === undefined || rawVal === null || rawVal === '') return null;
@@ -219,14 +201,16 @@ const QURAN_SURAHS = [
 const UMMIPages = {
   async renderUmmiMapping(container) {
     Router.setTitle('Pemetaan Rombel & Guru Ummi', 'Atur pembagian rombel berbasis kemampuan santri lintas kelas dan pemetaan per sesi.');
-    const [ummiClasses, users, allStudents, allClasses] = await Promise.all([
+    const [ummiClasses, users, allStudents, allClasses, masterRooms] = await Promise.all([
       DB.getUmmiClasses(),
       DB.getAllUsers(),
       DB.getAllStudents(),
-      DB.getClasses()
+      DB.getClasses(),
+      DB.getMasterRooms ? DB.getMasterRooms().catch(() => ({})) : Promise.resolve({})
     ]);
-    const locationRecommendations = DB.getUmmiRoomRecommendations ? DB.getUmmiRoomRecommendations(ummiClasses) : [];
+    const locationRecommendations = DB.getUmmiRoomRecommendations ? DB.getUmmiRoomRecommendations(ummiClasses, masterRooms) : [];
     const classArr = DB.toArray(ummiClasses);
+    const levelRecommendations = [...new Set([...UMMI_LEVELS, ...classArr.map(c => String(c.level || '').trim()).filter(Boolean)])];
     const guruUmmi = DB.toArray(users).filter(u => AppConfig.isUserUmmi(u));
     const studentArr = DB.toArray(allStudents);
     const classArrAll = DB.toArray(allClasses);
@@ -319,7 +303,7 @@ const UMMIPages = {
       });
     };
     const guruOptions = guruUmmi.map(g => `<option value="${g.id}">${AppConfig.escapeHtml(g.name)}</option>`).join('');
-    const levelOptions = UMMI_LEVELS.map(lvl => `<option value="${lvl}">${lvl}${lvl === 'Pasca' ? ' (Tingkat Pasca Munaqosyah)' : ''}</option>`).join('');
+    const levelOptions = levelRecommendations.map(lvl => `<option value="${AppConfig.escapeHtml(lvl)}"></option>`).join('');
     container.innerHTML = `
       <section class="card-grid section-spacer">
         <div class="card stat-card">
@@ -398,11 +382,11 @@ const UMMIPages = {
                 </select>
               </div>
               <div class="form-group">
-                <label>Tingkat / Jilid Utama</label>
-                <select id="ummi-level" required>
-                  <option value="">— Pilih Tingkat —</option>
+                <label>Tingkat / Jilid Utama (Bisa Tunggal atau Rentang)</label>
+                <input type="text" id="ummi-level" list="ummi-level-suggestions" required placeholder="Contoh: Jilid 1 atau Jilid 4 s.d. Jilid 6">
+                <datalist id="ummi-level-suggestions">
                   ${levelOptions}
-                </select>
+                </datalist>
               </div>
               <div class="form-group">
                 <label>Guru Pengampu (Ustadz / Ustadzah)</label>
@@ -582,7 +566,7 @@ const UMMIPages = {
         const isChecked = !!selectedMap[s.id];
         const formalCls = classMap[s.classId];
         const className = formalCls ? formalCls.name : (s.classId || '-');
-        const curLvl = s.ummiLevel || (cls.students && cls.students[s.id] && cls.students[s.id].level) || cls.level || 'Jilid';
+        const curLvl = resolveUmmiLevel(s.ummiLevel, '') || s.ummiLevel || cls.level || 'Jilid';
         const idLabel = s.nis ? `NIS: ${s.nis}` : (s.nisn ? `NISN: ${s.nisn}` : '-');
         const lvlBadge = curLvl === 'Pasca' ? '<span class="badge badge-success badge-sm"><i class="ph ph-sparkle"></i> Pasca</span>' : `<strong class="text-primary">${AppConfig.escapeHtml(curLvl)}</strong>`;
         return `
@@ -673,12 +657,15 @@ const UMMIPages = {
 async renderUmmiClasses(container) {
     Router.setTitle('Rombel Ummi Saya', 'Daftar kelompok jilid dan santri binaan yang Anda ampu.');
     const uid = Auth.currentUser.uid;
-    const [ummiClasses, allStudents, allClasses] = await Promise.all([
+    const [ummiClasses, allStudents, allClasses, masterRooms] = await Promise.all([
       DB.getUmmiClasses(),
       DB.getAllStudents(),
-      DB.getClasses()
+      DB.getClasses(),
+      DB.getMasterRooms ? DB.getMasterRooms().catch(() => ({})) : Promise.resolve({})
     ]);
+    const locationRecommendations = DB.getUmmiRoomRecommendations ? DB.getUmmiRoomRecommendations(ummiClasses, masterRooms) : [];
     const classArr = DB.toArray(ummiClasses);
+    const levelRecommendations = [...new Set([...UMMI_LEVELS, ...classArr.map(c => String(c.level || '').trim()).filter(Boolean)])];
     const myClasses = classArr.filter(c => c.teacherId === uid);
     if (!myClasses.length) {
       container.innerHTML = `
@@ -699,7 +686,7 @@ async renderUmmiClasses(container) {
       const studentsInRombel = studentIds.map(id => studentMap[id]).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
       const studentRows = studentsInRombel.length ? studentsInRombel.map((s, sIdx) => {
         const cName = gradeClassMap[s.classId] || s.classId || '-';
-        const stuLevel = s.ummiLevel || (cls.students[s.id] && cls.students[s.id].level) || cls.level || 'Jilid';
+        const stuLevel = resolveUmmiLevel(s.ummiLevel, '') || s.ummiLevel || resolveUmmiLevel(cls.level, 'Pra-Jilid');
         return `
           <tr>
             <td class="text-center">${sIdx + 1}</td>
@@ -708,14 +695,15 @@ async renderUmmiClasses(container) {
             <td><span class="badge badge-success">${AppConfig.escapeHtml(stuLevel)}</span></td>
             <td class="action-cell">
               <a href="#/guru/ummi/progress?classId=${cls.id}&studentId=${s.id}" class="btn btn-primary btn-sm"><i class="ph ph-book-open"></i> Buka Jurnal</a>
-              <button class="btn btn-outline btn-sm" data-req-exam="${s.id}" data-stu-name="${AppConfig.escapeHtml(s.name)}" data-cur-level="${AppConfig.escapeHtml(stuLevel)}" data-cls-id="${cls.id}"><i class="ph ph-arrow-circle-up"></i> Ajukan Tes</button>
+              <button type="button" class="btn btn-outline btn-sm" data-correct-level="${s.id}" data-stu-name="${AppConfig.escapeHtml(s.name)}" data-cur-level="${AppConfig.escapeHtml(stuLevel)}" data-cls-id="${cls.id}"><i class="ph ph-pencil-simple"></i> Koreksi Jilid</button>
+              <button type="button" class="btn btn-outline btn-sm" data-req-exam="${s.id}" data-stu-name="${AppConfig.escapeHtml(s.name)}" data-cur-level="${AppConfig.escapeHtml(stuLevel)}" data-cls-id="${cls.id}"><i class="ph ph-arrow-circle-up"></i> Ajukan Tes</button>
             </td>
           </tr>
         `;
       }).join('') : '<tr><td colspan="5" class="text-center text-muted">Belum ada santri terdaftar di rombel ini.</td></tr>';
       const mobileStudentCards = studentsInRombel.length ? studentsInRombel.map((s, sIdx) => {
         const cName = gradeClassMap[s.classId] || s.classId || '-';
-        const stuLevel = s.ummiLevel || (cls.students[s.id] && cls.students[s.id].level) || cls.level || 'Jilid';
+        const stuLevel = resolveUmmiLevel(s.ummiLevel, '') || s.ummiLevel || resolveUmmiLevel(cls.level, 'Pra-Jilid');
         return `
           <div class="ummi-student-item">
             <div class="ummi-student-item-top">
@@ -730,7 +718,8 @@ async renderUmmiClasses(container) {
             </div>
             <div class="ummi-student-item-actions">
               <a href="#/guru/ummi/progress?classId=${cls.id}&studentId=${s.id}" class="btn btn-primary btn-xs"><i class="ph ph-book-open"></i> Buka Jurnal</a>
-              <button class="btn btn-outline btn-xs" data-req-exam="${s.id}" data-stu-name="${AppConfig.escapeHtml(s.name)}" data-cur-level="${AppConfig.escapeHtml(stuLevel)}" data-cls-id="${cls.id}"><i class="ph ph-arrow-circle-up"></i> Ajukan Tes</button>
+              <button type="button" class="btn btn-outline btn-xs" data-correct-level="${s.id}" data-stu-name="${AppConfig.escapeHtml(s.name)}" data-cur-level="${AppConfig.escapeHtml(stuLevel)}" data-cls-id="${cls.id}"><i class="ph ph-pencil-simple"></i> Koreksi Jilid</button>
+              <button type="button" class="btn btn-outline btn-xs" data-req-exam="${s.id}" data-stu-name="${AppConfig.escapeHtml(s.name)}" data-cur-level="${AppConfig.escapeHtml(stuLevel)}" data-cls-id="${cls.id}"><i class="ph ph-arrow-circle-up"></i> Ajukan Tes</button>
             </div>
           </div>
         `;
@@ -743,9 +732,10 @@ async renderUmmiClasses(container) {
                 <h3 class="card-title">${idx + 1}. ${AppConfig.escapeHtml(cls.name)}</h3>
                 ${getSessionBadge(getUmmiClassSession(cls))}
               </div>
-              <p class="text-muted ummi-rombel-meta"><i class="ph ph-map-pin"></i> ${AppConfig.escapeHtml(cls.room || 'Tempat belum diatur')} &nbsp;·&nbsp; ${AppConfig.escapeHtml(cls.level || 'Jilid')} &nbsp;·&nbsp; ${studentsInRombel.length} Santri Binaan</p>
+              <p class="text-muted ummi-rombel-meta"><i class="ph ph-map-pin"></i> ${AppConfig.escapeHtml(cls.room || 'Tempat belum diatur')} &nbsp;·&nbsp; ${AppConfig.escapeHtml(cls.level || 'Jilid')} &nbsp;·&nbsp; ${studentsInRombel.length} Santri Binaan${cls.desc ? ` &nbsp;·&nbsp; ${AppConfig.escapeHtml(cls.desc)}` : ''}</p>
             </div>
             <div class="card-header-actions ummi-rombel-actions">
+              <button type="button" class="btn btn-outline btn-sm" data-edit-my-room="${cls.id}"><i class="ph ph-sliders"></i> Tempat &amp; Info Rombel</button>
               <a href="#/guru/ummi/progress?classId=${cls.id}" class="btn btn-primary btn-sm"><i class="ph ph-book-open"></i> Jurnal Rombel Ini</a>
             </div>
           </div>
@@ -807,7 +797,164 @@ async renderUmmiClasses(container) {
           </form>
         </div>
       </div>
+      <div class="modal-overlay" id="modal-ummi-self-room">
+        <div class="modal">
+          <div class="modal-header">
+            <h3 class="modal-title" id="modal-self-room-title">Perbarui Tempat &amp; Info Rombel</h3>
+            <button type="button" class="btn-icon" data-close-modal="modal-ummi-self-room"><i class="ph ph-x"></i></button>
+          </div>
+          <form id="form-ummi-self-room">
+            <div class="modal-body">
+              <input type="hidden" id="self-ummi-cls-id">
+              <div class="form-group">
+                <label>Rombel Ummi</label>
+                <input type="text" id="self-ummi-cls-name" readonly>
+              </div>
+              <div class="form-group">
+                <label>Tempat / Ruang Belajar (Di Lingkungan Sekolah)</label>
+                <input type="text" id="self-ummi-room" list="self-ummi-rooms-list" required placeholder="Pilih dari daftar atau ketik tempat belajar...">
+                <datalist id="self-ummi-rooms-list">
+                  ${locationRecommendations.map(loc => `<option value="${AppConfig.escapeHtml(loc)}"></option>`).join('')}
+                </datalist>
+              </div>
+              <div class="form-group">
+                <label>Tingkat / Jilid Rombel (Bisa Tunggal atau Rentang)</label>
+                <input type="text" id="self-ummi-level" list="self-ummi-levels-list" required placeholder="Contoh: Jilid 1 atau Jilid 4 s.d. Jilid 6">
+                <datalist id="self-ummi-levels-list">
+                  ${levelRecommendations.map(lvl => `<option value="${AppConfig.escapeHtml(lvl)}"></option>`).join('')}
+                </datalist>
+              </div>
+              <div class="form-group">
+                <label>Keterangan / Jadwal Tambahan (Opsional)</label>
+                <input type="text" id="self-ummi-desc" placeholder="Contoh: Setiap Senin s.d. Kamis pukul 07.15 - 08.15">
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-outline" data-close-modal="modal-ummi-self-room">Batal</button>
+              <button type="submit" class="btn btn-primary" id="btn-save-self-room"><i class="ph ph-floppy-disk"></i> Simpan Perubahan</button>
+            </div>
+          </form>
+        </div>
+      </div>
+      <div class="modal-overlay" id="modal-correct-level">
+        <div class="modal">
+          <div class="modal-header">
+            <h3 class="modal-title"><i class="ph ph-pencil-simple"></i> Koreksi Data Jilid Santri</h3>
+            <button type="button" class="btn-icon" data-close-modal="modal-correct-level"><i class="ph ph-x"></i></button>
+          </div>
+          <form id="form-correct-level">
+            <div class="modal-body">
+              <div class="panel-callout attendance-guide-callout">
+                <div><i class="ph ph-info"></i> <strong>Penting:</strong> Gunakan form ini <strong>hanya untuk meluruskan data jilid awal yang salah input</strong>. Untuk santri yang baru lulus materi &amp; naik jilid, tetap gunakan tombol <strong>Ajukan Tes</strong> lewat Koordinator Ummi.</div>
+              </div>
+              <input type="hidden" id="corr-stu-id">
+              <input type="hidden" id="corr-cls-id">
+              <div class="form-group">
+                <label>Nama Santri</label>
+                <input type="text" id="corr-stu-name" readonly>
+              </div>
+              <div class="form-group">
+                <label>Jilid Tercatat Saat Ini</label>
+                <input type="text" id="corr-cur-level" readonly>
+              </div>
+              <div class="form-group">
+                <label>Jilid Sebenarnya (Hasil Koreksi)</label>
+                <select id="corr-new-level" required>
+                  ${UMMI_LEVELS.map(lvl => `<option value="${lvl}">${lvl}</option>`).join('')}
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Alasan / Catatan Koreksi</label>
+                <input type="text" id="corr-reason" required placeholder="Contoh: Koreksi data awal, santri sudah berada di jilid ini">
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-outline" data-close-modal="modal-correct-level">Batal</button>
+              <button type="submit" class="btn btn-primary" id="btn-save-correct-level"><i class="ph ph-check"></i> Simpan Koreksi Jilid</button>
+            </div>
+          </form>
+        </div>
+      </div>
     `;
+    container.querySelectorAll('[data-edit-my-room]').forEach(btn => {
+      btn.onclick = () => {
+        const cid = btn.dataset.editMyRoom;
+        const clsObj = myClasses.find(c => c.id === cid);
+        if (!clsObj) return;
+        document.getElementById('self-ummi-cls-id').value = clsObj.id;
+        document.getElementById('self-ummi-cls-name').value = clsObj.name || clsObj.id;
+        document.getElementById('self-ummi-room').value = clsObj.room || '';
+        document.getElementById('self-ummi-level').value = clsObj.level || '';
+        document.getElementById('self-ummi-desc').value = clsObj.desc || '';
+        App.openModal('modal-ummi-self-room');
+      };
+    });
+    const formSelfRoom = document.getElementById('form-ummi-self-room');
+    if (formSelfRoom) {
+      formSelfRoom.onsubmit = async (ev) => {
+        ev.preventDefault();
+        const cid = document.getElementById('self-ummi-cls-id').value;
+        const roomVal = document.getElementById('self-ummi-room').value.trim();
+        const levelVal = document.getElementById('self-ummi-level').value.trim();
+        const descVal = document.getElementById('self-ummi-desc').value.trim();
+        const btn = document.getElementById('btn-save-self-room');
+        btn.disabled = true;
+        btn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Menyimpan...';
+        try {
+          await DB.updateUmmiClassRoom(cid, { room: roomVal, level: levelVal, desc: descVal });
+          App.closeModal('modal-ummi-self-room');
+          if (typeof App !== 'undefined' && App.showToast) {
+            App.showToast('Tempat & info rombel berhasil diperbarui.', 'success');
+          }
+          UMMIPages.renderUmmiClasses(container);
+        } catch (err) {
+          alert(err.message || 'Gagal memperbarui info rombel.');
+          btn.disabled = false;
+          btn.innerHTML = '<i class="ph ph-floppy-disk"></i> Simpan Perubahan';
+        }
+      };
+    }
+    container.querySelectorAll('[data-correct-level]').forEach(btn => {
+      btn.onclick = () => {
+        const sid = btn.dataset.correctLevel;
+        const sname = btn.dataset.stuName;
+        const curLvl = btn.dataset.curLevel;
+        const cid = btn.dataset.clsId;
+        document.getElementById('corr-stu-id').value = sid;
+        document.getElementById('corr-cls-id').value = cid;
+        document.getElementById('corr-stu-name').value = sname;
+        document.getElementById('corr-cur-level').value = curLvl;
+        const normLvl = resolveUmmiLevel(curLvl, 'Jilid 1');
+        document.getElementById('corr-new-level').value = UMMI_LEVELS.includes(normLvl) ? normLvl : 'Jilid 1';
+        document.getElementById('corr-reason').value = '';
+        App.openModal('modal-correct-level');
+      };
+    });
+    const formCorr = document.getElementById('form-correct-level');
+    if (formCorr) {
+      formCorr.onsubmit = async (ev) => {
+        ev.preventDefault();
+        const sid = document.getElementById('corr-stu-id').value;
+        const cid = document.getElementById('corr-cls-id').value;
+        const newLvl = document.getElementById('corr-new-level').value;
+        const reason = document.getElementById('corr-reason').value.trim();
+        const btn = document.getElementById('btn-save-correct-level');
+        btn.disabled = true;
+        btn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Menyimpan...';
+        try {
+          const savedLvl = await DB.correctStudentUmmiLevel(sid, newLvl, { classId: cid, reason });
+          App.closeModal('modal-correct-level');
+          if (typeof App !== 'undefined' && App.showToast) {
+            App.showToast(`Jilid santri berhasil dikoreksi menjadi ${savedLvl}.`, 'success');
+          }
+          UMMIPages.renderUmmiClasses(container);
+        } catch (err) {
+          alert(err.message || 'Gagal mengoreksi jilid santri.');
+          btn.disabled = false;
+          btn.innerHTML = '<i class="ph ph-check"></i> Simpan Koreksi Jilid';
+        }
+      };
+    }
     container.querySelectorAll('[data-req-exam]').forEach(btn => {
       btn.onclick = () => {
         const sid = btn.dataset.reqExam;
@@ -871,12 +1018,15 @@ async renderUmmiClasses(container) {
   async renderProgress(container) {
     Router.setTitle('Jurnal Harian Jilid', 'Pencatatan sesi pembelajaran harian dan Kartu Prestasi santri.');
     const uid = Auth.currentUser.uid;
-    const [ummiClasses, allStudents, allClasses] = await Promise.all([
+    const [ummiClasses, allStudents, allClasses, masterRooms] = await Promise.all([
       DB.getUmmiClasses(),
       DB.getAllStudents(),
-      DB.getClasses()
+      DB.getClasses(),
+      DB.getMasterRooms ? DB.getMasterRooms().catch(() => ({})) : Promise.resolve({})
     ]);
+    const locationRecommendations = DB.getUmmiRoomRecommendations ? DB.getUmmiRoomRecommendations(ummiClasses, masterRooms) : [];
     const classArr = DB.toArray(ummiClasses);
+    const levelRecommendations = [...new Set([...UMMI_LEVELS, ...classArr.map(c => String(c.level || '').trim()).filter(Boolean)])];
     const userAssigns = Auth.currentAssignments || AppConfig.getRoleAssignments(Auth.userData || Auth.currentUser || {});
     const isKoordOrAdmin = userAssigns.includes('KOORD_UMMI') || Auth.currentRole === 'admin' || Auth.userData?.role === 'admin';
     let myClasses = isKoordOrAdmin ? classArr : classArr.filter(c => c.teacherId === uid);
@@ -959,7 +1109,7 @@ async renderUmmiClasses(container) {
       const journalsArr = DB.toArray(journalsObj).sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || ((Number(a.meetingNo || a.meetingNumber) || 0) - (Number(b.meetingNo || b.meetingNumber) || 0)));
       const learningArr = journalsArr.filter(j => (!j.sessionType || j.sessionType === 'belajar') && (Number(j.meetingNo || j.meetingNumber) || 0) > 0);
       const nextMeetingNo = learningArr.length ? (Math.max(...learningArr.map(j => Number(j.meetingNo || j.meetingNumber) || 0)) + 1) : 1;
-      const curStudentLevel = activeStudent.ummiLevel || (activeCls.students[activeStudent.id] && activeCls.students[activeStudent.id].level) || activeCls.level || 'Jilid 1';
+      const curStudentLevel = resolveUmmiLevel(activeStudent.ummiLevel, '') || activeStudent.ummiLevel || resolveUmmiLevel(activeCls.level, 'Jilid 1');
       const levelOpts = UMMI_LEVELS.map(lvl => `<option value="${lvl}" ${lvl === curStudentLevel ? 'selected' : ''}>${lvl} — ${UMMI_LEVEL_DESCS[lvl] || ''}</option>`).join('');
       const gradeOpts = UMMI_GRADES.map(g => `<option value="${g.score}">${g.label}</option>`).join('');
       const defaultSessType = (activeAbsence && activeAbsence.isAbsent)
@@ -2930,14 +3080,15 @@ async renderUmmiClasses(container) {
   async renderTasmi(container) {
     Router.setTitle('Pengujian Tasmi\' Bil Ghaib', 'Pengujian hafalan Al-Qur\'an santri sekali duduk di hadapan dewan penguji.');
     const uid = Auth.currentUser.uid;
-    const [snapPlotting, allStudents, users, allClasses, snapUmmiClasses] = await Promise.all([
+    const [snapPlotting, allStudents, users, allClasses, snapUmmiClasses, masterRooms] = await Promise.all([
       DB.getUmmiTasmiPlotting(),
       DB.getAllStudents(),
       DB.getAllUsers(),
       DB.getClasses(),
-      DB.getUmmiClasses()
+      DB.getUmmiClasses(),
+      DB.getMasterRooms ? DB.getMasterRooms().catch(() => ({})) : Promise.resolve({})
     ]);
-    const locationRecommendations = DB.getUmmiRoomRecommendations ? DB.getUmmiRoomRecommendations(snapUmmiClasses) : [];
+    const locationRecommendations = DB.getUmmiRoomRecommendations ? DB.getUmmiRoomRecommendations(snapUmmiClasses, masterRooms) : [];
     const plottingArr = DB.toArray(snapPlotting).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
     const studentMap = DB.toArray(allStudents).filter((s) => AppConfig.isActiveStudent(s)).reduce((acc, s) => { acc[s.id] = s; return acc; }, {});
     const guruUmmi = DB.toArray(users).filter(u => AppConfig.isUserUmmi(u));
@@ -3319,14 +3470,15 @@ async renderUmmiClasses(container) {
   },
     async renderTasmiPlotting(container) {
     Router.setTitle("Plotting Penguji Tasmi' & Munaqosyah", "Jadwal dan penugasan ustadz/ustadzah penguji tasmi' bil ghoib dan munaqasyah santri.");
-    const [snapPlotting, allStudents, users, allClasses, snapUmmiClasses] = await Promise.all([
+    const [snapPlotting, allStudents, users, allClasses, snapUmmiClasses, masterRooms] = await Promise.all([
       DB.getUmmiTasmiPlotting(),
       DB.getAllStudents(),
       DB.getAllUsers(),
       DB.getClasses(),
-      DB.getUmmiClasses()
+      DB.getUmmiClasses(),
+      DB.getMasterRooms ? DB.getMasterRooms().catch(() => ({})) : Promise.resolve({})
     ]);
-    const locationRecommendations = DB.getUmmiRoomRecommendations ? DB.getUmmiRoomRecommendations(snapUmmiClasses) : [];
+    const locationRecommendations = DB.getUmmiRoomRecommendations ? DB.getUmmiRoomRecommendations(snapUmmiClasses, masterRooms) : [];
     const plottingArr = DB.toArray(snapPlotting).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
     const studentArr = DB.toArray(allStudents);
     const studentMap = studentArr.reduce((acc, s) => { acc[s.id] = s; return acc; }, {});
@@ -4041,7 +4193,7 @@ async renderUmmiClasses(container) {
         const jInfo = journalPhMap[s.id] || { avg: null, count: 0, latest: null };
         const isLocked = Boolean(s.classId && finalizationMap[s.classId]?.finalized) && !isAdminOrCurr;
         const clsName = formalClasses[s.classId]?.name || '-';
-        const lvl = s.ummiLevel || rombelObj?.level || '-';
+        const lvl = resolveUmmiLevel(s.ummiLevel, '') || s.ummiLevel || rombelObj?.level || '-';
         const savedPh = roundScore(g.ph);
         const initPh = savedPh !== null ? savedPh : jInfo.avg;
         const stsVal = semNum === 1 ? roundScore(g.sts1) : roundScore(g.sts2);

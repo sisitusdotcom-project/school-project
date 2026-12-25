@@ -403,7 +403,8 @@ desc: formatOrtuEkstraDesc(scoreCode, rawDesc, exName)
       : '<p class="text-muted">Rekap ketidakhadiran rapor akan tampil setelah rapor difinalisasi.</p>';
 const myUmmiClass = ummiClsArr.find(c => c.students && c.students[student.id]);
 const ummiClassName = myUmmiClass ? myUmmiClass.name : (student.ummiClassId || 'Belum Masuk Rombel');
-const currentUmmiLvl = (myUmmiClass && myUmmiClass.students && myUmmiClass.students[student.id] && myUmmiClass.students[student.id].level) || student.ummiLevel || 'Pra-Jilid';
+const rawUmmiLvl = student.ummiLevel || (myUmmiClass && myUmmiClass.students && myUmmiClass.students[student.id] && myUmmiClass.students[student.id].level) || 'Pra-Jilid';
+const currentUmmiLvl = (AppConfig.normalizeUmmiLevel ? AppConfig.normalizeUmmiLevel(rawUmmiLvl, rawUmmiLvl) : rawUmmiLvl);
 const studentExams = DB.toArray(allUmmiExams || {}).filter(ex => ex.studentId === student.id).sort((a, b) => String(b.requestedAt || b.requestDate || b.scheduledDate || '').localeCompare(String(a.requestedAt || a.requestDate || a.scheduledDate || '')));
 const latestExam = studentExams[0];
 let examBadge = '';

@@ -709,6 +709,31 @@ const DB = {
   async getUmmiClasses() {
     return this._readCollection('ummi_classes', {});
   },
+  async getMasterRooms() {
+    return this._readCollection('rooms', {});
+  },
+  async updateUmmiClassRoom(classId, data = {}) {
+    if (!isDBReady() || !classId) return null;
+    const uid = typeof Auth !== 'undefined' && Auth.currentUser ? Auth.currentUser.uid : '';
+    const cls = await this._read(`ummi_classes/${classId}`, null);
+    if (!cls) throw new Error('Rombel UMMI tidak ditemukan.');
+    const isAdminOrKoord = this._currentUserIsAdmin() || (typeof Auth !== 'undefined' && (Auth.hasRole(AppConfig.ROLES.CURRICULUM) || Auth.hasRole(AppConfig.ROLES.KEPSEK) || Auth.hasUnit('KOORD_UMMI')));
+    if (cls.teacherId !== uid && !isAdminOrKoord) {
+      throw new Error('Anda hanya dapat memperbarui tempat belajar pada rombel yang Anda ampu.');
+    }
+    const patch = {
+      room: String(data.room || '').trim(),
+      updatedAt: Date.now(),
+      roomUpdatedBy: uid,
+      roomUpdatedAt: firebase.database.ServerValue.TIMESTAMP
+    };
+    if (data.level !== undefined && String(data.level).trim()) {
+      patch.level = String(data.level).trim();
+    }
+    if (data.desc !== undefined) patch.desc = String(data.desc || '').trim();
+    await db.ref(`ummi_classes/${classId}`).update(patch);
+    return patch;
+  },
   async saveUmmiClass(id, data) {
     if (!isDBReady()) return null;
     const payload = { ...(data || {}) };
@@ -965,8 +990,9 @@ const DB = {
         || (g >= 5 ? '3' : (g >= 3 ? '2' : '1'));
       updates[`students/${studentId}/ummiSession`] = inferredSess;
     }
-    if (newLevel) {
-      updates[`students/${studentId}/ummiLevel`] = newLevel;
+    const normalizedLevel = newLevel && AppConfig.normalizeUmmiLevel ? AppConfig.normalizeUmmiLevel(newLevel, newLevel) : newLevel;
+    if (normalizedLevel) {
+      updates[`students/${studentId}/ummiLevel`] = normalizedLevel;
     }
     if (Object.keys(updates).length) {
       await db.ref().update(updates);
@@ -975,20 +1001,47 @@ const DB = {
   },
   async updateStudentUmmiLevel(studentId, newLevel, ummiClassId, targetUmmiClassId = '') {
     if (!isDBReady() || !studentId || !newLevel) return;
+    const normalizedLevel = AppConfig.normalizeUmmiLevel ? AppConfig.normalizeUmmiLevel(newLevel, newLevel) : newLevel;
     if (targetUmmiClassId && targetUmmiClassId !== ummiClassId) {
-      await this.moveStudentUmmiClass(studentId, targetUmmiClassId, newLevel);
+      await this.moveStudentUmmiClass(studentId, targetUmmiClassId, normalizedLevel);
     } else {
-      await db.ref(`students/${studentId}/ummiLevel`).set(newLevel);
+      await db.ref(`students/${studentId}/ummiLevel`).set(normalizedLevel);
       if (ummiClassId) {
         const curEntry = await this._read(`ummi_classes/${ummiClassId}/students/${studentId}`, null);
-        if (curEntry && typeof curEntry === 'object') {
-          await db.ref(`ummi_classes/${ummiClassId}/students/${studentId}`).update({ level: newLevel });
-        } else if (!curEntry) {
+        if (!curEntry || typeof curEntry === 'object') {
           await db.ref(`ummi_classes/${ummiClassId}/students/${studentId}`).set(true);
         }
       }
     }
     await this.syncStudentBTQGrade(studentId);
+  },
+  async correctStudentUmmiLevel(studentId, newLevel, { classId = '', reason = '' } = {}) {
+    if (!isDBReady() || !studentId || !newLevel) return null;
+    const uid = typeof Auth !== 'undefined' && Auth.currentUser ? Auth.currentUser.uid : '';
+    const isAdminOrKoord = this._currentUserIsAdmin() || (typeof Auth !== 'undefined' && (Auth.hasRole(AppConfig.ROLES.CURRICULUM) || Auth.hasRole(AppConfig.ROLES.KEPSEK) || Auth.hasUnit('KOORD_UMMI')));
+    const stu = await this._read(`students/${studentId}`, null);
+    if (!stu) throw new Error('Data santri tidak ditemukan.');
+    const targetClsId = classId || stu.ummiClassId || '';
+    if (!isAdminOrKoord) {
+      const cls = targetClsId ? await this._read(`ummi_classes/${targetClsId}`, null) : null;
+      if (!cls || cls.teacherId !== uid || !cls.students || !cls.students[studentId]) {
+        throw new Error('Anda hanya dapat mengoreksi jilid santri pada rombel yang Anda ampu.');
+      }
+    }
+    const normalizedLevel = AppConfig.normalizeUmmiLevel ? AppConfig.normalizeUmmiLevel(newLevel, newLevel) : String(newLevel).trim();
+    const updates = {
+      [`students/${studentId}/ummiLevel`]: normalizedLevel,
+      [`students/${studentId}/ummiLevelUpdatedBy`]: uid,
+      [`students/${studentId}/ummiLevelUpdatedAt`]: firebase.database.ServerValue.TIMESTAMP,
+      [`students/${studentId}/ummiLevelCorrectedFrom`]: stu.ummiLevel || '',
+      [`students/${studentId}/ummiLevelCorrectionReason`]: String(reason || '').trim()
+    };
+    if (targetClsId) {
+      updates[`ummi_classes/${targetClsId}/students/${studentId}`] = true;
+    }
+    await db.ref().update(updates);
+    await this.syncStudentBTQGrade(studentId);
+    return normalizedLevel;
   },
   async syncStudentBTQGrade(studentId, explicitYear, explicitSem) {
     if (!isDBReady() || !studentId) return;
@@ -1051,11 +1104,10 @@ const DB = {
       updatedAt: firebase.database.ServerValue.TIMESTAMP
     }, { merge: true, classId: student?.classId || '' });
   },
-  getUmmiRoomRecommendations(ummiClasses) {
-    const uArr = this.toArray(ummiClasses || {});
+  getUmmiRoomRecommendations(ummiClasses, masterRooms = {}) {
     const roomMap = new Map();
-    uArr.forEach(u => {
-      const r = (u && u.room ? String(u.room) : '').trim();
+    const addCandidate = (raw) => {
+      const r = String(raw || '').trim();
       if (!r) return;
       const lower = r.toLowerCase();
       if (!roomMap.has(lower)) {
@@ -1066,7 +1118,9 @@ const DB = {
           roomMap.set(lower, r);
         }
       }
-    });
+    };
+    this.toArray(masterRooms || {}).forEach((rm) => addCandidate(rm?.name || rm?.room));
+    this.toArray(ummiClasses || {}).forEach((u) => addCandidate(u?.room));
     return Array.from(roomMap.values()).sort((a, b) => a.localeCompare(b, 'id'));
   },
   async getAllStudents() {
