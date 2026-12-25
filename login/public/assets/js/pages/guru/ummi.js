@@ -3959,8 +3959,9 @@ async renderUmmiClasses(container) {
       const buildAutoBtqDesc = (stu, jInfo) => {
         const lvl = jInfo?.latest?.level || stu.ummiLevel || rombelObj?.level || 'Ummi';
         const page = jInfo?.latest?.page || '';
-        const coreDesc = UMMI_LEVEL_DESCS[lvl] || `pembelajaran Al-Qur'an metode Ummi tingkat ${lvl}`;
-        return page
+        const rawCore = UMMI_LEVEL_DESCS[lvl] || `pembelajaran Al-Qur'an metode Ummi tingkat ${lvl}`;
+        const coreDesc = UMMI_LEVEL_DESCS[lvl] ? (rawCore.charAt(0).toLowerCase() + rawCore.slice(1)) : rawCore;
+        return page && page !== '-'
           ? `Menunjukkan penguasaan yang baik dalam ${coreDesc} (${lvl}, capaian terakhir ${page}).`
           : `Menunjukkan penguasaan yang baik dalam ${coreDesc} (${lvl}).`;
       };
@@ -3984,7 +3985,9 @@ async renderUmmiClasses(container) {
           { sem: semStr, minScore: 0 }
         );
         const initFinal = savedScore !== null ? savedScore : calcSummary.finalScore;
-        const initComp = String(g.competency || g.descPositive || g.desc || '').trim() || buildAutoBtqDesc(s, jInfo);
+        const rawSavedComp = String(g.competency || g.descPositive || g.desc || '').trim();
+        const isLegacySeedComp = /Tuntas pada pembelajaran Al-Qur['’]an Metode Ummi/i.test(rawSavedComp);
+        const initComp = (!isLegacySeedComp && rawSavedComp) ? rawSavedComp : buildAutoBtqDesc(s, jInfo);
         const jBadgeText = jInfo.avg !== null ? `Jurnal Sem ${semStr}: ${jInfo.avg} (${jInfo.count} sesi)` : `Belum ada jurnal Sem ${semStr}`;
         return `
           <div class="card section-block stu-grade-card ${isLocked ? 'btq-rapor-card-locked' : ''}" data-stu="${s.id}" data-locked="${isLocked ? '1' : '0'}" data-journal-ph="${jInfo.avg !== null ? jInfo.avg : ''}" data-score-manual="${g.scoreManual ? '1' : '0'}" data-ph-manual="${g.phManual ? '1' : '0'}" data-comp-manual="${g.compManual ? '1' : '0'}">
