@@ -692,11 +692,18 @@ const NotificationService = {
       }));
     }
     if (window.Auth && Auth.userData && [AppConfig.ROLES.GURU, AppConfig.ROLES.GURU_UMMI, AppConfig.ROLES.GURU_EKSKUL, AppConfig.ROLES.TENDIK].includes(Auth.userData.role)) {
+      const notifCutoff = AppConfig.getPayrollCutoffRange ? AppConfig.getPayrollCutoffRange(new Date()) : null;
+      const histPromise = (notifCutoff && DB.getTeacherAttendanceHistoryByRange)
+        ? DB.getTeacherAttendanceHistoryByRange(uid, notifCutoff.startStr, notifCutoff.endStr).catch(() => [])
+        : DB.getTeacherAttendanceHistory(uid, 60).catch(() => []);
       tasks.push(Promise.all([
-        DB.getTeacherAttendanceHistory(uid, 60).catch(() => []),
+        histPromise,
         DB.getSettings().catch(() => ({}))
       ]).then(([hist, settings]) => {
-        const gradeResult = AppConfig.calculateAttendanceGrade(DB.toArray(hist), { attendanceRules: settings?.attendanceRules });
+        const gradeResult = AppConfig.calculateAttendanceGrade(DB.toArray(hist), {
+          attendanceRules: settings?.attendanceRules,
+          isUmmi: AppConfig.isPureGuruUmmi(Auth.userData || Auth.currentUser)
+        });
         if (gradeResult.isPoorGrade) {
           const warnNotifId = `poor_grade_${(gradeResult.academicYear || 'current').replace('/', '_')}`;
           if (!this.notifications.some((n) => n.id === warnNotifId)) {

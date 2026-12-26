@@ -269,17 +269,24 @@ const DB = {
     const snap = await db.ref('teacher_attendance').orderByKey().startAt(startDate).endAt(endDate).once('value');
     return snap.val() || {};
   },
-  async getTeacherAttendanceHistory(teacherId, limit = 60) {
-    if (!isDBReady()) return [];
-    const snap = await db.ref('teacher_attendance').limitToLast(limit).once('value');
-    const val = snap.val() || {};
+  _extractTeacherHistory(val, teacherId) {
     const history = [];
-    Object.entries(val).forEach(([dateStr, byTeacher]) => {
+    Object.entries(val || {}).forEach(([dateStr, byTeacher]) => {
       if (byTeacher && byTeacher[teacherId]) {
         history.push({ date: dateStr, ...byTeacher[teacherId] });
       }
     });
     return history.sort((a, b) => b.date.localeCompare(a.date));
+  },
+  async getTeacherAttendanceHistory(teacherId, limit = 60) {
+    if (!isDBReady() || !teacherId) return [];
+    const snap = await db.ref('teacher_attendance').limitToLast(limit).once('value');
+    return this._extractTeacherHistory(snap.val(), teacherId);
+  },
+  async getTeacherAttendanceHistoryByRange(teacherId, startDate, endDate) {
+    if (!isDBReady() || !teacherId || !startDate || !endDate) return [];
+    const val = await this.getTeacherAttendanceRange(startDate, endDate);
+    return this._extractTeacherHistory(val, teacherId);
   },
   async getClassMonthlyLeaves(classId, monthStr) {
     if (!isDBReady()) return [];

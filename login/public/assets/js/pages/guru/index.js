@@ -2646,9 +2646,17 @@ const today = new Date();
 const dateStr = AppConfig.getLocalDateStr ? AppConfig.getLocalDateStr(today) : today.toISOString().slice(0, 10);
 const teacherId = Auth.currentUser.uid;
 const loadHistory = async () => {
+const nowRange = new Date();
+const curRangeCutoff = AppConfig.getPayrollCutoffRange ? AppConfig.getPayrollCutoffRange(nowRange) : null;
+const prevRefD = curRangeCutoff ? new Date(curRangeCutoff.sD.getFullYear(), curRangeCutoff.sD.getMonth(), curRangeCutoff.sD.getDate() - 1) : nowRange;
+const prevRangeCutoff = AppConfig.getPayrollCutoffRange ? AppConfig.getPayrollCutoffRange(prevRefD) : null;
+const histStartStr = prevRangeCutoff ? prevRangeCutoff.startStr : '';
+const histEndStr = curRangeCutoff ? curRangeCutoff.endStr : dateStr;
 const [myAtt, fullHist, settings] = await Promise.all([
 DB.getTeacherAttendance(dateStr, teacherId),
-DB.getTeacherAttendanceHistory(teacherId, 60),
+(histStartStr && histEndStr && DB.getTeacherAttendanceHistoryByRange)
+? DB.getTeacherAttendanceHistoryByRange(teacherId, histStartStr, histEndStr)
+: DB.getTeacherAttendanceHistory(teacherId, 60),
 DB.getSettings()
 ]);
 currentMyAtt = myAtt;
@@ -4710,13 +4718,16 @@ Router.setTitle('Rapor Kinerja & KPI Saya', 'Evaluasi capaian kinerja dan monito
 container.innerHTML = '<div class="loader loader-kpi"></div>';
 const user = Auth.userData || Auth.currentUser || {};
 const uid = (Auth.currentUser && Auth.currentUser.uid) || user.uid;
-const [evalData, settings, attHistory] = await Promise.all([
+const [evalData, settings] = await Promise.all([
 DB.getMyEvaluation(uid, user.name),
-DB.getSettings(),
-DB.getTeacherAttendanceHistory(uid, 120)
+DB.getSettings()
 ]);
-const { profile, evaluations } = evalData;
 const currYear = settings?.currentAcademicYear || AppConfig.DEFAULT_SETTINGS.currentAcademicYear;
+const yearRange = AppConfig.getAcademicYearDateRange ? AppConfig.getAcademicYearDateRange(currYear) : null;
+const attHistory = (yearRange && DB.getTeacherAttendanceHistoryByRange)
+? await DB.getTeacherAttendanceHistoryByRange(uid, yearRange.startDateStr, yearRange.endDateStr)
+: await DB.getTeacherAttendanceHistory(uid, 120);
+const { profile, evaluations } = evalData;
 const empName = profile?.name || user.name || '-';
 const empNbm = profile?.nbm || user.nbm || '-';
 const empStatus = profile?.employmentStatus || user.employmentStatus || 'GTY';

@@ -10,8 +10,8 @@ const DEFAULT_SCHEDULES = Object.freeze({
     rabu: { inStart: '06:00', inEnd: '06:45', outStart: '15:15', outEnd: '17:30', isOff: false, isOptional: false },
     kamis: { inStart: '06:00', inEnd: '06:45', outStart: '14:45', outEnd: '17:30', isOff: false, isOptional: false },
     jumat: { inStart: '06:00', inEnd: '06:45', outStart: '12:45', outEnd: '17:30', isOff: false, isOptional: false },
-    sabtu: { inStart: '07:00', inEnd: '08:00', outStart: '11:00', outEnd: '13:00', isOff: false, isOptional: true },
-    minggu: { inStart: '06:00', inEnd: '07:00', outStart: '12:00', outEnd: '14:00', isOff: true, isOptional: true }
+    sabtu: { inStart: '07:00', inEnd: '08:00', outStart: '11:00', outEnd: '13:00', isOff: false, isOptional: true, isCustom: true, customActivity: 'Kajian / Pembinaan GTK', noLatePenalty: true },
+    minggu: { inStart: '06:00', inEnd: '07:30', outStart: '11:00', outEnd: '13:00', isOff: true, isOptional: true, isCustom: true, customActivity: 'Pelatihan & Pembinaan GTK', noLatePenalty: true }
   }),
   ummi: Object.freeze({
     senin: { inStart: '06:00', inEnd: '07:15', outStart: '12:30', outEnd: '15:00', isOff: false, isOptional: false },

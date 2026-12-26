@@ -514,8 +514,8 @@
                     rabu: { inStart: '06:00', inEnd: '06:45', outStart: '15:15', outEnd: '17:30', isOff: false, isOptional: false, isCustom: false, attendanceType: 'daily' },
                     kamis: { inStart: '06:00', inEnd: '06:45', outStart: '14:45', outEnd: '17:30', isOff: false, isOptional: false, isCustom: false, attendanceType: 'daily' },
                     jumat: { inStart: '06:00', inEnd: '06:45', outStart: '12:45', outEnd: '17:30', isOff: false, isOptional: false, isCustom: false, attendanceType: 'daily' },
-                    sabtu: { inStart: '07:00', inEnd: '08:00', outStart: '11:00', outEnd: '13:00', isOff: false, isOptional: false, isCustom: true, customActivity: 'Kajian Rutin GTK', attendanceType: 'custom' },
-                    minggu: { inStart: '06:00', inEnd: '07:30', outStart: '11:00', outEnd: '13:00', isOff: false, isOptional: true, isCustom: true, customActivity: 'Pelatihan & Pembinaan GTK', attendanceType: 'custom' }
+                    sabtu: { inStart: '07:00', inEnd: '08:00', outStart: '11:00', outEnd: '13:00', isOff: false, isOptional: true, isCustom: true, customActivity: 'Kajian / Pembinaan GTK', attendanceType: 'custom', noLatePenalty: true },
+                    minggu: { inStart: '06:00', inEnd: '07:30', outStart: '11:00', outEnd: '13:00', isOff: true, isOptional: true, isCustom: true, customActivity: 'Pelatihan & Pembinaan GTK', attendanceType: 'custom', noLatePenalty: true }
                 }),
                 ummi: Object.freeze({
                     senin: { inStart: '06:00', inEnd: '07:15', outStart: '12:30', outEnd: '15:00', isOff: false, isOptional: false, isCustom: false, attendanceType: 'daily' },
@@ -524,7 +524,7 @@
                     kamis: { inStart: '06:00', inEnd: '07:00', outStart: '12:00', outEnd: '15:00', isOff: false, isOptional: false, isCustom: false, attendanceType: 'daily' },
                     jumat: { inStart: '06:00', inEnd: '07:00', outStart: '11:00', outEnd: '13:00', isOff: true, isOptional: false, isCustom: false, attendanceType: 'daily' },
                     sabtu: { inStart: '06:00', inEnd: '08:00', outStart: '10:00', outEnd: '13:00', isOff: false, isOptional: true, isCustom: true, customActivity: 'Kajian & Munaqosyah Ummi', attendanceType: 'custom', noLatePenalty: true },
-                    minggu: { inStart: '06:00', inEnd: '07:30', outStart: '11:00', outEnd: '13:00', isOff: true, isOptional: true, isCustom: true, customActivity: 'Pelatihan Guru Ummi', attendanceType: 'custom' }
+                    minggu: { inStart: '06:00', inEnd: '07:30', outStart: '11:00', outEnd: '13:00', isOff: true, isOptional: true, isCustom: true, customActivity: 'Pelatihan Guru Ummi', attendanceType: 'custom', noLatePenalty: true }
                 })
             })
         })
@@ -712,19 +712,15 @@
         const r = rules || {};
         const { dateStr, dayKey } = _resolveDateAndKeyWib(date);
         const groupKey = isUmmi ? 'ummi' : 'gtk';
-        if (attRecord && attRecord.scheduleSnapshot && typeof attRecord.scheduleSnapshot === 'object') {
-            const snap = attRecord.scheduleSnapshot;
-            return _formatResolvedAttendanceSchedule(snap, snap.dayKey || dayKey, snap.groupKey || groupKey, snap.allowFlexible === true, snap.source || 'snapshot', {
-                fromSnapshot: true,
-                ...(snap.overrideTitle ? { overrideTitle: snap.overrideTitle } : {})
-            });
-        }
-        const startBound = String(r.attendanceStartDate || '').trim();
-        const endBound = String(r.attendanceEndDate || '').trim();
-        if ((startBound && dateStr < startBound) || (endBound && dateStr > endBound)) {
-            return _formatResolvedAttendanceSchedule({ isOff: true, status: 'off', noLatePenalty: true }, dayKey, groupKey, false, 'date_range', {
-                overrideTitle: 'Di luar rentang tanggal presensi aktif'
-            });
+        const hasSnapshot = Boolean(attRecord && attRecord.scheduleSnapshot && typeof attRecord.scheduleSnapshot === 'object');
+        if (!hasSnapshot) {
+            const startBound = String(r.attendanceStartDate || '').trim();
+            const endBound = String(r.attendanceEndDate || '').trim();
+            if ((startBound && dateStr < startBound) || (endBound && dateStr > endBound)) {
+                return _formatResolvedAttendanceSchedule({ isOff: true, status: 'off', noLatePenalty: true }, dayKey, groupKey, false, 'date_range', {
+                    overrideTitle: 'Di luar rentang tanggal presensi aktif'
+                });
+            }
         }
         const overrides = toArray(r.dateOverrides || {}).filter((ov) => {
             if (!ov || !ov.startDate) return false;
@@ -744,6 +740,13 @@
             return _formatResolvedAttendanceSchedule(ov, dayKey, groupKey, ov.allowFlexible === true || r.allowFlexibleTime === true, 'override', {
                 overrideId: ov.id || '',
                 overrideTitle: ov.title || ''
+            });
+        }
+        if (hasSnapshot) {
+            const snap = attRecord.scheduleSnapshot;
+            return _formatResolvedAttendanceSchedule(snap, snap.dayKey || dayKey, snap.groupKey || groupKey, snap.allowFlexible === true, snap.source || 'snapshot', {
+                fromSnapshot: true,
+                ...(snap.overrideTitle ? { overrideTitle: snap.overrideTitle } : {})
             });
         }
         let targetSchedules = r.schedules || DEFAULT_SETTINGS.attendanceRules.schedules;
@@ -1495,6 +1498,7 @@
         let elapsedPembinaanDays = 0;
         let attendedPembinaanCount = 0;
         const dailyBreakdown = [];
+        const nowWibTimeStr = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hour12: false }).format(today);
         const cur = new Date(sD.getFullYear(), sD.getMonth(), sD.getDate());
         while (cur <= eD) {
             const curDateStr = `${cur.getFullYear()}-${pad(cur.getMonth() + 1)}-${pad(cur.getDate())}`;
@@ -1508,13 +1512,18 @@
                 continue;
             }
             if (sched.isCustom || sched.isOptional) {
-                totalPembinaanDays++;
-                if (!isFuture) elapsedPembinaanDays++;
                 const isAttendedPem = Boolean(rec && (rec.time_in || rec.status === 'official_duty' || rec.leave_type === 'dinas' || rec.attendance_type === 'custom'));
+                const isMandatoryPem = sched.isCustom && !sched.isOptional;
+                if (isMandatoryPem || isAttendedPem) {
+                    totalPembinaanDays++;
+                    if (!isFuture) elapsedPembinaanDays++;
+                }
                 if (isAttendedPem) {
                     attendedPembinaanCount++;
                 }
-                dailyBreakdown.push({ date: curDateStr, status: isAttendedPem ? 'present_custom' : 'absent_custom', activity: sched.customActivity || (sched.isOptional ? 'Pembinaan Rutin' : 'Kajian/Pelatihan') });
+                if (isMandatoryPem || isAttendedPem) {
+                    dailyBreakdown.push({ date: curDateStr, status: isAttendedPem ? 'present_custom' : 'absent_custom', activity: sched.customActivity || sched.overrideTitle || (sched.isOptional ? 'Pembinaan Rutin' : 'Kajian/Pelatihan') });
+                }
                 cur.setDate(cur.getDate() + 1);
                 continue;
             }
@@ -1530,45 +1539,36 @@
                 dailyBreakdown.push({ date: curDateStr, status: 'official_duty', minutesDelta: 0 });
             } else if (rec && rec.time_in) {
                 presentCount++;
-                const normalizedIn = String(rec.time_in).replace('.', ':');
-                const limitIn = (sched.inEnd || (isUmmi ? '07:15' : '06:45')).replace('.', ':');
-                const [inH, inM] = normalizedIn.split(':').map(Number);
-                const [limH, limM] = limitIn.split(':').map(Number);
-                const diffIn = (limH * 60 + limM) - (inH * 60 + inM);
+                const evalSched = calSched.source === 'override' ? calSched : sched;
+                const lateEval = evaluateAttendanceLateness(rec.time_in, evalSched, rec);
+                const limitIn = String(evalSched.inEnd || (isUmmi ? '07:15' : '06:45')).replace('.', ':');
+                const inMin = timeToMinutes(String(rec.time_in).replace('.', ':'));
+                const limInMin = timeToMinutes(limitIn);
                 let delta = 0;
-                if (diffIn >= 0) {
-                    delta = Math.min(diffIn, maxSurplusPerDay);
+                if (!lateEval.isLate) {
+                    delta = (inMin !== null && limInMin !== null && inMin <= limInMin)
+                        ? Math.min(limInMin - inMin, maxSurplusPerDay)
+                        : 0;
                     totalPunctualityMin += delta;
                     onTimeInCount++;
                 } else {
-                    if (rec.appeal_status === 'approved' || rec.appeal_status === 'accepted' || sched.noLatePenalty) {
-                        delta = 0;
-                        onTimeInCount++;
-                    } else {
-                        delta = diffIn;
-                        totalPunctualityMin += delta;
-                        lateCount++;
-                    }
+                    delta = -lateEval.lateMinutes;
+                    totalPunctualityMin += delta;
+                    lateCount++;
                 }
-                const limitOut = (sched.outStart || (isUmmi ? '12:30' : '14:30')).replace('.', ':');
+                const limitOut = String(evalSched.outStart || (isUmmi ? '12:30' : '14:30')).replace('.', ':');
                 if (rec.time_out) {
-                    const normalizedOut = String(rec.time_out).replace('.', ':');
-                    const [outH, outM] = normalizedOut.split(':').map(Number);
-                    const [limOutH, limOutM] = limitOut.split(':').map(Number);
-                    const diffOut = (outH * 60 + outM) - (limOutH * 60 + limOutM);
-                    if (diffOut >= 0 || rec.appeal_status === 'approved' || rec.appeal_status === 'accepted') {
+                    const outMin = timeToMinutes(String(rec.time_out).replace('.', ':'));
+                    const limOutMin = timeToMinutes(limitOut);
+                    const isExcusedAppeal = rec.appeal_status === 'approved' || rec.appeal_status === 'accepted' || rec.appeal_status === 'tolerated';
+                    if (isExcusedAppeal || evalSched.noLatePenalty || (outMin !== null && limOutMin !== null && outMin >= limOutMin)) {
                         onTimeOutCount++;
                     } else {
                         earlyLeaveCount++;
                         onTimeOutCount += 0.5;
                     }
-                } else {
-                    if (isToday) {
-                        const curTime = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace('.', ':');
-                        if (curTime < limitOut) {
-                            onTimeOutCount++;
-                        }
-                    }
+                } else if (isToday && nowWibTimeStr < limitOut) {
+                    onTimeOutCount++;
                 }
                 dailyBreakdown.push({ date: curDateStr, status: 'present', minutesDelta: delta, time_in: rec.time_in, time_out: rec.time_out });
             } else if (rec && (rec.leave_type === 'pribadi' || rec.status === 'permit')) {
@@ -1583,9 +1583,8 @@
                     alphaCount++;
                     dailyBreakdown.push({ date: curDateStr, status: 'alpha', minutesDelta: 0 });
                 } else if (isToday) {
-                    const curTime = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace('.', ':');
-                    const limitIn = (sched.inEnd || (isUmmi ? '07:15' : '06:45')).replace('.', ':');
-                    if (curTime > limitIn) {
+                    const limitIn = String(sched.inEnd || (isUmmi ? '07:15' : '06:45')).replace('.', ':');
+                    if (nowWibTimeStr > limitIn) {
                         alphaCount++;
                         dailyBreakdown.push({ date: curDateStr, status: 'alpha_today', minutesDelta: 0 });
                     } else {
