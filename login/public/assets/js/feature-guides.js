@@ -1,623 +1,739 @@
 const FeatureGuides = {
   items: {
     '#/dashboard': {
-      func: 'Ringkasan eksekutif seluruh metrik penting sekolah (total murid, kehadiran GTK, keuangan, dan status operasional).',
-      from: 'Sistem Terpadu (Agregasi Seluruh Unit)',
-      to: 'Kepala Sekolah & Seluruh Dewan Guru / Staf',
-      usage: 'Pantau kartu metrik utama dan grafik harian untuk evaluasi cepat kondisi sekolah.'
+      func: 'Ringkasan harian sekolah: jumlah siswa, kehadiran guru & karyawan, keuangan, serta pengumuman penting.',
+      from: 'Laporan Seluruh Unit Sekolah',
+      to: 'Kepala Sekolah & Pimpinan',
+      usage: 'Pantau angka ringkasan dan gunakan tombol pintasan untuk membuka menu harian dengan cepat.'
+    },
+    '#/dashboard@gtk': {
+      func: 'Beranda kerja harian: status presensi hari ini, jadwal mengajar, tugas dinas, serta pengumuman sekolah.',
+      from: 'Presensi, Jadwal & Info Sekolah',
+      to: 'Guru & Tenaga Kependidikan',
+      usage: 'Cek status hadir hari ini, buka jadwal mengajar, atau gunakan kartu pintasan ke menu tugas utama Anda.'
+    },
+    '#/dashboard@ummi': {
+      func: 'Beranda Guru Ummi: status presensi hari ini, daftar kelompok mengaji, jadwal setoran, dan info sekolah.',
+      from: 'Presensi & Data Halaqah Ummi',
+      to: 'Guru Ummi & Koordinator Ummi',
+      usage: 'Cek kehadiran hari ini dan gunakan pintasan ke Jurnal Jilid, Rapor BTQ, Setoran Tahfidz, atau Tasmi\'.'
     },
     '#/attendance': {
-      func: 'Pencatatan kehadiran mandiri pendidik dan tenaga kependidikan berbasis titik koordinat radius sekolah (geofence GPS).',
-      from: 'GTK Mandiri (Smartphone / Perangkat Guru)',
-      to: 'Bagian Personalia & Kepala Sekolah',
-      usage: 'Pastikan GPS perangkat aktif, klik tombol Masuk saat tiba di sekolah dan Pulang saat selesai bertugas.'
+      func: 'Presensi datang dan pulang harian menggunakan lokasi HP dan foto selfie di lingkungan sekolah.',
+      from: 'Guru & Karyawan di Sekolah',
+      to: 'Waka Personalia & Kepala Sekolah',
+      usage: 'Aktifkan lokasi HP, ambil foto kamera, lalu tekan Presensi Datang saat tiba atau Presensi Pulang saat usai bertugas. Bila terlambat, isi alasan banding.'
     },
     '#/admin/users': {
-      func: 'Manajemen akun login, pemeliharaan alamat email dinas, reset kata sandi, dan status aktif seluruh warga sekolah.',
-      from: 'Waka Humas & Personalia / Tim IT',
-      to: 'Seluruh GTK & Orang Tua Murid',
-      usage: 'Gunakan filter peran untuk mencari akun. Klik ikon pensil untuk mereset kata sandi atau memperbarui data akun.'
+      func: 'Mengelola akun login warga sekolah: mendaftarkan akun baru, memperbaiki nama/email, dan reset kata sandi.',
+      from: 'Waka Personalia / Tim IT',
+      to: 'Seluruh GTK & Orang Tua Siswa',
+      usage: 'Cari nama lewat kotak pencarian atau filter peran, klik ikon pensil untuk ubah data atau reset kata sandi.'
     },
     '#/admin/assignments': {
-      func: 'Matriks & plotting penugasan struktural dua tingkat (Waka, Staf Unit, Tim Khusus, Wali Kelas, Pembina Ekskul) tanpa duplikasi akun.',
-      from: 'Waka Humas & Personalia / Kepala Sekolah',
-      to: 'Seluruh Pegawai GTK (Menentukan menu sidebar yang aktif)',
-      usage: 'Pilih tab unit untuk memfilter personil. Klik tombol Atur Penugasan untuk mencentang tugas tambahan guru/tendik.'
+      func: 'Mengatur tugas tambahan guru dan staf (Waka, Wali Kelas, Tim Khusus, Koordinator, Pembina Ekskul) tanpa membuat akun ganda.',
+      from: 'Kepala Sekolah & Waka Personalia',
+      to: 'Menu Kerja Tiap Pegawai',
+      usage: 'Pilih kategori unit, klik Atur Penugasan pada nama pegawai, centang amanahnya, lalu simpan agar menu kerjanya langsung aktif.'
     },
     '#/personnel/data': {
-      func: 'Buku induk profil kepegawaian resmi GTK (NBM, NUPTK, status kepegawaian, riwayat pendidikan, dan nomor kontak).',
-      from: 'Staf Personalia & GTK Mandiri',
-      to: 'Arsip Sekolah, Yayasan, dan Kepala Sekolah',
-      usage: 'Klik Tambah untuk mendaftarkan biodata staf baru, atau klik ikon edit untuk memperbarui pangkat/kontak.'
+      func: 'Buku induk kepegawaian resmi sekolah: NBM, NUPTK, status pegawai, pendidikan terakhir, jabatan, dan dokumen GTK.',
+      from: 'Personalia & Pembaruan Profil Pegawai',
+      to: 'Arsip Sekolah & Data Kepegawaian',
+      usage: 'Klik Tambah untuk pegawai baru atau ikon edit untuk memperbarui biodata dan berkas kepegawaian.'
     },
     '#/admin/attendance': {
-      func: 'Monitoring rekapitulasi kehadiran GTK realtime dan rekapitulasi presensi bahan penggajian bulanan (periode cutoff 29 s/d 28).',
-      from: 'Sistem Presensi GPS GTK',
-      to: 'Waka Humas & Personalia serta Kepala Sekolah',
-      usage: 'Pilih tanggal atau bulan untuk mengecek jam kedatangan, keterlambatan, dan status kehadiran staf.'
+      func: 'Memantau kehadiran harian GTK, menyetujui atau menolak alasan keterlambatan, dan melihat rekap disiplin penggajian.',
+      from: 'Presensi Harian & Izin GTK',
+      to: 'Waka Personalia, Keuangan & Kepala Sekolah',
+      usage: 'Buka tab Presensi Harian untuk mengecek foto bukti dan memproses banding (Terima/Tolak), atau tab Rekap untuk melihat persentase hadir.'
     },
     '#/personnel/leaves': {
-      func: 'Layanan permohonan izin tidak masuk, udzur medis / sakit, dan hak cuti resmi GTK sekolah.',
-      from: 'GTK Mandiri (Guru / Tendik)',
-      to: 'Waka Humas & Personalia (Terpusat untuk Seluruh GTK)',
-      usage: 'Klik tombol Tambah untuk mengajukan izin atau cuti, lampirkan dokumen pendukung, dan pantau status verifikasi.'
+      func: 'Pengajuan dan persetujuan izin tidak masuk, izin sakit, atau cuti resmi guru dan karyawan.',
+      from: 'Guru & Karyawan',
+      to: 'Waka Personalia & Rekap Kehadiran',
+      usage: 'Klik Tambah untuk mengajukan izin/cuti beserta tanggal dan bukti. Personalia menyetujui atau menolak langsung dari daftar.'
     },
     '#/personnel/evaluations': {
-      func: 'Penilaian Kinerja SDM Majelis Dikdasmen & PNF PCM Sedati: Loyalitas, Kapasitas, Kapabilitas, Pembinaan & Kajian PCM/PDM, serta Wawancara Komitmen Pakta Integritas.',
-      from: 'Kepala Sekolah & Waka Humas Personalia',
-      to: 'Guru/Pegawai yang Dinilai (own: true) & Arsip Kepegawaian',
-      usage: 'Personalia mengisi skor instrumen, guru dapat melihat nilai evaluasi mandiri untuk introspeksi dan peningkatan mutu.'
+      func: 'Penilaian kinerja guru dan karyawan sesuai rubrik Majelis Dikdasmen & PNF PCM Sedati serta komitmen tahunan.',
+      from: 'Kepala Sekolah & Waka Personalia',
+      to: 'Pegawai yang Dinilai & Arsip SDM',
+      usage: 'Pilih nama pegawai dan isi skor penilaian tiap aspek. Guru/staf dapat memantau rapor kinerjanya di menu Kinerja & KPI.'
     },
     '#/personnel/disciplinary': {
-      func: 'Pencatatan sanksi disiplin dan surat peringatan (teguran lisan, tertulis, SP1, SP2, SP3) berdasarkan rekam absensi & kinerja.',
-      from: 'Waka Humas Personalia & Kepala Sekolah',
-      to: 'GTK yang Bersangkutan (own: true) & Arsip Disiplin',
-      usage: 'Pilih pegawai, tetapkan tingkat teguran/SP, cantumkan alasan pembinaan serta lampiran surat resmi.'
+      func: 'Pencatatan pembinaan disiplin dan surat teguran atau surat peringatan (SP) bagi pegawai.',
+      from: 'Waka Personalia & Kepala Sekolah',
+      to: 'Pegawai Terkait & Arsip Kepegawaian',
+      usage: 'Pilih pegawai, tentukan jenis teguran atau SP, tulis catatan pembinaan dan lampirkan surat bila ada.'
     },
     '#/personnel/portfolio': {
-      func: 'Pelacakan keikutsertaan workshop, seminar, dan portofolio sertifikat pengembangan keprofesian berkelanjutan.',
-      from: 'Guru Mandiri & Bagian SDM',
-      to: 'GTK & Arsip Sekolah (Khusus: own: true)',
-      usage: 'Guru mengunggah sertifikat dan jam pelatihan miliknya; Waka Personalia dapat memvalidasi seluruh berkas.'
+      func: 'Pengumpulan dan verifikasi sertifikat pelatihan, diklat, workshop, serta prestasi kerja pegawai.',
+      from: 'Guru / Staf Mandiri',
+      to: 'Waka Personalia & Arsip SDM',
+      usage: 'Pegawai mengunggah bukti sertifikat kegiatan; Personalia memeriksa dan menyetujui berkas yang masuk.'
     },
-    '#/personnel/welfare': {
-      func: 'Penetapan hak santunan sosial GTK (tunjangan duka, santunan sakit, bantuan melahirkan, dan apresiasi).',
-      from: 'Waka Humas & Personalia',
-      to: 'GTK Penerima & Bendahara Keuangan',
-      usage: 'Pilih pegawai penerima, isi nominal hak santunan. Jika status diset Dicairkan, kas pengeluaran otomatis tercatat di BKU.'
+    '#/finance/welfare': {
+      func: 'Pengajuan dan penyaluran santunan sosial GTK (duka cita, sakit rawat inap, kelahiran, dan penghargaan).',
+      from: 'Waka Personalia & Pengusul',
+      to: 'Pegawai Penerima & Bendahara',
+      usage: 'Pilih pegawai dan jenis santunan, lalu proses persetujuan hingga pencairan oleh bagian keuangan.'
     },
     '#/personnel/publications': {
-      func: 'Papan pengumuman digital sekolah untuk edaran resmi, hari libur, dan jadwal kegiatan penting.',
-      from: 'Tim Humas Sekolah',
-      to: 'Seluruh Warga Sekolah (Guru, Tendik, Orang Tua)',
-      usage: 'Klik Tambah Informasi untuk mempublikasikan berita atau surat edaran sekolah.'
+      func: 'Papan pengumuman sekolah untuk edaran resmi, info libur, dan jadwal agenda penting warga sekolah.',
+      from: 'Humas & Pimpinan Sekolah',
+      to: 'Guru, Karyawan & Orang Tua Siswa',
+      usage: 'Klik Tambah Informasi, isi judul, sasaran pembaca, dan pesan pengumuman agar tampil di beranda.'
     },
     '#/personnel/complaints': {
-      func: 'Layanan terpadu penerimaan aspirasi, masukan, dan pengaduan dari wali murid serta masyarakat umum.',
-      from: 'Wali Murid / Masyarakat (Publik)',
-      to: 'Tim Humas & Kepala Sekolah',
-      usage: 'Tinjau tiket aduan yang masuk, perbarui status penanganan, dan tuliskan catatan solusi tindak lanjut.'
+      func: 'Kotak penerimaan saran, pertanyaan, dan aduan dari orang tua siswa maupun masyarakat.',
+      from: 'Orang Tua Siswa & Masyarakat',
+      to: 'Humas Personalia & Kepala Sekolah',
+      usage: 'Buka aduan yang masuk, perbarui status penanganan, dan catat tindak lanjut penyelesaiannya.'
     },
     '#/personnel/partnerships': {
-      func: 'Pencatatan kemitraan strategis kelembagaan dengan instansi eksternal (Puskesmas, Polsek, Bank, Universitas).',
-      from: 'Tim Humas Sekolah',
-      to: 'Pihak Mitra & Pimpinan Sekolah',
-      usage: 'Tambahkan data MoU, nama instansi mitra, ruang lingkup program, dan masa berlaku kemitraan.'
+      func: 'Pendataan kerja sama dan nota kesepahaman (MoU) sekolah dengan instansi atau mitra luar.',
+      from: 'Tim Humas & Kemitraan',
+      to: 'Pimpinan Sekolah & Arsip Humas',
+      usage: 'Catat nama instansi mitra, bentuk kerja sama, masa berlaku, dan unggah dokumen MoU.'
     },
     '#/personnel/documents': {
-      func: 'Repositori digital arsip surat resmi, SK pengangkatan, piagam kerja sama, dan dokumen kelembagaan.',
-      from: 'Staf Administrasi Humas',
-      to: 'Arsiparis & Pimpinan Sekolah',
-      usage: 'Pilih kategori surat/SK, cantumkan nomor dokumen, dan cantumkan tautan dokumen server/PDF.'
+      func: 'Arsip surat menyurat resmi sekolah: surat masuk, surat keluar, SK tugas, dan piagam lembaga.',
+      from: 'Tata Usaha & Staf Humas',
+      to: 'Pimpinan & Arsip Sekolah',
+      usage: 'Pilih kategori surat, masukkan nomor dan perihal dokumen, lalu simpan berkasnya.'
     },
     '#/personnel/events': {
-      func: 'Koordinasi manajemen kepanitiaan dan timeline acara besar sekolah (Milad, Wisuda, Baitul Arqom, Pawai).',
-      from: 'Panitia Pelaksana & Tim Humas',
-      to: 'Seluruh Warga Sekolah',
-      usage: 'Daftarkan nama kegiatan, susunan ketua panitia, jadwal pelaksanaan, dan target capaian acara.'
+      func: 'Pengelolaan kepanitiaan dan jadwal acara besar sekolah seperti Milad, Wisuda, dan Baitul Arqom.',
+      from: 'Panitia Acara & Humas',
+      to: 'Seluruh Guru & Karyawan',
+      usage: 'Daftarkan nama acara, tanggal pelaksanaan, susunan panitia, dan rincian tugasnya.'
     },
     '#/admin/classes': {
-      func: 'Master pembagian 16 rombel sekolah, plotting wali kelas, serta eksekusi kenaikan kelas dan kelulusan massal.',
-      from: 'Waka Kurikulum & Administrator',
-      to: 'Wali Kelas, Seluruh Dewan Guru, dan Operator Sistem',
-      usage: 'Kelola wali kelas dan mapel khusus. Pada akhir tahun, gunakan tombol Kenaikan Kelas untuk mempromosikan murid secara massal.'
+      func: 'Pengaturan rombongan belajar (kelas), wali kelas, daftar mapel tiap kelas, serta kenaikan kelas akhir tahun.',
+      from: 'Waka Kurikulum & Admin',
+      to: 'Wali Kelas, Guru Mapel & Rapor Siswa',
+      usage: 'Atur wali kelas atau klik Mapel untuk memilih mata pelajaran dan guru pengajarnya. Akhir tahun gunakan tombol Kenaikan Kelas.'
+    },
+    '#/admin/students/:id': {
+      func: 'Daftar dan biodata siswa di dalam kelas: NIS, NISN, data orang tua, akun wali murid, dan status aktif.',
+      from: 'Kesiswaan, Kurikulum & Profil Siswa',
+      to: 'Wali Kelas, E-Rapor & Orang Tua',
+      usage: 'Cari nama anak, perbarui biodata atau hubungkan akun orang tua jika belum tersambung.'
     },
     '#/admin/subjects': {
-      func: 'Master struktur kurikulum mata pelajaran (Agama, Umum, Muatan Lokal, Kekhasan) dan beban jam ajar.',
+      func: 'Daftar mata pelajaran resmi sekolah, pengelompokannya di rapor, dan urutan tampilannya.',
       from: 'Waka Kurikulum',
-      to: 'Guru Mapel & Lembar E-Rapor',
-      usage: 'Atur daftar mata pelajaran, kelompok kategori, dan urutan tampilan pada cetak lembar rapor.'
+      to: 'Semua Kelas & Cetakan Rapor',
+      usage: 'Tambah mata pelajaran baru atau ubah urutan tampilnya pada lembar rapor, lalu petakan ke kelas melalui menu Pembagian Rombel.'
+    },
+    '#/curriculum/cocurricular': {
+      func: 'Pengaturan tema, proyek, dan capaian kegiatan kokurikuler (P5) siswa di setiap jenjang.',
+      from: 'Waka Kurikulum & Fasilitator Kelas',
+      to: 'Wali Kelas & Bagian Kokurikuler Rapor',
+      usage: 'Tentukan tema dan deskripsi proyek semester berjalan agar wali kelas dapat menilai capaian kokurikuler siswa.'
     },
     '#/curriculum/schedules': {
-      func: 'Penyusunan jadwal tatap muka mingguan per kelas, alokasi jam pelajaran, dan plotting guru pengampu.',
-      from: 'Staf Kurikulum',
-      to: 'Guru Pengajar, Siswa, dan Petugas Piket',
-      usage: 'Gunakan filter kelas atau hari untuk memetakan guru pengajar pada setiap jam sesi pelajaran.'
+      func: 'Penyusunan jadwal pelajaran mingguan seluruh kelas dan pembagian jam mengajar guru.',
+      from: 'Tim Kurikulum',
+      to: 'Guru Pengajar, Wali Kelas & Piket',
+      usage: 'Pilih kelas atau hari untuk mengisi mata pelajaran dan guru pada setiap jam pelajaran.'
+    },
+    '#/guru/schedules': {
+      func: 'Jadwal mengajar pribadi Anda lengkap dengan hari, jam pelajaran, kelas, dan mata pelajaran.',
+      from: 'Jadwal Sekolah (Kurikulum)',
+      to: 'Guru Pengajar',
+      usage: 'Lihat jadwal mengajar mingguan Anda; hubungi bagian Kurikulum jika ada jam yang bertabrakan.'
     },
     '#/curriculum/syllabus': {
-      func: 'Pengumpulan, telaah, dan alur persetujuan (ACC) Perangkat Ajar & Modul Ajar guru oleh Waka Kurikulum.',
-      from: 'Guru Pengampu Mata Pelajaran / Kelas',
-      to: 'Waka Kurikulum (Verifikator) & Guru Mandiri',
-      usage: 'Guru mengunggah berkas modul ajar langsung dari perangkat; Kurikulum memeriksa berkas dan menyematkan status ACC atau catatan revisi.'
+      func: 'Pengumpulan dan pemeriksaan perangkat ajar guru (ATP, Modul Ajar, Program Semester) oleh Kurikulum.',
+      from: 'Guru Pengampu',
+      to: 'Waka Kurikulum & Guru Terkait',
+      usage: 'Guru mengunggah tautan atau berkas perangkat ajar; Kurikulum memeriksa lalu memberi status Setuju atau Revisi.'
     },
     '#/curriculum/monitoring': {
-      func: 'Pemantauan keterlaksanaan KBM harian, ketepatan waktu masuk guru, dan penanganan jam kelas kosong.',
-      from: 'Petugas Piket Kurikulum',
-      to: 'Guru Pengajar & Kepala Sekolah',
-      usage: 'Petugas piket mencatat kesesuaian mengajar guru per jam sesi atau mengisi guru pengganti bila ada yang berhalangan.'
+      func: 'Pemantauan pelaksanaan belajar mengajar harian dan pencatatan guru pengganti bila ada kelas kosong.',
+      from: 'Guru Piket & Tim Kurikulum',
+      to: 'Waka Kurikulum & Kepala Sekolah',
+      usage: 'Catat keterlaksanaan jam belajar per kelas dan isikan nama guru pengganti bila pengajar utama berhalangan.'
     },
     '#/curriculum/questions': {
-      func: 'Bank soal terpusat: pengumpulan naskah asesmen sumatif, kisi-kisi soal, dan pedoman rubrik jawaban.',
-      from: 'Guru Penyusun Soal',
-      to: 'Kurikulum & Tim Penggandaan Asesmen',
-      usage: 'Unggah kisi-kisi dan naskah soal per mata pelajaran menjelang pekan STS (Tengah Semester) atau SAS (Akhir Semester).'
+      func: 'Bank soal sekolah untuk pengumpulan kisi-kisi, naskah soal STS/SAS/SAT, dan pedoman jawaban.',
+      from: 'Guru Pembuat Soal',
+      to: 'Tim Kurikulum & Panitia Ujian',
+      usage: 'Unggah kisi-kisi dan naskah soal sesuai kelas dan mata pelajaran sebelum pekan ujian dimulai.'
     },
     '#/curriculum/journals': {
-      func: 'Jurnal harian mengajar guru: rekapitulasi materi pokok yang selesai diajarkan dan dinamika belajar siswa.',
-      from: 'Guru Pengajar Sesi KBM',
-      to: 'Kurikulum & Kepala Sekolah (Scoping: own: true)',
-      usage: 'Isi ringkasan materi ajar dan catatan kelas setelah menyelesaikan jam sesi pembelajaran di kelas.'
+      func: 'Catatan harian mengajar guru: ringkasan materi yang diajarkan dan kondisi kelas tiap pertemuan.',
+      from: 'Guru Pengajar',
+      to: 'Waka Kurikulum & Kepala Sekolah',
+      usage: 'Isi topik materi yang baru diajarkan serta catatan kehadiran atau keaktifan siswa setelah selesai mengajar.'
     },
     '#/curriculum/supervision': {
-      func: 'Instrumen supervisi klinis akademik: observasi proses belajar mengajar guru di dalam kelas.',
+      func: 'Penilaian supervisi kelas oleh Kepala Sekolah dan Kurikulum untuk pendampingan mutu mengajar guru.',
       from: 'Kepala Sekolah & Waka Kurikulum',
       to: 'Guru yang Disupervisi',
-      usage: 'Asesor mengisi catatan observasi saat meninjau interaksi belajar di kelas dan memberikan catatan refleksi.'
+      usage: 'Isi catatan hasil kunjungan kelas dan berikan saran perbaikan agar guru bisa menindaklanjutinya.'
     },
     '#/curriculum/grades': {
-      func: 'Rekapitulasi nilai terpusat yang dihimpun otomatis dari E-Rapor untuk memantau ketercapaian KKTP seluruh kelas.',
-      from: 'E-Rapor Guru Mapel & Wali Kelas',
+      func: 'Rekap nilai mata pelajaran seluruh kelas untuk memantau ketuntasan belajar siswa sebelum rapor dicetak.',
+      from: 'Input Nilai Guru Mapel & Wali Kelas',
       to: 'Waka Kurikulum & Kepala Sekolah',
-      usage: 'Pilih rombel dan mata pelajaran untuk melihat sebaran nilai formatif dan sumatif siswa secara menyeluruh.'
+      usage: 'Pilih kelas dan mata pelajaran untuk melihat nilai harian, STS, SAS/SAT, dan ketuntasan tiap siswa.'
     },
     '#/curriculum/leger': {
-      func: 'Buku Leger Rapor: Rekapitulasi nilai hasil belajar murid per rombongan belajar secara terpadu, komprehensif, dan sah.',
-      from: 'E-Rapor Seluruh Guru Mapel & Wali Kelas',
-      to: 'Wali Kelas, Waka Kurikulum, Kepala Sekolah, dan Administrator',
-      usage: 'Pilih rombel dan periode untuk melihat rekapitulasi nilai komprehensif, ekspor ke file Excel (.xlsx), atau cetak buku leger format resmi.'
+      func: 'Buku Leger Rapor: tabel rekap lengkap seluruh nilai mata pelajaran, BTQ, ekskul, karakter, dan absensi per kelas.',
+      from: 'Nilai Mapel, BTQ Ummi, Ekskul & Wali Kelas',
+      to: 'Wali Kelas, Kurikulum & Kepala Sekolah',
+      usage: 'Pilih kelas dan semester untuk mengecek kelengkapan nilai seluruh anak, ekspor Excel, atau cetak buku leger resmi.'
     },
     '#/curriculum/evaluations': {
-      func: 'Kebijakan sistem penilaian sekolah (bobot formatif, sumatif tengah semester, dan sumatif akhir semester).',
-      from: 'Waka Kurikulum',
-      to: 'Seluruh Dewan Guru',
-      usage: 'Tetapkan formula pembobotan nilai rapor dan panduan kriteria kenaikan kelas bagi dewan guru.'
+      func: 'Pengaturan kebijakan penilaian sekolah, tahun ajaran aktif, semester aktif, dan bobot hitung rapor.',
+      from: 'Waka Kurikulum & Kepala Sekolah',
+      to: 'Seluruh Guru & Perhitungan Rapor',
+      usage: 'Tetapkan tahun ajaran, semester berjalan, serta bobot nilai harian, STS, dan SAS/SAT.'
     },
     '#/student-affairs/ppdb': {
-      func: 'Penerimaan Siswa Baru (SPMB / PPDB): verifikasi berkas pendaftaran online, konfirmasi biaya formulir, dan mutasi.',
-      from: 'Calon Wali Murid Publik (via spmb.html)',
-      to: 'Panitia PPDB Kesiswaan & Bendahara',
-      usage: 'Verifikasi berkas calon murid baru, cek bukti transfer formulir, dan ubah status menjadi Diterima / Menunggu Berkas.'
+      func: 'Pendaftaran siswa baru (SPMB): memeriksa formulir pendaftar masuk, kelengkapan berkas, dan status penerimaan.',
+      from: 'Calon Wali Murid (Formulir Pendaftaran)',
+      to: 'Panitia SPMB & Bagian Keuangan',
+      usage: 'Cek berkas dan bukti biaya pendaftar baru, ubah status ke Diterima bila lolos, lalu aktifkan siswa saat masuk kelas.'
     },
     '#/student-affairs/mpls': {
-      func: 'Masa Pengenalan Lingkungan Sekolah: perencanaan orientasi, pembagian gugus siswa baru, dan mentor pendamping.',
+      func: 'Pengelolaan kegiatan MPLS siswa baru: pembagian gugus, guru pendamping, dan catatan adaptasi anak.',
       from: 'Panitia MPLS Kesiswaan',
-      to: 'Siswa Baru Kelas 1 & Guru Pembimbing',
-      usage: 'Petakan siswa baru ke dalam Gugus 1-4, tentukan guru mentor pendamping, dan pantau adaptasi lingkungan murid.'
+      to: 'Guru Pendamping & Siswa Baru',
+      usage: 'Masukkan siswa baru ke gugus kegiatan, tentukan guru pendamping, dan pantau kehadirannya.'
     },
     '#/student-affairs/rules': {
-      func: 'Pencatatan pelanggaran disiplin siswa, akumulasi poin pembinaan, dan alur penanganan kekerasan/bullying (TPPK).',
-      from: 'Guru Piket, Wali Kelas, dan Tim TPPK',
-      to: 'Siswa, Wali Kelas, Guru BK, dan Orang Tua',
-      usage: 'Catat kronologi pelanggaran atau insiden TPPK, pilih tingkat keparahan, dan tetapkan bentuk pembinaan.'
+      func: 'Pencatatan pelanggaran tata tertib siswa, poin pembinaan, dan penanganan laporan Tim Pencegahan Kekerasan (TPPK).',
+      from: 'Guru Piket, Wali Kelas & Tim TPPK',
+      to: 'Kesiswaan, Orang Tua & Pembinaan Siswa',
+      usage: 'Catat kejadian beserta kronologi dan tindak lanjut pembinaannya agar terpantau bersama wali kelas.'
     },
     '#/student-affairs/leaves': {
-      func: 'Layanan permohonan izin/sakit siswa online lengkap dengan lampiran surat dokter dan dispensasi perlombaan.',
-      from: 'Orang Tua Murid / Wali Kelas',
-      to: 'Guru Piket, Wali Kelas, dan Kesiswaan',
-      usage: 'Orang tua mengajukan permohonan izin dari dashboard; guru piket/wali kelas memverifikasi dan menyetujui surat izin.'
+      func: 'Pemeriksaan dan persetujuan izin atau surat sakit siswa yang dikirim oleh orang tua.',
+      from: 'Orang Tua / Wali Murid',
+      to: 'Wali Kelas, Guru Piket & Absensi Kelas',
+      usage: 'Periksa tanggal dan foto surat dokter/izin dari wali murid, lalu klik Setujui agar otomatis masuk ke absensi kelas.'
+    },
+    '#/student-affairs/leaves@ortu': {
+      func: 'Mengirim permohonan izin tidak masuk atau surat sakit anak langsung ke wali kelas tanpa perlu titip surat kertas.',
+      from: 'Orang Tua / Wali Murid',
+      to: 'Wali Kelas & Guru Piket',
+      usage: 'Klik Tambah, pilih nama ananda, tentukan tanggal dan alasan (Sakit/Izin), unggah foto surat jika ada, lalu kirim.'
+    },
+    '#/student-affairs/attendance': {
+      func: 'Pantauan kehadiran siswa seluruh kelas hari ini maupun rekap bulanan tingkat sekolah.',
+      from: 'Absensi Harian Wali Kelas',
+      to: 'Waka Kesiswaan & Kepala Sekolah',
+      usage: 'Pilih tanggal atau kelas untuk melihat daftar siswa yang sakit, izin, atau tanpa keterangan.'
     },
     '#/student-affairs/achievements': {
-      func: 'Pendataan prestasi juara perlombaan siswa (akademik, seni, olahraga) di tingkat kecamatan hingga internasional.',
-      from: 'Guru Pembina Lomba & Wali Kelas',
-      to: 'Siswa, Tim Humas, dan Lembar E-Rapor Siswa',
-      usage: 'Input juara lomba siswa. Data prestasi yang tersimpan otomatis muncul di form E-Rapor wali kelas untuk disisipkan.'
+      func: 'Pendataan prestasi dan kejuaraan siswa dari tingkat sekolah hingga nasional.',
+      from: 'Pembina Lomba, Wali Kelas & Kesiswaan',
+      to: 'Arsip Sekolah & Lembar Rapor Siswa',
+      usage: 'Catat nama siswa, nama kejuaraan, peringkat juara, dan unggah piagam agar otomatis bisa disisipkan ke rapor.'
     },
     '#/student-affairs/scholarships': {
-      func: 'Pintu tunggal seleksi kelayakan beasiswa siswa (Yatim, Dhuafa, PIP Kemdikbud, Prestasi) dan kuota penerima.',
+      func: 'Seleksi dan penetapan siswa penerima beasiswa sekolah (Yatim, Dhuafa, PIP, atau Prestasi).',
       from: 'Wali Kelas & Tim Kesiswaan',
-      to: 'Siswa Penerima & Waka Keuangan',
-      usage: 'Verifikasi berkas kelayakan siswa dan setujui status beasiswa. Bendahara hanya dapat mencairkan siswa yang di-ACC di sini.'
+      to: 'Bagian Keuangan & Siswa Penerima',
+      usage: 'Tinjau usulan siswa dan ubah statusnya menjadi Disetujui agar bagian keuangan dapat menyalurkan bantuannya.'
     },
     '#/student-affairs/alumni': {
-      func: 'Tracer study data kelulusan murid, jalur kelulusan, dan penelusuran studi lanjutan ke jenjang SMP/MTs/Pesantren.',
-      from: 'Tim Kesiswaan / Alumni',
-      to: 'Sekolah, Yayasan, dan Publik',
-      usage: 'Tambahkan data lulusan kelas 6, tahun lulus, sekolah lanjutan yang dituju, dan catatan prestasi alumni.'
+      func: 'Pendataan siswa lulusan kelas 6 beserta sekolah lanjutan (SMP/MTs/Pesantren) yang dituju.',
+      from: 'Tim Kesiswaan & Wali Kelas 6',
+      to: 'Arsip Alumni Sekolah',
+      usage: 'Lengkapi data tahun lulus dan nama sekolah lanjutan siswa kelas 6 atau klik Tambah untuk mencatat alumni.'
     },
     '#/admin/characters': {
-      func: 'Master instrumen indikator profil pelajar Muhammadiyah dan sikap Islami (kejujuran, disiplin, ibadah, santun).',
+      func: 'Daftar indikator sikap dan akhlak siswa (ibadah, jujur, disiplin, santun) untuk bahan observasi wali kelas.',
       from: 'Waka Kesiswaan',
-      to: 'Seluruh Wali Kelas untuk E-Rapor',
-      usage: 'Atur butir-butir indikator akhlak yang akan dinilai oleh setiap wali kelas pada sesi observasi harian.'
+      to: 'Wali Kelas & Rapor Karakter',
+      usage: 'Tambah atau rapikan butir sikap yang perlu dinilai wali kelas pada siswa.'
     },
     '#/admin/extracurriculars': {
-      func: 'Master cabang ekstrakurikuler resmi sekolah, kuota rombel, jadwal latihan mingguan, dan plotting pembina.',
-      from: 'Waka Kesiswaan',
-      to: 'Pembina Ekskul, Wali Kelas, dan Siswa',
-      usage: 'Daftarkan cabang ekskul (HW, Tapak Suci, Panahan, dll.), plotting guru pembina, dan tentukan target capaian.'
+      func: 'Daftar cabang ekstrakurikuler resmi sekolah lengkap dengan jadwal latihan dan nama guru pembinanya.',
+      from: 'Waka Kesiswaan & Personalia',
+      to: 'Pembina Ekskul, Wali Kelas & Siswa',
+      usage: 'Daftarkan cabang ekskul, tentukan pembina, dan kelola daftar siswa peserta di tiap ekstrakurikuler.'
     },
     '#/finance/rkas': {
-      func: 'Penyusunan Rencana Kegiatan & Anggaran Sekolah (RKAS) per komponen belanja serta pemantauan serapan kas.',
-      from: 'Waka Keuangan & Tim Manajemen',
-      to: 'Kepala Sekolah, Yayasan, dan Bendahara',
-      usage: 'Susun alokasi anggaran belanja per pos program. Sistem menghitung sisa pagu anggaran secara otomatis.'
+      func: 'Penyusunan Rencana Kegiatan dan Anggaran Sekolah (RKAS) serta pemantauan realisasi belanja tiap pos.',
+      from: 'Waka Keuangan & Pimpinan Unit',
+      to: 'Kepala Sekolah, Yayasan & Bendahara',
+      usage: 'Masukkan pagu anggaran per program kerja; sisa anggaran otomatis berkurang setiap ada transaksi pengeluaran.'
     },
     '#/finance/transactions': {
-      func: 'Jurnal harian penerimaan dan pengeluaran kas sekolah dengan nomor bukti nota kontan / transfer.',
+      func: 'Pencatatan uang masuk dan uang keluar harian sekolah lengkap dengan pos anggaran dan nota bukti.',
       from: 'Bendahara Sekolah',
-      to: 'Buku Kas Umum (BKU)',
-      usage: 'Catat setiap mutasi uang masuk atau uang keluar operasional. Transaksi ini menjadi basis saldo berjalan BKU.'
+      to: 'Buku Kas Umum & Laporan Keuangan',
+      usage: 'Klik Tambah Transaksi, pilih Pemasukan atau Pengeluaran, isi nominal serta keterangan, lalu simpan.'
     },
     '#/finance/cashbook': {
-      func: 'Buku Kas Umum (BKU) dengan kalkulasi saldo berjalan otomatis (Kas Tunai & Rekening Bank) per periode.',
-      from: 'Dihitung Otomatis dari Jurnal Transaksi',
-      to: 'Kepala Sekolah, Auditor, dan Yayasan',
-      usage: 'Pilih bulan buku kas untuk memeriksa saldo awal, total penerimaan, total belanja, dan sisa saldo kas akhir.'
+      func: 'Buku Kas Umum (BKU) bulanan yang menghitung saldo awal, pemasukan, pengeluaran, dan saldo akhir otomatis.',
+      from: 'Catatan Transaksi Harian',
+      to: 'Kepala Sekolah, Bendahara & Pengawas',
+      usage: 'Pilih bulan yang ingin diperiksa untuk mencocokkan saldo kas tunai dan rekening bank, lalu cetak bila diperlukan.'
     },
     '#/finance/bos': {
-      func: 'Pembukuan dan pertanggungjawaban belanja dana Bantuan Operasional Sekolah (BOS) reguler kementerian.',
+      func: 'Pembukuan khusus penerimaan dan belanja dana BOS beserta kelengkapan nota pertanggungjawabannya.',
       from: 'Bendahara BOS',
-      to: 'Tim BOS Sekolah & Dinas Pendidikan Dikdasmen',
-      usage: 'Input transaksi belanja komponen BOS sesuai 12 standar juknis kementerian lengkap dengan tautan nota digital.'
+      to: 'Kepala Sekolah & Tim BOS',
+      usage: 'Catat belanja komponen BOS sesuai petunjuk teknis dan unggah foto nota belanjanya.'
     },
     '#/finance/scholarships': {
-      func: 'Eksekusi pencairan kas beasiswa atau pemotongan tagihan SPP bagi siswa yang telah disetujui Kesiswaan.',
-      from: 'Bendahara Sekolah',
-      to: 'Siswa Penerima & Kas Sekolah',
-      usage: 'Pilih siswa dari daftar yang telah disetujui Kesiswaan, tentukan nominal pencairan atau potongan SPP, lalu simpan.'
+      func: 'Penyaluran dana beasiswa atau potongan SPP bagi siswa yang sudah disetujui oleh Kesiswaan.',
+      from: 'Daftar Penerima Disetujui Kesiswaan',
+      to: 'Tagihan SPP Siswa & Buku Kas',
+      usage: 'Pilih siswa penerima beasiswa yang disetujui, tentukan nominal bantuan atau potongan SPP, lalu simpan.'
     },
     '#/finance/student-bills': {
-      func: 'Monitoring tagihan iuran SPP bulanan siswa, riwayat kuitansi pelunasan, dan status beasiswa murid.',
-      from: 'Bendahara Keuangan',
-      to: 'Orang Tua Murid & Sekolah',
-      usage: 'Periksa status pembayaran SPP per rombel. Tandai status lunas atau kirim rincian tagihan digital ke wali murid.'
+      func: 'Pemantauan tagihan dan riwayat pembayaran SPP siswa tiap bulan.',
+      from: 'Bendahara / Kasir SPP',
+      to: 'Orang Tua Siswa & Bagian Keuangan',
+      usage: 'Cek status Lunas atau Belum Lunas per siswa, catat pembayaran masuk, atau lihat bukti kwitansi.'
     },
     '#/finance/salaries': {
-      func: 'Penghitungan slip gaji bulanan GTK: gaji pokok, tunjangan wali kelas/fungsional, jam mengajar, dan potongan.',
-      from: 'Bendahara Gaji',
-      to: 'Seluruh GTK Sekolah',
-      usage: 'Pilih nama pegawai dari dropdown GTK steril, isi komponen tunjangan/potongan, dan cetak rincian slip gaji.'
+      func: 'Penyusunan slip gaji dan honorarium bulanan pegawai beserta tunjangan dan potongannya.',
+      from: 'Bendahara Gaji & Rekap Presensi',
+      to: 'Slip Gaji Tiap GTK',
+      usage: 'Pilih pegawai dan periode, masukkan rincian gaji pokok, tunjangan, serta potongan lalu simpan agar terbaca di Slip Gaji pegawai.'
     },
     '#/finance/proposals': {
-      func: 'Alur pengajuan dan peninjauan proposal permohonan dana kegiatan unit kerja (ACC, Revisi, atau Ditolak).',
-      from: 'Panitia Pelaksana Unit Kerja',
+      func: 'Pengajuan dan persetujuan dana kegiatan dari panitia atau unit kerja sekolah.',
+      from: 'Panitia Kegiatan / Unit Kerja',
       to: 'Waka Keuangan & Kepala Sekolah',
-      usage: 'Unit kerja mengajukan permohonan anggaran kegiatan; Waka Keuangan meninjau kelayakan biaya dan memberi status ACC.'
+      usage: 'Ajukan rincian biaya kegiatan dan lampirannya; bagian keuangan meninjau lalu memberi status Setuju atau Revisi.'
     },
     '#/finance/archives': {
-      func: 'Repositori digital arsip kuitansi, nota kontan, bukti transfer belanja, dan faktur pajak keuangan.',
+      func: 'Penyimpanan foto nota kontan, kwitansi belanja, bukti transfer, dan arsip dokumen keuangan.',
       from: 'Staf Administrasi Keuangan',
-      to: 'Pemeriksa Keuangan & Pengawas Sekolah',
-      usage: 'Unggah foto struk belanja atau bukti transfer bank untuk memvalidasi catatan pengeluaran di BKU.'
+      to: 'Auditor Internal & Pimpinan',
+      usage: 'Unggah foto bukti belanja agar setiap catatan pengeluaran memiliki arsip fisik yang mudah dicari.'
     },
     '#/finance/reports': {
-      func: 'Laporan Pertanggungjawaban (LPJ) keuangan semesteran dan sinkronisasi kas tutup buku tahunan.',
+      func: 'Laporan Pertanggungjawaban (LPJ) keuangan periodik untuk rapat sekolah dan yayasan.',
       from: 'Waka Keuangan',
-      to: 'Kepala Sekolah & Komite Sekolah',
-      usage: 'Generate laporan rekap realisasi penerimaan vs pengeluaran tahun berjalan untuk diajukan ke yayasan.'
-    },
-    '#/facilities/inventory': {
-      func: 'Buku induk inventaris barang sekolah: kode registrasi aset, jumlah unit, ruangan lokasi, dan kondisi fisik.',
-      from: 'Tim Sarpras Sekolah',
-      to: 'Warga Sekolah, Auditor Sarpras, dan Pimpinan',
-      usage: 'Daftarkan barang inventaris baru, pilih lokasi ruangan, catat kondisi fisik (Baik/Rusak), dan simpan.'
-    },
-    '#/facilities/dapodik': {
-      func: 'Data legalitas sarpras Dapodik: dimensi luas ruangan, kapasitas tampung, tahun pembangunan, dan kelayakan ruang.',
-      from: 'Staf Sarpras & Operator Dapodik',
-      to: 'Dapodik Kemdikbud & Arsip Sekolah',
-      usage: 'Perbarui data luas bangunan kelas, laboratorium, perpustakaan, atau toilet sesuai standar teknis Dapodik.'
-    },
-    '#/facilities/maintenance': {
-      func: 'Pelacakan perawatan rutin fasilitas: servis AC, perbaikan sanitasi/toilet, pengecatan dinding, dan kelistrikan.',
-      from: 'Teknisi / Staf Perawatan Sarpras',
-      to: 'Seluruh Pengguna Fasilitas Sekolah',
-      usage: 'Catat laporan fasilitas yang membutuhkan perbaikan, tetapkan teknisi pelaksana, dan perbarui status selesai servis.'
-    },
-    '#/facilities/loans': {
-      func: 'Administrasi peminjaman fasilitas sekolah (aula, proyektor, sound system, kamera) agar jadwal tidak bentrok.',
-      from: 'Pemohon (Guru, Ekskul, Paguyuban)',
-      to: 'Pengelola Fasilitas Sarpras',
-      usage: 'Ajukan tanggal dan barang yang ingin dipinjam; petugas Sarpras menyetujui ketersediaan jadwal pemakaian.'
-    },
-    '#/facilities/disposal': {
-      func: 'Penerbitan berita acara afkir dan penghapusan inventaris aset yang telah rusak berat atau habis masa pakai.',
-      from: 'Waka Sarpras',
-      to: 'Kepala Sekolah & Pengurus Yayasan',
-      usage: 'Pilih barang yang rusak permanen, sertakan alasan penghapusan aset, dan terbitkan berita acara afkir.'
-    },
-    '#/guru/student-attendance': {
-      func: 'Presensi harian murid per rombel kelas: pencatatan kehadiran (Hadir, Sakit, Izin, Alpa) setiap pagi.',
-      from: 'Wali Kelas Rombel',
-      to: 'Orang Tua Murid, Kesiswaan, dan E-Rapor',
-      usage: 'Pilih rombel, centang status kehadiran setiap anak, dan klik Simpan Absensi. Data sakit/izin otomatis tersinkron.'
-    },
-    '#/guru/classes': {
-      func: 'E-Rapor Rombel: pengolahan ledger nilai akhir murid, penguncian nilai rapor, dan pencetakan rapor F4.',
-      from: 'Wali Kelas (Mengagregasi Nilai Mapel & Sikap)',
-      to: 'Wali Murid & Kepala Sekolah',
-      usage: 'Pilih kelas yang dibimbing, periksa capaian nilai seluruh murid, lalu klik Cetak Rapor untuk mencetak format F4 resmi.'
-    },
-    '#/guru/additional': {
-      func: 'Data tambahan E-Rapor: pengisian catatan wali kelas, nilai ekstrakurikuler, dan sinkronisasi prestasi lomba.',
-      from: 'Wali Kelas Rombel',
-      to: 'Lembar Cetak E-Rapor Siswa',
-      usage: 'Pilih anak, tulis catatan perkembangan, atau gunakan tombol sisipkan prestasi dari Kesiswaan, lalu simpan.'
-    },
-    '#/guru/academic': {
-      func: 'Input nilai akademik formatif per Tujuan Pembelajaran (TP) dan nilai asesmen sumatif (STS / SAS).',
-      from: 'Guru Pengampu Mata Pelajaran',
-      to: 'Wali Kelas & Ledger E-Rapor Siswa',
-      usage: 'Pilih rombel dan mata pelajaran Anda, isi skor capaian kompetensi siswa, dan sistem otomatis menghitung rata-rata.'
-    },
-        '#/gtk/salary-slip': {
-      func: 'Rincian resmi penerimaan honorarium dan gaji GTK per bulan berdasarkan kehadiran disiplin cutoff 29 s/d 28.',
-      from: 'Bagian Keuangan & Sistem Presensi Sekolah',
-      to: 'Seluruh Pendidik & Tenaga Kependidikan (GTK)',
-      usage: 'Pilih periode penggajian untuk melihat rincian gaji pokok, tunjangan, dan potongan, lalu klik Cetak Slip Gaji untuk mencetak dokumen.'
-    },
-    '#/gtk/official-travel': {
-      func: 'Pengajuan surat tugas dinas, detail instansi pengundang, armada, dan unggah foto kegiatan serta laporan kegiatan.',
-      from: 'Pegawai GTK Mandiri',
-      to: 'Waka Humas & Personalia (Penetapan Vakasi)',
-      usage: 'Isi formulir perjalanan dinas lengkap dengan waktu keberangkatan/kepulangan dan unggah berkas surat tugas.'
-    },
-    '#/guru/portfolio': {
-      func: 'Portofolio pendidik mandiri: penyimpanan berkas ijazah, sertifikat pendidik, karya inovasi pembelajaran, dan diklat.',
-      from: 'Guru Mandiri',
-      to: 'Guru & Bagian SDM Kepegawaian',
-      usage: 'Unggah berkas dokumen pengembangan keprofesian pribadi Anda secara aman dan terorganisir.'
-    },
-    '#/guru/ummi/koord/mapping': {
-      func: 'Pemetaan kelompok mengaji metode Ummi: mengelompokkan murid per jilid (1-6, Al-Quran, Tajwid) dan guru pengampu.',
-      from: 'Koordinator Ummi',
-      to: 'Guru Ummi & Murid',
-      usage: 'Tentukan guru pembina halaqah dan masukkan daftar murid berdasarkan capaian jilid kemampuan membacanya.'
-    },
-    '#/guru/ummi/progress': {
-      func: 'Jurnal harian mengaji murid: mencatat capaian jilid, halaman, kelancaran bacaan, dan catatan tajwid/makhroj.',
-      from: 'Guru Ummi Halaqah',
-      to: 'Murid, Koordinator Ummi, dan Orang Tua',
-      usage: 'Pilih nama murid pada sesi mengaji hari ini, catat jilid dan nomor halaman bacaan, lalu klik Simpan Progres.'
-    },
-    '#/guru/ummi/tahfidz': {
-      func: 'Pencatatan setoran hafalan Al-Quran murid (Juz 30 s/d Juz 1) beserta status kelancaran mutqin.',
-      from: 'Guru Pembimbing Tahfidz',
-      to: 'Murid, Koordinator, dan Orang Tua',
-      usage: 'Pilih surah dan rentang ayat yang disetorkan murid, beri predikat kelancaran, dan simpan catatan hafalan.'
-    },
-    '#/guru/ummi/tasmi': {
-      func: 'Penilaian majelis tasmi terbuka: menguji hafalan sekali duduk di hadapan dewan penguji resmi.',
-      from: 'Guru Penguji Tasmi',
-      to: 'Koordinator Ummi & Rapor Tahfidz Murid',
-      usage: 'Penguji menilai aspek kelancaran, fashohah, dan makharijul huruf selama majelis tasmi berlangsung.'
-    },
-    '#/guru/ekstra/syllabus': {
-      func: 'Penyusunan target kurikulum dan program latihan mingguan cabang ekstrakurikuler selama satu semester.',
-      from: 'Pembina Cabang Ekstrakurikuler',
-      to: 'Kesiswaan & Murid Peserta Ekskul',
-      usage: 'Input materi pembinaan per pertemuan mingguan untuk panduan latihan fisik, seni, atau sains.'
-    },
-    '#/guru/ekstra/attendance': {
-      func: 'Presensi kehadiran murid peserta ekstrakurikuler pada setiap sesi latihan mingguan.',
-      from: 'Pembina Ekstrakurikuler',
-      to: 'Kesiswaan & Orang Tua Murid',
-      usage: 'Buka form absensi pada hari latihan, centang murid yang hadir, sakit, atau berhalangan.'
-    },
-    '#/guru/extracurriculars': {
-      func: 'Penilaian predikat rapor ekstrakurikuler (Sangat Baik / Baik / Cukup) beserta deskripsi bakat murid.',
-      from: 'Pembina Ekstrakurikuler',
-      to: 'Wali Kelas & Cetak E-Rapor Murid',
-      usage: 'Berikan predikat nilai dan kalimat deskripsi capaian bakat murid untuk otomatis dicetak di lembar E-Rapor.'
-    },
-    '#/guru/ekstra/talents': {
-      func: 'Pemetaan bibit murid berbakat untuk pembinaan intensif dan seleksi delegasi perlombaan resmi (O2SN, FLS2N).',
-      from: 'Pembina Ekstrakurikuler',
-      to: 'Waka Kesiswaan',
-      usage: 'Catat siswa dengan keahlian menonjol di bidangnya agar diprioritaskan saat ada undangan kejuaraan.'
-    },
-    '#/prasd/dashboard': {
-      func: 'Portal orientasi terpadu calon siswa baru (Pra SD): pengumuman sekolah, jadwal observasi ramah anak, rincian biaya pendaftaran, dan administrasi.',
-      from: 'Panitia SPMB & Waka Kesiswaan SD Musada',
-      to: 'Calon Siswa & Orang Tua / Wali Murid Baru',
-      usage: 'Pantau tahapan observasi ramah anak, cek kelengkapan berkas pendaftaran, dan manfaatkan tombol Konsultasi Kesiswaan untuk info lebih lanjut.'
-    },
-    '#/prasd/report-card': {
-      func: 'Pengenalan lembar rapor digital resmi Kurikulum Merdeka format F4, evaluasi karakter Islami, dan BTQ Ummi.',
-      from: 'Wali Kelas & Guru Pembimbing',
-      to: 'Orang Tua / Calon Siswa Baru (Pengenalan)',
-      usage: 'Kenali format capaian kompetensi dan penilaian pembelajaran yang akan digunakan saat ananda aktif belajar di kelas.'
-    },
-    '#/prasd/leaves': {
-      func: 'Pengenalan fitur pengajuan perizinan sakit dan keperluan keluarga online tanpa surat manual.',
-      from: 'Orang Tua / Wali Murid Mandiri',
-      to: 'Wali Kelas & Bagian Kesiswaan',
-      usage: 'Pelajari alur pengajuan izin online yang siap digunakan saat ananda telah resmi aktif belajar di kelas.'
-    },
-    '#/prasd/bills': {
-      func: 'Monitoring transparansi pembiayaan sekolah, status biaya formulir SPMB, dan administrasi masuk.',
-      from: 'Bendahara & Tim Keuangan Sekolah',
-      to: 'Calon Siswa & Orang Tua / Wali Murid',
-      usage: 'Cek status pelunasan formulir pendaftaran dan pantau informasi rincian seragam serta daftar ulang.'
-    },
-    '#/ortu/dashboard': {
-      func: 'Portal terpadu orang tua: pantau kehadiran anak setiap pagi, progres mengaji Ummi/Tahfidz, catatan guru, dan rapor.',
-      from: 'Wali Kelas & Guru Al-Quran',
-      to: 'Orang Tua / Wali Murid',
-      usage: 'Lihat ringkasan aktivitas ananda hari ini, ajukan permohonan izin jika sakit, dan cek tagihan SPP online.'
-    },
-    '#/curriculum': {
-      func: 'Dashboard eksekutif pemantauan operasional akademik & kurikulum sekolah (kalender akademik, kelengkapan modul ajar, dan rekapitulasi KBM).',
-      from: 'Dewan Guru & Staf Kurikulum (Modul Ajar, Nilai, Presensi)',
-      to: 'Waka Kurikulum & Kepala Sekolah',
-      usage: 'Pantau persentase kelengkapan perangkat ajar guru dan distribusi jadwal mengajar untuk evaluasi mutu pembelajaran.'
-    },
-    '#/student-affairs': {
-      func: 'Panel kontrol monitoring kesiswaan terpadu (kedisiplinan, prestasi murid, rekapitulasi perizinan/sakit, dan status SPMB/PPDB).',
-      from: 'Wali Kelas, Guru BK, Panitia SPMB, dan Pembina Prestasi',
-      to: 'Waka Kesiswaan & Kepala Sekolah',
-      usage: 'Tinjau tren kedisiplinan murid, pantau rekapitulasi perizinan harian, dan pantau progres pendaftaran murid baru.'
-    },
-    '#/finance': {
-      func: 'Ikhtisar neraca keuangan sekolah (realisasi RKAS, arus kas masuk/keluar, penerimaan SPP/infak, dan serapan dana BOS).',
-      from: 'Bendahara Sekolah & Petugas Kasir SPP',
-      to: 'Waka Keuangan & Kepala Sekolah',
-      usage: 'Cek saldo kas tunai/bank terkini, grafik penerimaan harian, dan bandingkan serapan pos anggaran terhadap pagu RKAS.'
-    },
-    '#/personnel': {
-      func: 'Pusat informasi manajemen SDM dan kehumasan (rekapitulasi absensi GTK hari ini, status kinerja guru, aduan publik, dan agenda sekolah).',
-      from: 'Staf Humas, Presensi GTK, dan Sistem Pengaduan',
-      to: 'Waka Humas & Personalia serta Kepala Sekolah',
-      usage: 'Pantau persentase kehadiran GTK pagi ini, periksa aduan wali murid yang butuh respons, dan cek agenda kegiatan sekolah terdekat.'
-    },
-    '#/facilities': {
-      func: 'Pusat kendali aset fisik dan fasilitas sarana prasarana (kondisi ruang kelas, status barang inventaris, tiket perbaikan, dan kebersihan).',
-      from: 'Staf Sarpras & Teknisi Pemeliharaan',
-      to: 'Waka Sarpras & Kepala Sekolah',
-      usage: 'Pantau rasio aset layak pakai, tindak lanjuti laporan kerusakan fasilitas gedung, dan rencanakan pengadaan baru.'
-    },
-    '#/kepsek/reports': {
-      func: 'Monitoring berkala catatan wali kelas, tren presensi murid per rombel, dan progres penerbitan E-Rapor antar jenjang.',
-      from: 'Wali Kelas & Tim Kurikulum',
-      to: 'Kepala Sekolah',
-      usage: 'Pilih tingkat kelas atau rombel untuk melihat daya serap kurikulum, rata-rata ketidakhadiran, dan ringkasan catatan wali kelas.'
-    },
-    '#/guru/observations': {
-      func: 'Dokumentasi catatan observasi proses pembelajaran di kelas dan masukan konstruktif peningkatan metode pengajaran.',
-      from: 'Kepala Sekolah / Guru Senior (Supervisor)',
-      to: 'Guru yang Diobservasi & Arsip Mutu Kurikulum',
-      usage: 'Tinjau catatan rekomendasi dari supervisor, pelajari poin perbaikan metode ajar, dan unggah tindak lanjut perbaikan.'
-    },
-    '#/guru/english/classes': {
-      func: 'Pengelolaan kelompok belajar kemampuan bahasa Inggris murid berdasarkan tingkat kecakapan (Beginner, Intermediate, Advanced).',
-      from: 'Koordinator / Tim English Lab',
-      to: 'Guru Mapel B. Inggris & Siswa',
-      usage: 'Pilih kelompok kelas bahasa untuk melihat daftar murid aktif, jadwal praktikum lab, dan modul speaking mingguan.'
-    },
-    '#/guru/english/progress': {
-      func: 'Pencatatan capaian kompetensi lisan (Vocabulary, Pronunciation, Fluency, Grammar) murid dalam program English Lab.',
-      from: 'Guru Pembina English Lab',
-      to: 'Koordinator Bahasa, Wali Kelas, & Orang Tua',
-      usage: 'Pilih nama murid, tentukan topik dialog speaking hari ini, lalu berikan skor kriteria dan feedback langsung.'
-    },
-    '#/guru/ummi/classes': {
-      func: 'Daftar murid bimbingan Al-Qur\'an metode Ummi yang diampu langsung oleh guru pengajar (Jilid 1-6, Al-Qur\'an, Ghorib, Tajwid).',
-      from: 'Koordinator Ummi (Plotting Rombel)',
-      to: 'Guru Ummi yang Bertugas',
-      usage: 'Klik rombel halaqah Anda untuk melihat daftar murid, rekap jilid terakhir, dan memulai pencatatan tilawah harian.'
-    },
-    '#/guru/ummi/koord/exams': {
-      func: 'Manajemen pendaftaran, penjadwalan, dan verifikasi kelayakan murid untuk mengikuti munaqosyah jilid dan munaqosyah akhir Ummi.',
-      from: 'Usulan Guru Ummi Halaqah',
-      to: 'Koordinator Ummi & Tim Penguji',
-      usage: 'Tinjau murid yang diajukan naik jilid, tentukan tanggal ujian dan penguji resmi, lalu input hasil kelulusan.'
-    },
-    '#/guru/ummi/koord/tasmi': {
-      func: 'Penjadwalan majelis simaan Al-Qur\'an sekali duduk (1 Juz, 3 Juz, 5 Juz) serta penetapan ustadz/ustadzah penguji tasmi.',
-      from: 'Koordinator Tahfidz / Ummi',
-      to: 'Penguji Tasmi & Murid Penghafal',
-      usage: 'Jadwalkan majelis tasmi, tentukan target juz yang disimak, tunjuk guru penyimak, dan cetak sertifikat syahadah setelah lulus.'
-    },
-    '#/facilities/electronics': {
-      func: 'Registrasi dan kontrol perawatan perangkat elektronik sekolah (AC, proyektor LCD, printer, audio speaker, dan PC lab).',
-      from: 'Teknisi Sarpras & Tim IT',
-      to: 'Waka Sarpras & Pengguna Ruang',
-      usage: 'Catat nomor seri barang, jadwal servis berkala, dan status fungsi (Normal / Perlu Servis / Rusak Berat).'
-    },
-    '#/facilities/planning': {
-      func: 'Perencanaan kebutuhan fasilitas sekolah jangka pendek dan menengah berdasarkan usulan unit kerja dan rombel baru.',
-      from: 'Unit Kerja Sekolah & Tim Sarpras',
-      to: 'Waka Sarpras, Kepala Sekolah, & Bendahara RKAS',
-      usage: 'Input usulan pengadaan sarana/prasarana, sertakan estimasi urgensi (Tinggi/Sedang/Rendah) dan prakiraan anggaran.'
-    },
-    '#/facilities/rkas': {
-      func: 'Sinkronisasi daftar belanja barang modal sarpras yang telah disetujui masuk ke dalam Rencana Kerja & Anggaran Sekolah.',
-      from: 'Waka Sarpras',
-      to: 'Bendahara Keuangan (Sinkron ke modul RKAS Keuangan)',
-      usage: 'Tinjau pos belanja inventaris yang disetujui, pastikan spesifikasi barang dan volume sesuai alokasi plafon kas.'
-    },
-    '#/facilities/safety': {
-      func: 'Checklist inspeksi berkala keamanan lingkungan fisik sekolah (APAR, instalasi kabel listrik, pagar pengaman, CCTV, dan sanitasi).',
-      from: 'Petugas Keamanan & Staf K3 Sarpras',
-      to: 'Waka Sarpras & Kepala Sekolah',
-      usage: 'Lakukan inspeksi berkala per zona gedung, centang kondisi keamanan, dan laporkan potensi bahaya untuk segera ditangani.'
+      to: 'Kepala Sekolah, Komite & Yayasan',
+      usage: 'Pilih periode laporan untuk melihat rangkuman pemasukan vs belanja dan mencetak dokumen LPJ.'
     },
     '#/finance/transparency': {
-      func: 'Papan informasi akuntabilitas dan publikasi realisasi penerimaan serta penggunaan dana sekolah (BOS, Komite, Infaq) kepada publik/wali murid.',
+      func: 'Ringkasan penerimaan dan penggunaan dana sekolah (BOS, Komite, Infaq) secara terbuka bagi wali murid.',
       from: 'Bendahara Sekolah',
-      to: 'Wali Murid, Komite Sekolah, & Publik',
-      usage: 'Terbitkan laporan infografis realisasi kas semesteran agar orang tua murid dapat melihat amanah dana secara transparan.'
+      to: 'Orang Tua Siswa, Komite & Publik',
+      usage: 'Pilih periode semester untuk menampilkan ringkasan realisasi dana sekolah secara transparan.'
     },
-    '#/tendik/performance': {
-      func: 'Pengisian dan rekapitulasi Sasaran Kinerja Pegawai (SKP) harian/bulanan tenaga kependidikan (TU, Kebersihan, Keamanan, Operator).',
-      from: 'Tendik Mandiri',
-      to: 'Kepala Tata Usaha & Waka Personalia',
-      usage: 'Isi uraian tugas harian yang diselesaikan, jumlah berkas/layanan yang diproses, dan ajukan verifikasi kepada atasan.'
+    '#/guru/student-attendance': {
+      func: 'Absensi kehadiran siswa di kelas setiap pagi (Hadir, Sakit, Izin, atau Alpa).',
+      from: 'Wali Kelas',
+      to: 'Orang Tua, Kesiswaan & Rapor Siswa',
+      usage: 'Pilih tanggal dan kelas Anda, ubah status siswa yang tidak masuk menjadi S/I/A, lalu klik Simpan Absensi.'
     },
-    '#/tendik/portfolio': {
-      func: 'Penyimpanan arsip bukti fisik keterampilan kerja, sertifikat diklat kependidikan, SK kepanitiaan, dan inovasi layanan administrasi.',
-      from: 'Tendik Mandiri',
-      to: 'Arsip Kepegawaian & Verifikator SDM',
-      usage: 'Unggah sertifikat pelatihan administrasi atau piagam penghargaan kerja sebagai portofolio kepegawaian.'
+    '#/guru/classes': {
+      func: 'Pusat kerja kelas untuk mengisi nilai mata pelajaran, menilai sikap karakter, catatan wali kelas, dan mencetak rapor.',
+      from: 'Guru Mapel & Wali Kelas',
+      to: 'Orang Tua Siswa & Kepala Sekolah',
+      usage: 'Pada kartu kelas Anda, pilih tombol Nilai Mapel, Karakter, Catatan Rapor, atau Cetak Rapor sesuai tugas Anda.'
     },
-    '#/komite/activities': {
-      func: 'Dokumentasi program kerja bersama antara komite, paguyuban kelas, dan sekolah (Parenting, Class Meeting, Bakti Sosial).',
-      from: 'Pengurus Komite & Paguyuban Kelas',
-      to: 'Seluruh Wali Murid & Pimpinan Sekolah',
-      usage: 'Input agenda kegiatan orang tua murid, unggah dokumentasi foto/laporan ringkas kegiatan paguyuban.'
+    '#/guru/academic': {
+      func: 'Pengisian nilai harian, STS, SAS/SAT, dan deskripsi capaian mata pelajaran siswa.',
+      from: 'Guru Pengampu Mata Pelajaran',
+      to: 'Wali Kelas, Leger & E-Rapor',
+      usage: 'Pilih kelas dan mata pelajaran yang Anda ajar, isi nilai siswa lalu simpan. Wali kelas dapat meninjau hasilnya.'
     },
-    '#/komite/finance-komite': {
-      func: 'Pencatatan kas mandiri komite sekolah (iuran sukarela, bantuan sarana belajar, dana santunan) terpisah dari rekening resmi sekolah.',
-      from: 'Bendahara Komite Sekolah',
-      to: 'Pengurus Komite & Anggota Wali Murid',
-      usage: 'Catat pemasukan kas komite dan penyaluran dana untuk kegiatan penunjang murid, lalu cetak laporan periodik.'
+    '#/guru/additional': {
+      func: 'Pengisian catatan perkembangan siswa oleh wali kelas dan penyisipan data prestasi untuk lembar rapor.',
+      from: 'Wali Kelas & Data Prestasi Kesiswaan',
+      to: 'Cetakan Rapor Resmi Siswa',
+      usage: 'Pilih siswa binaan Anda, tulis catatan motivasi rapor, lalu klik Sisipkan Prestasi bila anak memiliki piagam lomba.'
     },
-    '#/komite/finance-paguyuban': {
-      func: 'Pembukuan kas internal paguyuban per rombel kelas (dana hias kelas, bingkisan wali kelas, konsumsi kegiatan murid).',
-      from: 'Bendahara Paguyuban Kelas',
-      to: 'Orang Tua Murid Rombel Terkait',
-      usage: 'Pilih kelas binaan, catat iuran kas paguyuban dan pengeluaran kelas secara terbuka agar dapat ditinjau oleh sesama wali murid.'
+    '#/guru/assess/:id': {
+      func: 'Lembar penilaian sikap dan karakter siswa di kelas binaan.',
+      from: 'Wali Kelas',
+      to: 'E-Rapor Karakter Siswa',
+      usage: 'Pilih predikat tiap butir sikap sesuai pengamatan harian siswa lalu simpan.'
     },
-    '#/it-admin/sync': {
-      func: 'Pemetaan dan sinkronisasi data profil murid, rombel, dan guru dengan format ekspor/impor Dapodik & EMIS Kemenag.',
-      from: 'Operator Data Sekolah',
-      to: 'Pusat Data Kemendikbudristek & Kemenag',
-      usage: 'Periksa kelengkapan NISN/NUPTK warga sekolah, lalu jalankan sinkronisasi atau ekspor berkas data master Dapodik/EMIS.'
+    '#/guru/observe/:id': {
+      func: 'Catatan pengamatan harian sikap dan pembiasaan siswa di kelas.',
+      from: 'Wali Kelas',
+      to: 'Rekam Pembinaan & Rapor',
+      usage: 'Catat perilaku menonjol atau hal yang perlu dibimbing dari siswa selama kegiatan kelas.'
     },
-    '#/it-admin/backup': {
-      func: 'Pencadangan data berkala ke penyimpanan komputer atau server cadangan untuk mengamankan data sekolah.',
-      from: 'Tim Administrator IT',
-      to: 'Keamanan & Keberlanjutan Data Sekolah',
-      usage: 'Klik Buat Cadangan Baru untuk mengunduh snapshot data JSON terkini, atau pilih berkas cadangan untuk pemulihan darurat.'
+    '#/guru/observations': {
+      func: 'Melihat catatan hasil supervisi dan masukan kunjungan kelas dari Kepala Sekolah atau Tim Kurikulum.',
+      from: 'Kepala Sekolah & Waka Kurikulum',
+      to: 'Guru Terkait',
+      usage: 'Baca saran perbaikan pembelajaran dari pengamat sebagai bahan evaluasi mengajar berikutnya.'
     },
-    '#/it-admin/logs': {
-      func: 'Rekam jejak seluruh mutasi penting (perubahan nilai rapor, pencairan uang kas, reset password, dan riwayat login gagal).',
-      from: 'Sistem Logging Otomatis',
-      to: 'Auditor IT & Kepala Sekolah',
-      usage: 'Filter aktivitas berdasarkan tanggal atau nama staf untuk melacak siapa yang melakukan aksi tertentu pada sistem.'
+    '#/guru/kpi': {
+      func: 'Memantau skor kedisiplinan dan kinerja pribadi secara langsung (kehadiran, ketepatan waktu, pembinaan).',
+      from: 'Presensi Harian & Penilaian Personalia',
+      to: 'Pegawai Terkait & Personalia',
+      usage: 'Pilih periode tahun ajaran atau lihat ringkasan skor real-time untuk menjaga kedisiplinan tetap di Grade A.'
     },
-    '#/it-admin/dashboard': {
-      func: 'Pusat telemetri operasional teknologi: monitoring lalu lintas API, kuota penyimpanan server, dan status geofence sekolah.',
-      from: 'Telemetri Sistem Realtime',
-      to: 'Tim IT & Administrator',
-      usage: 'Pantau grafik kesehatan server, status latensi Firebase, dan kuota penyimpanan berkas server.'
+    '#/guru/portfolio': {
+      func: 'Menyimpan portofolio pribadi guru: ijazah, sertifikat diklat, workshop, dan karya pembelajaran.',
+      from: 'Guru Mandiri',
+      to: 'Arsip SDM & Waka Personalia',
+      usage: 'Klik Tambah untuk mengunggah sertifikat pelatihan atau piagam kompetensi Anda.'
+    },
+    '#/gtk/salary-slip': {
+      func: 'Melihat dan mencetak slip gaji bulanan pribadi lengkap dengan rincian kehadiran, tunjangan, dan potongan.',
+      from: 'Bagian Keuangan & Rekap Presensi',
+      to: 'Guru & Karyawan Terkait',
+      usage: 'Periksa rincian honor dan hari hadir pada periode berjalan, lalu tekan Cetak Slip Gaji jika ingin menyimpannya.'
     },
     '#/gtk/official-travel': {
-      func: 'Pengajuan dan pencatatan riwayat perjalanan dinas / tugas luar mandiri oleh GTK (lembaga pengundang, tujuan, surat tugas bertanda tangan, dan foto kegiatan).',
-      from: 'GTK yang Bertugas (Mandiri)',
-      to: 'Waka Humas & Personalia serta Bendahara Keuangan',
-      usage: 'Klik tombol Ajukan Tugas Dinas, lengkapi data instansi, tema, waktu, kendaraan, unggah surat tugas dinas bertanda tangan dan foto kegiatan di lokasi.'
+      func: 'Pengajuan surat tugas luar sekolah/perjalanan dinas beserta foto kegiatan untuk pencatatan hadir dan vakasi.',
+      from: 'Pegawai yang Bertugas',
+      to: 'Humas Personalia & Bagian Keuangan',
+      usage: 'Klik Tambah, isi nama acara, lokasi, jam berangkat-pulang, serta unggah surat tugas dan foto kegiatan.'
     },
     '#/humas/official-travel': {
-      func: 'Verifikasi tugas dinas GTK, peninjauan kelengkapan bukti surat tugas dan foto kegiatan, serta penetapan nominal vakasi GTK.',
-      from: 'Waka / Staf Humas Personalia',
-      to: 'GTK Pelaksana & Bagian Keuangan',
-      usage: 'Tinjau bukti berkas surat tugas dan foto kegiatan GTK, klik Verifikasi / Revisi dan tetapkan besaran nominal vakasi yang berhak diterima.'
+      func: 'Pemeriksaan laporan perjalanan dinas pegawai, kelengkapan foto/surat tugas, dan penetapan nominal vakasi.',
+      from: 'Pegawai yang Bertugas Dinas',
+      to: 'Bagian Keuangan & Rekap Kehadiran',
+      usage: 'Periksa surat tugas dan foto lokasi kegiatan, ubah status menjadi Disetujui, lalu isikan nominal vakasi bila ada.'
+    },
+    '#/guru/ummi/koord/mapping': {
+      func: 'Mengelompokkan santri ke rombel mengaji Ummi berdasarkan jilid serta menetapkan guru pengampu dan ruang belajarnya.',
+      from: 'Koordinator Ummi',
+      to: 'Guru Ummi & Daftar Santri',
+      usage: 'Atur nama guru pengampu, jilid, tempat belajar, dan pindahkan santri ke kelompok yang sesuai.'
+    },
+    '#/guru/ummi/classes': {
+      func: 'Daftar kelompok mengaji Ummi yang Anda ajar beserta tombol cepat ubah tempat belajar dan koreksi jilid.',
+      from: 'Koordinator Ummi & Guru Ummi',
+      to: 'Jurnal Harian & Rapor BTQ',
+      usage: 'Buka kelompok halaqah Anda; Anda juga bisa mengganti tempat belajar sendiri atau klik ikon pensil untuk koreksi jilid santri yang kurang tepat.'
+    },
+    '#/guru/ummi/progress': {
+      func: 'Mencatat jurnal mengaji harian santri (jilid, halaman, nilai harian, catatan bacaan) atau mengajukan tes naik jilid.',
+      from: 'Guru Ummi Halaqah',
+      to: 'Koordinator Ummi, Rapor BTQ & Orang Tua',
+      usage: 'Pilih tanggal dan kelompok, isi halaman serta skor harian santri lalu simpan. Klik ikon pensil bila jilid santri perlu dikoreksi, atau Ajukan Tes saat siap naik jilid.'
+    },
+    '#/guru/ummi/rapor': {
+      func: 'Pengisian nilai rapor BTQ Ummi (PH, STS, SAS/SAT) dan capaian kompetensi mengaji setiap semester.',
+      from: 'Jurnal Harian Ummi & Guru Pengampu',
+      to: 'Wali Kelas, Leger & Rapor Resmi',
+      usage: 'Pilih kelompok Ummi Anda, klik Tarik Rata-rata Jurnal ke PH bila ingin otomatis dari jurnal, lengkapi STS dan SAS/SAT, lalu simpan.'
+    },
+    '#/guru/ummi/tahfidz': {
+      func: 'Mencatat setoran hafalan Al-Qur\'an harian santri (surah, ayat, kelancaran) dan persiapan tasmi\'.',
+      from: 'Guru Pembimbing Tahfidz / Ummi',
+      to: 'Koordinator Ummi & Orang Tua',
+      usage: 'Pilih santri, catat jenis setoran (Ziyadah/Muraja\'ah/Persiapan Tasmi\'), nama surah dan ayatnya, lalu simpan.'
+    },
+    '#/guru/ummi/tasmi': {
+      func: 'Penilaian ujian hafalan sekali duduk (Tasmi\') oleh guru penguji yang ditugaskan.',
+      from: 'Guru Penguji Tasmi\'',
+      to: 'Koordinator Ummi & Catatan Rapor Tahfidz',
+      usage: 'Pilih jadwal santri yang diuji, masukkan nilai kelancaran, tajwid, dan fashohah lalu simpan hasil ujian.'
+    },
+    '#/guru/ummi/koord/exams': {
+      func: 'Meninjau usulan santri naik jilid dari guru halaqah, menjadwalkan tanggal munaqosyah, dan menetapkan kelulusannya.',
+      from: 'Pengajuan Guru Ummi Halaqah',
+      to: 'Guru Penguji, Guru Ummi & Jilid Santri',
+      usage: 'Lihat daftar pengajuan naik jilid, jadwalkan penguji dan tanggalnya, lalu input nilai hasil ujian hingga santri otomatis naik jilid.'
+    },
+    '#/guru/ummi/koord/tasmi': {
+      func: 'Menjadwalkan sidang Tasmi\' Al-Qur\'an (1/4 juz, 1/2 juz, 1 juz, 3 juz) serta menunjuk ustadz/ustadzah penyimaknya.',
+      from: 'Koordinator Ummi / Tahfidz',
+      to: 'Guru Penguji & Santri Peserta',
+      usage: 'Buat jadwal ujian tasmi\', pilih santri, target juz, tanggal, dan guru pengujinya.'
+    },
+    '#/guru/ekstra/syllabus': {
+      func: 'Menyusun rencana materi latihan mingguan ekstrakurikuler selama satu semester.',
+      from: 'Pembina Ekstrakurikuler',
+      to: 'Waka Kesiswaan & Kegiatan Ekskul',
+      usage: 'Isi daftar materi latihan tiap pertemuan dan target keterampilan siswa.'
+    },
+    '#/guru/ekstra/attendance': {
+      func: 'Mencatat kehadiran siswa peserta ekstrakurikuler pada setiap pertemuan latihan.',
+      from: 'Pembina Ekstrakurikuler',
+      to: 'Waka Kesiswaan & Orang Tua',
+      usage: 'Pilih cabang ekskul dan tanggal latihan, lalu tandai siswa yang hadir, izin, sakit, atau alpa.'
+    },
+    '#/guru/extracurriculars': {
+      func: 'Memberikan predikat nilai dan catatan kemampuan siswa untuk dicetak di rapor ekstrakurikuler.',
+      from: 'Pembina Ekstrakurikuler',
+      to: 'Wali Kelas & Rapor Siswa',
+      usage: 'Pilih ekstrakurikuler yang Anda bina, beri predikat (A/B/C/D) dan deskripsi singkat tiap siswa, lalu simpan.'
+    },
+    '#/guru/ekstra/talents': {
+      func: 'Mencatat siswa yang berbakat menonjol di ekstrakurikuler untuk pembinaan dan persiapan lomba.',
+      from: 'Pembina Ekstrakurikuler',
+      to: 'Waka Kesiswaan & Pembina Lomba',
+      usage: 'Tambahkan nama siswa berpotensi unggul beserta bidang keahliannya agar mudah dipanggil saat ada kejuaraan.'
+    },
+    '#/guru/english/classes': {
+      func: 'Mengelola kelompok belajar English Lab sesuai tingkat kemampuan berbicara siswa.',
+      from: 'Tim English Lab',
+      to: 'Guru Pengajar & Siswa',
+      usage: 'Pilih kelompok kelas English Lab untuk melihat daftar siswa dan jadwal praktiknya.'
+    },
+    '#/guru/english/progress': {
+      func: 'Mencatat kemajuan kemampuan berbicara bahasa Inggris siswa (kosakata, pelafalan, kelancaran).',
+      from: 'Guru Pengampu English Lab',
+      to: 'Koordinator Bahasa & Orang Tua',
+      usage: 'Pilih siswa dan topik dialog hari ini, isi skor tiap aspek speaking, lalu simpan.'
+    },
+    '#/facilities': {
+      func: 'Ringkasan kondisi fasilitas dan barang sekolah: jumlah aset baik, barang perlu perbaikan, dan pinjaman ruang/alat.',
+      from: 'Staf Sarpras & Laporan Kerusakan',
+      to: 'Waka Sarpras & Kepala Sekolah',
+      usage: 'Pantau jumlah aset rusak atau jadwal perbaikan yang perlu segera ditangani.'
+    },
+    '#/facilities/inventory': {
+      func: 'Daftar barang inventaris sekolah lengkap dengan kode barang, lokasi ruangan, jumlah, dan kondisinya.',
+      from: 'Tim Sarpras',
+      to: 'Arsip Aset Sekolah & Pimpinan',
+      usage: 'Catat barang baru atau perbarui kondisi barang yang ada agar inventaris ruangan selalu akurat.'
+    },
+    '#/facilities/electronics': {
+      func: 'Daftar khusus perangkat elektronik sekolah (AC, proyektor, printer, komputer, audio) beserta jadwal servisnya.',
+      from: 'Staf Sarpras & Tim IT',
+      to: 'Waka Sarpras & Pengguna Ruangan',
+      usage: 'Catat nomor seri perangkat dan jadwal perawatan rutin agar alat tetap terawat.'
+    },
+    '#/facilities/dapodik': {
+      func: 'Data ruang dan bangunan sekolah sesuai ukuran fisik untuk kebutuhan pelaporan Dapodik.',
+      from: 'Tim Sarpras & Operator',
+      to: 'Operator Dapodik Sekolah',
+      usage: 'Perbarui ukuran panjang, lebar, daya tampung, dan kondisi tiap ruang kelas atau fasilitas.'
+    },
+    '#/facilities/maintenance': {
+      func: 'Catatan laporan kerusakan dan pemeliharaan gedung, sanitasi, listrik, atau AC.',
+      from: 'Pelapor / Teknisi Sarpras',
+      to: 'Waka Sarpras & Pengguna Fasilitas',
+      usage: 'Catat bagian yang perlu diperbaiki, tugaskan teknisi, dan ubah status menjadi Selesai bila sudah beres.'
+    },
+    '#/facilities/loans': {
+      func: 'Peminjaman ruang dan peralatan sekolah (aula, proyektor, pengeras suara, kamera) agar jadwal pemakaian tertib.',
+      from: 'Guru / Panitia Peminjam',
+      to: 'Bagian Sarpras',
+      usage: 'Ajukan nama barang dan tanggal pemakaian; petugas Sarpras menyetujui jika alat tersedia.'
+    },
+    '#/facilities/planning': {
+      func: 'Usulan pengadaan sarana dan prasarana baru berdasarkan kebutuhan kelas atau unit kerja.',
+      from: 'Unit Kerja & Tim Sarpras',
+      to: 'Waka Sarpras, Keuangan & Kepala Sekolah',
+      usage: 'Ajukan nama barang yang dibutuhkan, perkiraan harga, dan tingkat urgensinya.'
+    },
+    '#/facilities/rkas': {
+      func: 'Daftar rencana belanja sarana prasarana yang diajukan masuk ke anggaran sekolah (RKAS).',
+      from: 'Waka Sarpras',
+      to: 'Waka Keuangan & Bendahara',
+      usage: 'Pastikan rincian jumlah dan harga perkiraan pengadaan sudah sesuai sebelum diteruskan ke RKAS Keuangan.'
+    },
+    '#/facilities/safety': {
+      func: 'Pemeriksaan rutin keamanan gedung dan lingkungan (APAR, instalasi listrik, pagar, CCTV, dan sanitasi).',
+      from: 'Petugas Keamanan & Sarpras',
+      to: 'Waka Sarpras & Kepala Sekolah',
+      usage: 'Isi checklist pemeriksaan berkala tiap zona gedung dan segera laporkan jika ada temuan berbahaya.'
+    },
+    '#/facilities/disposal': {
+      func: 'Berita acara penghapusan barang inventaris yang sudah rusak berat atau tidak layak pakai.',
+      from: 'Waka Sarpras',
+      to: 'Kepala Sekolah & Yayasan',
+      usage: 'Pilih aset yang rusak permanen, tulis alasannya, lalu simpan berita acara penghapusan.'
+    },
+    '#/kepsek/reports': {
+      func: 'Pantauan laporan seluruh kelas: perkembangan nilai rapor, absensi siswa, dan catatan wali kelas.',
+      from: 'Wali Kelas & Tim Kurikulum',
+      to: 'Kepala Sekolah',
+      usage: 'Pilih kelas untuk melihat progres pengisian rapor atau meninjau kehadiran siswa di tiap rombel.'
+    },
+    '#/curriculum': {
+      func: 'Ringkasan kegiatan akademik sekolah: kelengkapan perangkat ajar, jadwal kelas, dan kemajuan nilai rapor.',
+      from: 'Guru, Piket & Staf Kurikulum',
+      to: 'Waka Kurikulum & Kepala Sekolah',
+      usage: 'Pantau perangkat ajar yang menunggu pemeriksaan dan progres nilai rapor seluruh jenjang.'
+    },
+    '#/student-affairs': {
+      func: 'Ringkasan kesiswaan: daftar izin siswa hari ini, pendaftar murid baru, catatan disiplin, dan prestasi lomba.',
+      from: 'Wali Kelas, Guru Piket & Panitia SPMB',
+      to: 'Waka Kesiswaan & Kepala Sekolah',
+      usage: 'Cek jumlah pendaftar baru, permohonan izin yang perlu disetujui, serta rekap pembinaan siswa.'
+    },
+    '#/finance': {
+      func: 'Ringkasan kondisi keuangan sekolah: saldo kas terkini, serapan anggaran RKAS, dan tagihan SPP.',
+      from: 'Bendahara & Kasir SPP',
+      to: 'Waka Keuangan & Kepala Sekolah',
+      usage: 'Pantau kas masuk-keluar terbaru dan buka menu pengajuan dana yang menunggu persetujuan.'
+    },
+    '#/personnel': {
+      func: 'Pusat pengaturan kepegawaian: jumlah pegawai hadir hari ini, jadwal jam kerja GTK & Ummi, hari libur/pengecualian, titik lokasi presensi, dan tanggal cutoff.',
+      from: 'Presensi Harian & Pengaturan Personalia',
+      to: 'Waka Personalia & Kepala Sekolah',
+      usage: 'Atur jam kerja mingguan (hanya berlaku mulai hari ini), tambah Kalender Pengecualian untuk libur/pekan ujian/pembinaan, atau ubah radius lokasi & tanggal cutoff.'
+    },
+    '#/prasd/dashboard': {
+      func: 'Beranda calon siswa baru (Pra SD): pengumuman sekolah, jadwal observasi, dan panduan persiapan masuk kelas 1.',
+      from: 'Panitia SPMB & Kesiswaan',
+      to: 'Orang Tua Calon Siswa Baru',
+      usage: 'Pantau jadwal observasi dan pengumuman terbaru dari panitia penerimaan siswa baru.'
+    },
+    '#/prasd/report-card': {
+      func: 'Contoh tampilan rapor digital resmi sekolah yang kelak digunakan saat ananda sudah aktif belajar.',
+      from: 'Wali Kelas & Guru',
+      to: 'Orang Tua Calon Siswa Baru',
+      usage: 'Lihat format penilaian rapor akademik, BTQ Ummi, karakter, dan ekstrakurikuler yang diterapkan sekolah.'
+    },
+    '#/prasd/leaves': {
+      func: 'Pengenalan layanan izin atau surat sakit anak secara online yang aktif digunakan saat sudah mulai masuk kelas.',
+      from: 'Orang Tua / Wali Murid',
+      to: 'Wali Kelas & Guru Piket',
+      usage: 'Pelajari cara mengisi formulir izin online; fitur ini siap dipakai begitu ananda resmi masuk tahun ajaran baru.'
+    },
+    '#/prasd/bills': {
+      func: 'Melihat rincian biaya pendaftaran SPMB, daftar ulang, dan status pembayarannya.',
+      from: 'Bagian Keuangan & Panitia SPMB',
+      to: 'Orang Tua Calon Siswa Baru',
+      usage: 'Cek status pembayaran administrasi pendaftaran dan riwayat bukti lunasnya.'
+    },
+    '#/ortu/dashboard': {
+      func: 'Beranda orang tua: lihat kehadiran ananda hari ini, kemajuan mengaji Ummi/Tahfidz, catatan guru, dan pengumuman sekolah.',
+      from: 'Wali Kelas, Guru Ummi & Sekolah',
+      to: 'Orang Tua / Wali Murid',
+      usage: 'Pantau ringkasan kehadiran dan mengaji ananda hari ini, atau gunakan menu Izin & Tagihan SPP.'
+    },
+    '#/parent/report-card': {
+      func: 'Melihat dan mencetak rapor digital resmi ananda per semester langsung dari HP atau komputer.',
+      from: 'Wali Kelas & Guru Pengampu',
+      to: 'Orang Tua / Wali Murid',
+      usage: 'Pilih semester yang tersedia lalu tinjau nilai pelajaran, BTQ Ummi, sikap, dan catatan wali kelas.'
+    },
+    '#/komite/activities': {
+      func: 'Agenda kegiatan bersama Komite Sekolah dan Paguyuban Kelas (Parenting, Class Meeting, Bakti Sosial).',
+      from: 'Pengurus Komite & Paguyuban Kelas',
+      to: 'Orang Tua Siswa & Pimpinan Sekolah',
+      usage: 'Catat rencana agenda kegiatan, jadwal pelaksanaan, dan dokumentasi foto setelah acara selesai.'
+    },
+    '#/komite/finance-komite': {
+      func: 'Pembukuan kas mandiri Komite Sekolah terpisah dari dana operasional resmi sekolah.',
+      from: 'Bendahara Komite',
+      to: 'Pengurus Komite & Orang Tua Siswa',
+      usage: 'Catat setiap pemasukan dan penyaluran dana program komite secara terbuka dan rapi.'
+    },
+    '#/komite/finance-paguyuban': {
+      func: 'Buku kas internal paguyuban tiap kelas agar keluar-masuk iuran orang tua transparan bagi sesama wali murid.',
+      from: 'Bendahara Paguyuban Kelas',
+      to: 'Wali Murid Kelas Terkait',
+      usage: 'Pilih kelas, catat iuran dan pengeluaran kegiatan kelas, lalu lampirkan nota buktinya.'
+    },
+    '#/tendik/performance': {
+      func: 'Catatan harian dan bulanan pelaksanaan tugas tenaga kependidikan (TU, kebersihan, keamanan, layanan).',
+      from: 'Tenaga Kependidikan',
+      to: 'Waka Personalia & Kepala Sekolah',
+      usage: 'Catat pekerjaan harian atau layanan yang sudah diselesaikan sebagai rekam kinerja berkala.'
+    },
+    '#/tendik/portfolio': {
+      func: 'Penyimpanan sertifikat pelatihan, diklat, piagam penghargaan, atau SK tugas tenaga kependidikan.',
+      from: 'Tenaga Kependidikan',
+      to: 'Arsip Kepegawaian & Personalia',
+      usage: 'Unggah berkas sertifikat pelatihan atau penghargaan kerja Anda.'
+    },
+    '#/it-admin/dashboard': {
+      func: 'Ringkasan kesehatan sistem sekolah: jumlah akun aktif, sinkronisasi data, dan status layanan presensi.',
+      from: 'Sistem Portal Sekolah',
+      to: 'Tim IT & Administrator',
+      usage: 'Pantau status layanan dan gunakan pintasan menuju pemeliharaan data atau cadangan data.'
+    },
+    '#/it-admin/sync': {
+      func: 'Pemeriksaan kerapian data induk (siswa, GTK, kelas, alumni) serta alat bantu sinkronisasi format Dapodik/EMIS.',
+      from: 'Data Induk Siswa, GTK & Kelas',
+      to: 'Operator Dapodik & Tim IT',
+      usage: 'Jalankan audit kerapian data secara berkala dan ekspor data sesuai kebutuhan Dapodik.'
+    },
+    '#/it-admin/backup': {
+      func: 'Mengunduh salinan cadangan data seluruh sistem sekolah ke komputer secara berkala untuk keamanan data.',
+      from: 'Database Portal Sekolah',
+      to: 'Arsip Cadangan Tim IT',
+      usage: 'Klik Buat Cadangan untuk menyimpan salinan terbaru seluruh data sekolah di tempat aman.'
+    },
+    '#/it-admin/logs': {
+      func: 'Catatan riwayat aktivitas penting di portal (siapa yang mengubah nilai, kas keuangan, akun, atau pengaturan).',
+      from: 'Aktivitas Pengguna Portal',
+      to: 'Tim IT & Kepala Sekolah',
+      usage: 'Saring catatan berdasarkan tanggal atau nama pengguna saat perlu menelusuri perubahan data.'
+    },
+    '#/profile': {
+      func: 'Mengelola foto profil akun portal, foto formal untuk halaman website sekolah, biodata KTP/KK, dan berkas pribadi.',
+      from: 'Pengguna Mandiri (GTK / Orang Tua)',
+      to: 'Data Kepegawaian / Dapodik & Website Sekolah',
+      usage: 'Perbarui foto, isi alamat sesuai KTP/KK, lengkapi NBM/NUPTK atau data keluarga, dan unggah dokumen KTP/KK/Ijazah bila diminta.'
+    },
+    '#/help/report-issue': {
+      func: 'Mengirim laporan kendala teknis, error aplikasi, atau permintaan bantuan langsung ke Tim IT Sekolah.',
+      from: 'Seluruh Pengguna Portal',
+      to: 'Tim IT Sekolah',
+      usage: 'Tulis kendala yang dialami secara jelas beserta halaman tempat masalah muncul agar tim IT cepat menanganinya.'
     }
+  },
+  aliases: {
+    '#/curriculum/attendance': '#/admin/attendance',
+    '#/guru/attendance': '#/attendance',
+    '#/student-affairs/characters': '#/admin/characters',
+    '#/personnel/welfare': '#/finance/welfare',
+    '#/personnel/training': '#/personnel/portfolio',
+    '#/admin/leger': '#/curriculum/leger',
+    '#/guru/leger': '#/curriculum/leger',
+    '#/kepsek/leger': '#/curriculum/leger',
+    '#/leger': '#/curriculum/leger',
+    '#/schedules': '#/curriculum/schedules',
+    '#/guru/student-attendance/:id': '#/guru/student-attendance',
+    '#/kepsek/class/:id': '#/kepsek/reports'
+  },
+  _resolveContextKey(routePath) {
+    if (!routePath) return '';
+    let cleanPath = routePath.split('?')[0];
+    if (this.aliases[cleanPath]) cleanPath = this.aliases[cleanPath];
+    const authRole = (typeof Auth !== 'undefined' && Auth.currentRole) || (window.Auth && window.Auth.currentRole) || '';
+    const authUser = (typeof Auth !== 'undefined' && Auth.userData) || (window.Auth && window.Auth.userData) || null;
+    const assigns = (typeof Auth !== 'undefined' && Auth.currentAssignments) || (authUser && AppConfig.getRoleAssignments ? AppConfig.getRoleAssignments(authUser) : []);
+    const isPraSd = Boolean(authUser && (authUser.isPraSd || authUser.status === 'Calon Siswa'));
+    if (cleanPath === '#/dashboard') {
+      if (isPraSd) return '#/prasd/dashboard';
+      if (authRole === 'ortu') return '#/ortu/dashboard';
+      if (typeof AppConfig !== 'undefined' && AppConfig.isPureGuruUmmi && AppConfig.isPureGuruUmmi(authUser || authRole)) {
+        return '#/dashboard@ummi';
+      }
+      if (['guru', 'tendik', 'guruEkskul'].includes(authRole) && !assigns.some(a => a.startsWith('WAKA_') || a === 'KEPSEK')) {
+        return '#/dashboard@gtk';
+      }
+      return '#/dashboard';
+    }
+    if (cleanPath === '#/parent/report-card' && isPraSd) return '#/prasd/report-card';
+    if (cleanPath === '#/finance/student-bills' && isPraSd) return '#/prasd/bills';
+    if (cleanPath === '#/student-affairs/leaves') {
+      if (isPraSd) return '#/prasd/leaves';
+      if (authRole === 'ortu') return '#/student-affairs/leaves@ortu';
+      return '#/student-affairs/leaves';
+    }
+    if (cleanPath === '#/personnel/evaluations') {
+      const isEvaluator = authRole === 'admin' || authRole === 'kepsek' || assigns.includes('WAKA_HUMAS_PERSONALIA') || assigns.includes('STAF_HUMAS_PERSONALIA');
+      if (!isEvaluator) return '#/guru/kpi';
+    }
+    return cleanPath;
   },
   get(routePath) {
     if (!routePath) return null;
+    const resolvedKey = this._resolveContextKey(routePath);
+    if (this.items[resolvedKey]) return this.items[resolvedKey];
     const cleanPath = routePath.split('?')[0];
-    const authRole = (typeof Auth !== 'undefined' && Auth.currentRole) || (window.Auth && window.Auth.currentRole);
-    const authUser = (typeof Auth !== 'undefined' && Auth.userData) || (window.Auth && window.Auth.userData);
-    const isPraSd = Boolean(authUser && (authUser.isPraSd || authUser.status === 'Calon Siswa'));
-    if (cleanPath === '#/dashboard') {
-      if (isPraSd) return this.items['#/prasd/dashboard'];
-      if (authRole === 'ortu') return this.items['#/ortu/dashboard'];
-    }
-    if (cleanPath === '#/parent/report-card' && isPraSd) return this.items['#/prasd/report-card'];
-    if (cleanPath === '#/student-affairs/leaves' && isPraSd) return this.items['#/prasd/leaves'];
-    if (cleanPath === '#/finance/student-bills' && isPraSd) return this.items['#/prasd/bills'];
-    if (this.items[cleanPath]) return this.items[cleanPath];
     const baseDynamic = cleanPath.split('/').slice(0, -1).join('/') + '/:id';
+    if (this.aliases[baseDynamic] && this.items[this.aliases[baseDynamic]]) return this.items[this.aliases[baseDynamic]];
     if (this.items[baseDynamic]) return this.items[baseDynamic];
     if (window.ModuleKit && window.ModuleKit.defs && window.ModuleKit.defs[cleanPath]) {
       const def = window.ModuleKit.defs[cleanPath];
       return {
-        func: def.subtitle || ('Pengelolaan data ' + (def.noun || 'modul') + ' sekolah.'),
-        from: 'Unit Kerja Terkait (' + (def.noun || 'Staf') + ')',
-        to: 'Manajemen & Pengguna Terotorisasi',
-        usage: 'Klik tombol Tambah untuk membuat catatan baru, manfaatkan kolom pencarian untuk memfilter data, atau ekspor ke Excel/PDF.'
+        func: def.subtitle || ('Pengelolaan ' + (def.noun || 'data') + ' sekolah.'),
+        from: def.noun || 'Petugas Terkait',
+        to: 'Pimpinan & Unit Terkait',
+        usage: 'Klik Tambah untuk mencatat data baru, gunakan kotak pencarian untuk menyaring daftar, atau cetak/ekspor bila diperlukan.'
       };
     }
     return null;
@@ -630,7 +746,7 @@ const FeatureGuides = {
         <div class="feature-guide-header" id="btn-toggle-feature-guide">
           <div class="feature-guide-title">
             <i class="ph ph-info"></i>
-            <span>Panduan Fitur & Alur Kerja</span>
+            <span>Panduan Cepat Menu Ini</span>
           </div>
           <button type="button" class="btn-toggle-guide" title="Sembunyikan / Tampilkan panduan">
             <span id="text-toggle-feature-guide">Tutup</span>
@@ -640,17 +756,17 @@ const FeatureGuides = {
         <div class="feature-guide-body" id="feature-guide-content">
           <div class="feature-guide-grid">
             <div class="guide-item">
-              <span class="guide-badge-label"><i class="ph ph-target"></i> Fungsi Fitur</span>
+              <span class="guide-badge-label"><i class="ph ph-target"></i> Kegunaan</span>
               <p class="guide-text">${guide.func}</p>
             </div>
             <div class="guide-item">
-              <span class="guide-badge-label"><i class="ph ph-arrows-left-right"></i> Distribusi Data</span>
+              <span class="guide-badge-label"><i class="ph ph-arrows-left-right"></i> Alur Kerja</span>
               <p class="guide-text">
                 <span class="guide-flow-tag">Dari: ${guide.from}</span> &rarr; <span class="guide-flow-tag">Untuk: ${guide.to}</span>
               </p>
             </div>
             <div class="guide-item">
-              <span class="guide-badge-label"><i class="ph ph-play-circle"></i> Cara Penggunaan</span>
+              <span class="guide-badge-label"><i class="ph ph-play-circle"></i> Cara Pakai</span>
               <p class="guide-text">${guide.usage}</p>
             </div>
           </div>
@@ -752,148 +868,176 @@ const FeatureGuides = {
       document.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('scroll', onScroll);
     };
-  }
-,
+  },
   customSteps: {
     '#/attendance': [
-      'Pastikan fitur GPS / Lokasi di perangkat atau komputer Anda telah aktif.',
-      'Izinkan akses lokasi saat peramban (browser) menampilkan pop-up permintaan izin lokasi.',
-      'Pastikan indikator menunjukkan bahwa posisi Anda telah berada di dalam batas radius sekolah.',
-      'Klik tombol \'Presensi Datang\' saat baru tiba di sekolah, atau tombol \'Presensi Pulang\' saat jam dinas berakhir.',
-      'Waktu jam datang/pulang Anda akan tercatat seketika di tabel riwayat presensi harian.'
+      'Aktifkan layanan lokasi (GPS) di HP atau laptop, lalu izinkan akses lokasi saat diminta.',
+      'Pastikan layar menunjukkan Anda sudah berada di dalam area sekolah.',
+      'Ambil foto selfie kamera terlebih dahulu sebelum menekan tombol presensi.',
+      'Tekan Presensi Datang saat tiba di sekolah atau Presensi Pulang saat jam kerja berakhir. Jika terlambat, isi alasan keterlambatan untuk ditinjau Personalia.',
+      'Catatan jam hadir dan foto bukti Anda langsung tampil di tabel Riwayat Hari Ini.'
+    ],
+    '#/admin/attendance': [
+      'Gunakan tab Rekap Bahan Penggajian untuk melihat persentase hadir dan keterlambatan seluruh guru/karyawan sesuai periode cutoff.',
+      'Buka tab Presensi Harian GTK untuk mengecek jam datang, jam pulang, dan foto bukti pada tanggal tertentu.',
+      'Jika ada pengajuan alasan terlambat (Banding Menunggu), klik Terima atau Tolak beserta catatannya.',
+      'Gunakan tombol Ekspor atau Cetak Rekap bila laporan akan diserahkan ke bagian keuangan.'
+    ],
+    '#/personnel': [
+      'Atur jam masuk dan jam pulang mingguan untuk GTK/Tendik maupun Guru Ummi (perubahan berlaku mulai hari ini tanpa merusak riwayat sebelumnya).',
+      'Gunakan Kalender Pengecualian untuk mencatat hari libur, pekan ujian (jam pulang cepat), atau jadwal pembinaan/kajian pada tanggal tertentu.',
+      'Di bagian paling bawah, Anda juga dapat menyesuaikan koordinat titik lokasi sekolah, radius jarak presensi, serta tanggal cutoff penggajian.'
     ],
     '#/admin/classes': [
-      'Wewenang Kurikulum: Penyesuaian mata pelajaran dan penetapan guru pengampu hanya dapat dilakukan oleh Waka Kurikulum atau Administrator.',
-      'Kemandirian Mapel per Rombel: Setiap rombel (misal 4 Abdurrahman bin Auf dan 4 Hafshah binti Umar) memiliki struktur mata pelajaran mandiri sesuai kurikulum yang berlaku di rombel tersebut.',
-      'Menambah Mapel ke Rombel: Klik tombol \'Mapel\' pada baris kelas yang diinginkan. Pada jendela yang terbuka, pilih mata pelajaran dari Bank Mapel, lalu klik tombol \'+ Tambah ke Rombel\'.',
-      'Menetapkan Guru Pengampu: Pilih nama guru pada kolom pengampu mapel. Jika dibiarkan Default, kewenangan pengisian nilai akan dipegang oleh Wali Kelas.',
-      'Menghapus Mapel dari Rombel: Klik ikon tempat sampah merah pada baris mata pelajaran untuk menghapusnya khusus dari rombel ini (tidak memengaruhi rombel lain atau bank mapel sekolah).',
-      'Menyimpan Perubahan: Klik tombol \'Simpan Penugasan Rombel\'. Struktur mapel ini menjadi acuan tunggal resmi untuk input nilai akademik guru dan lembar cetak rapor murid.',
-      'Menetapkan Wali Kelas: Klik ikon pensil pada baris kelas untuk memperbarui nama wali kelas pendamping.',
-      'Kenaikan Kelas & Kelulusan (SSOT): Gunakan tombol \'Kenaikan Kelas\' (atau akses langsung dari menu Kurikulum) untuk memproses promosi rombel atau kelulusan alumni secara terpusat pada akhir tahun ajaran. Data kelulusan otomatis terintegrasi ke buku penelusuran alumni sekolah.'
+      'Klik ikon pensil pada baris kelas untuk mengganti nama wali kelas pendamping.',
+      'Klik tombol Mapel pada kelas tertentu untuk memilih mata pelajaran dari daftar sekolah dan menentukan guru pengajarnya.',
+      'Klik Simpan Penugasan Rombel agar daftar mapel tersebut langsung muncul di akun guru pengajar dan cetakan rapor kelas.',
+      'Pada akhir tahun ajaran, gunakan tombol Kenaikan Kelas untuk memindahkan seluruh siswa ke tingkat berikutnya secara serempak.'
     ],
     '#/admin/subjects': [
-      'Bank Data Mata Pelajaran: Menu ini dikelola oleh Waka Kurikulum untuk mendefinisikan seluruh mata pelajaran resmi sekolah beserta kategorinya (Agama, Umum, Muatan Lokal, Kekhasan).',
-      'Menambah Mata Pelajaran Baru: Klik tombol \'Tambah Mapel\' di kanan atas. Masukkan nama mapel, pilih kategori kurikulum, dan tentukan nomor urut cetak rapor. Mapel baru ini akan langsung tersedia di Bank Mapel untuk dipilih oleh setiap rombel.',
-      'Mengatur Mata Pelajaran per Rombel: Klik tombol tautan <a href="#/admin/classes" class="guide-action-link">Atur Pemetaan per Rombel</a> untuk memilih rombel mana saja yang mengambil mapel tersebut serta menetapkan guru pengampunya.',
-      'Monitoring Distribusi Mapel: Kolom \'Guru Pengampu Terpetakan\' otomatis menampilkan jumlah rombel yang mengambil mapel tersebut beserta nama-nama guru pengajarnya.'
+      'Klik Tambah Mapel di kanan atas untuk menambahkan mata pelajaran baru beserta kelompok dan urutan cetaknya di rapor.',
+      'Gunakan tautan <a href="#/admin/classes" class="guide-action-link">Pembagian Rombel</a> untuk menentukan kelas mana saja yang mengikuti mapel tersebut dan siapa guru pengajarnya.'
     ],
     '#/guru/academic': [
-      'Hak Akses & Prinsip SSOT: Guru Pengampu menginput dan mengubah nilai mata pelajaran yang diampunya. Wali Kelas dapat meninjau (Mode Read-Only) seluruh mata pelajaran di kelasnya sebelum difinalisasi.',
-      'Daftar Pilihan Mapel: Pilihan mapel dikelompokkan secara tegas menjadi \'Mata Pelajaran Anda (Input & Edit Nilai)\' dan \'Mata Pelajaran Guru Lain (Peninjauan / Read-Only)\' lengkap dengan nama pengampu.',
-      'Minta Revisi Nilai: Pada mode peninjauan, jika terdapat koreksi nilai atau CP, wali kelas dapat mengklik tombol \'Minta Revisi Nilai\' untuk mengirim notifikasi langsung ke guru pengampu.',
-      'Simpan Nilai & Notifikasi Otomatis: Saat guru pengampu menyimpan nilai, sistem otomatis mengirim notifikasi ke wali kelas bahwa nilai telah diperbarui untuk persiapan e-rapor.'
+      'Pilih kelas dan mata pelajaran yang Anda ampu pada daftar pilihan di atas.',
+      'Isi nilai harian, STS, dan SAS/SAT siswa lalu tekan Simpan; wali kelas langsung menerima kabar bahwa nilai sudah masuk.',
+      'Jika Anda wali kelas dan membuka mapel guru lain, Anda dapat memeriksa nilai dan menekan tombol Minta Revisi bila ada yang perlu diperbaiki.'
     ],
     '#/curriculum/syllabus': [
-      'Klik tombol \'Unggah Modul Ajar\' di pojok kanan atas.',
-      'Tentukan judul perangkat, pilih kelas yang diampu, nama mata pelajaran, serta semester berjalan.',
-      'Masukkan tautan dokumen (penyimpanan server sekolah) yang sudah diatur hak akses lihatnya.',
-      'Klik \'Simpan\'. Dokumen akan masuk ke antrean telaah Waka Kurikulum dengan alur status Draft, Diajukan, hingga Disetujui.'
+      'Klik tombol Tambah / Unggah Perangkat Ajar di kanan atas.',
+      'Isi judul perangkat, pilih kelas, mata pelajaran, dan semester, lalu tempelkan tautan berkas yang bisa dibaca Kurikulum.',
+      'Tekan Simpan. Berkas akan diperiksa Waka Kurikulum dengan status Diajukan hingga Disetujui (ACC) atau Perlu Revisi.'
     ],
     '#/guru/student-attendance': [
-      'Halaman otomatis mendeteksi kelas binaan Anda sebagai Wali Kelas.',
-      'Pilih tanggal absensi (secara default terisi tanggal hari ini).',
-      'Seluruh siswa secara bawaan berstatus Hadir (H). Klik pilihan Sakit (S), Izin (I), atau Alpa (A) bagi murid yang berhalangan hadir.',
-      'Klik tombol \'Simpan Absensi\'. Rekap kehadiran otomatis terakumulasi ke buku rapor siswa.'
+      'Pilih tanggal absensi dan kelas binaan Anda.',
+      'Secara bawaan semua siswa tercatat Hadir (H). Ubah menjadi Sakit (S), Izin (I), atau Alpa (A) bagi anak yang tidak masuk.',
+      'Tekan Simpan Absensi agar rekapnya otomatis masuk ke lembar rapor siswa.'
     ],
     '#/guru/classes': [
-      'Bagi Guru Mapel: Pada kartu kelas yang Anda ajar, klik tombol \'Input Nilai Mapel\' untuk langsung mengisi nilai mata pelajaran yang Anda ampu di kelas tersebut.',
-      'Bagi Wali Kelas: Kartu kelas binaan Anda dilengkapi tombol lengkap: \'Input Nilai Mapel\', \'Nilai Karakter (P3)\', \'Catatan Rapor\', dan \'Cetak Rapor Murid\'.',
-      'Penilaian Karakter Murid: Khusus Wali Kelas, klik \'Nilai Karakter (P3)\' untuk menilai aspek akhlaq, kemandirian, gotong royong, nalar kritis, kreativitas, dan kedisiplinan murid.',
-      'Mencetak Lembar Rapor F4: Khusus Wali Kelas, klik tombol \'Cetak Rapor Murid\' pada kartu kelas binaan Anda untuk membuka daftar murid dan mencetak lembar rapor format F4 resmi.'
+      'Guru Mapel dapat langsung menekan Input Nilai Mapel pada kartu kelas yang diajar.',
+      'Wali Kelas memiliki tombol lengkap pada kelas binaannya: Input Nilai Mapel, Nilai Karakter, Catatan Rapor, dan Cetak Rapor Murid.',
+      'Saat seluruh nilai lengkap, buka Cetak Rapor Murid untuk mencetak lembar rapor resmi kertas F4.'
+    ],
+    '#/guru/ummi/classes': [
+      'Kartu menampilkan kelompok mengaji Ummi yang Anda bimbing lengkap dengan jilid dan tempat belajarnya.',
+      'Tekan Buka Jurnal untuk mengisi catatan mengaji harian, ikon pensil untuk mengoreksi jilid santri jika kurang tepat, atau Ajukan Tes bila santri siap ujian naik jilid.',
+      'Anda juga dapat langsung memperbarui tempat belajar kelompok jika lokasi halaqah berpindah.'
+    ],
+    '#/guru/ummi/progress': [
+      'Pilih kelompok mengaji dan tanggal pertemuan.',
+      'Isi halaman bacaan, skor harian, serta catatan tajwid/kelancaran untuk santri yang hadir, lalu tekan Simpan.',
+      'Jika ada data jilid santri yang salah, klik ikon pensil di samping namanya untuk mengoreksi langsung.',
+      'Gunakan tombol Ajukan Tes saat santri dinilai siap mengikuti munaqosyah kenaikan jilid.'
+    ],
+    '#/guru/ummi/rapor': [
+      'Pilih kelompok Ummi yang Anda ampu.',
+      'Tekan Tarik Rata-rata Jurnal ke PH bila ingin nilai harian terisi otomatis dari jurnal mengaji semester berjalan.',
+      'Lengkapi nilai STS dan SAS/SAT lalu cek capaian kompetensinya, kemudian tekan Simpan Semua Nilai Rapor BTQ.'
+    ],
+    '#/guru/ummi/koord/exams': [
+      'Periksa daftar santri yang diusulkan naik jilid oleh guru halaqah.',
+      'Tentukan tanggal ujian dan guru penguji yang bertugas.',
+      'Setelah ujian selesai, masukkan skor dan hasil kelulusan; santri yang lolos otomatis diperbarui tingkat jilidnya.'
     ],
     '#/admin/users': [
-      'Gunakan kolom pencarian atau filter peran untuk menemukan akun guru, karyawan, atau orang tua murid.',
-      'Periksa label penugasan di bawah nama guru untuk mengetahui rombel dan mata pelajaran yang diampu saat ini.',
-      'Klik ikon pensil (Edit) di baris akun yang bersangkutan untuk memperbarui nama, email dinas, atau mereset kata sandi baru jika pengguna lupa password.',
-      'Klik tombol \'Tambah Pengguna\' jika ada guru, tenaga kependidikan, atau warga sekolah baru yang perlu dibuatkan akun login.'
+      'Gunakan kotak pencarian atau filter peran untuk mencari akun guru, staf, atau orang tua.',
+      'Klik ikon pensil pada baris nama untuk mengganti email, nama akun, atau membuat kata sandi baru jika pengguna lupa password.',
+      'Klik Tambah Pengguna jika ada guru, karyawan, atau orang tua baru yang perlu dibuatkan akun masuk.'
     ],
     '#/admin/assignments': [
-      'Gunakan tab kategori unit (Pimpinan, Kurikulum, Kesiswaan, Sarpras, Keuangan, Kepegawaian, Tim Khusus, Ekskul) untuk menyaring personil.',
-      'Klik tombol \'Atur Penugasan\' pada baris nama guru atau tenaga kependidikan yang ingin diberikan tugas.',
-      'Beri tanda centang pada amanah atau peran struktural yang diemban (misal: Waka Kurikulum, Staf Kesiswaan, Tim IT, Koordinator Ummi, dll.).',
-      'Klik \'Simpan\'. Begitu disimpan, menu-menu kerja yang bersangkutan di sidebar pengguna tersebut akan langsung aktif seketika.'
+      'Pilih tab kategori unit (Pimpinan, Kurikulum, Kesiswaan, Sarpras, Keuangan, Personalia, Tim Khusus, Ekskul).',
+      'Klik Atur Penugasan pada nama pegawai lalu centang amanah tugas yang diemban.',
+      'Tekan Simpan; menu kerja yang sesuai akan langsung muncul di akun pegawai tersebut.'
     ],
     '#/personnel/leaves': [
-      'Gunakan tombol \'Tambah\' untuk mengajukan permohonan izin tidak masuk, sakit / udzur medis, atau hak cuti resmi.',
-      'Pilih jenis izin/cuti serta tentukan rentang tanggal pelaksanaan. Jika izin sakit atau tugas resmi, lampirkan dokumen pendukung.',
-      'Bagi guru mengajar, cantumkan pelimpahan tugas KBM siswa kepada guru pengganti atau guru piket.',
-      'Seluruh permohonan izin GTK diverifikasi dan disetujui terpusat oleh Waka Humas & Personalia.'
+      'Klik Tambah untuk mengajukan izin tidak masuk, izin sakit, atau cuti resmi.',
+      'Pilih jenis izin, tentukan tanggal mulai dan selesai, lalu unggah foto surat dokter atau dokumen pendukung bila diminta.',
+      'Bagi guru kelas/mapel, tuliskan nama guru pengganti kelas selama Anda berhalangan.',
+      'Permohonan akan ditinjau oleh Waka Personalia dan status persetujuannya otomatis tercatat di rekap kehadiran.'
     ],
     '#/student-affairs/leaves': [
-      'Pantau daftar permohonan izin atau surat sakit yang diajukan oleh orang tua/wali murid.',
-      'Klik tombol telaah untuk memeriksa tanggal izin, alasan ketidakhadiran, serta lampiran foto surat dokter jika ada.',
-      'Klik tombol \'Setujui\' untuk memvalidasi perizinan. Status izin ini akan otomatis terhubung ke lembar absensi harian wali kelas.'
+      'Tinjau daftar permohonan izin atau surat sakit siswa yang dikirim oleh orang tua.',
+      'Periksa tanggal, alasan, dan lampiran foto surat dokter atau surat keterangan wali murid.',
+      'Klik Setujui agar status Sakit/Izin langsung tercatat di daftar absensi harian kelas.'
+    ],
+    '#/student-affairs/leaves@ortu': [
+      'Klik Tambah di kanan atas untuk membuat permohonan izin tidak masuk atau sakit bagi ananda.',
+      'Pilih nama ananda, tentukan tanggal mulai hingga selesai, lalu pilih jenis izin (Sakit / Izin Keluarga / Dispensasi).',
+      'Lampirkan foto surat dokter atau keterangan bila ada, tulis alasannya, lalu tekan Simpan.'
     ],
     '#/finance/cashbook': [
-      'Buku Kas Umum (BKU) menyajikan catatan mutasi penerimaan dan pengeluaran sekolah secara kronologis.',
-      'Gunakan filter tanggal atau rentang bulan untuk memeriksa pembukuan periode tertentu.',
-      'Periksa kolom Saldo Berjalan untuk memastikan kesesuaian antara kas fisik/bank dengan catatan di sistem.',
-      'Klik tombol \'Cetak BKU\' atau \'Export Excel\' untuk mencetak laporan pertanggungjawaban kas resmi.'
+      'Pilih bulan yang ingin diperiksa untuk melihat daftar kas masuk dan kas keluar secara urut.',
+      'Cocokkan kolom Saldo Berjalan dengan saldo kas tunai dan rekening bank sekolah.',
+      'Gunakan tombol Cetak BKU atau Ekspor Excel saat membuat laporan pertanggungjawaban kas.'
     ],
     '#/finance/transactions': [
-      'Untuk mencatat kas masuk atau pengeluaran baru, klik tombol \'Tambah Transaksi\' di kanan atas.',
-      'Pilih jenis kas (Penerimaan atau Pengeluaran).',
-      'Masukkan nominal rupiah, pilih pos anggaran (misal: SPP, BOS, Sarpras, Kegiatan Siswa), dan tulis keterangan transaksi secara jelas.',
-      'Unggah atau masukkan tautan bukti kuitansi/nota.',
-      'Klik tombol \'Simpan Transaksi\'. Saldo pada Buku Kas Umum akan otomatis terhitung secara real-time.'
+      'Klik Tambah Transaksi untuk mencatat pemasukan atau pengeluaran baru.',
+      'Pilih jenis transaksi, masukkan nominal rupiah, pos anggaran terkait, serta keterangan yang jelas.',
+      'Sertakan foto atau tautan bukti nota belanja lalu klik Simpan agar saldo Buku Kas Umum langsung terbarui.'
     ],
     '#/student-affairs/alumni': [
-      'Buka menu Penelusuran Alumni untuk mendata murid kelas 6 yang telah menyelesaikan studi.',
-      'Klik tombol \'Tambah Alumni\' atau klik edit pada siswa yang sudah terdaftar.',
-      'Pilih jenis sekolah lanjutan yang dituju (SMP, MTs, atau Pondok Pesantren) dan masukkan nama sekolah/pesantren tujuan.',
-      'Klik tombol \'Simpan\'. Data ini tersimpan sebagai arsip rekam jejak kelulusan resmi sekolah.'
+      'Pilih kelas 6 atau daftar alumni yang sudah tercatat, lalu klik edit untuk melengkapi sekolah lanjutannya.',
+      'Pilih jenjang lanjutan (SMP, MTs, atau Pesantren) dan tulis nama sekolah tujuan beserta tahun lulusnya.',
+      'Tekan Simpan untuk menyimpannya sebagai data resmi penelusuran alumni sekolah.'
     ],
     '#/student-affairs/ppdb': [
-      'Pantau formulir pendaftaran calon peserta didik baru (SPMB / PPDB) yang masuk dari formulir daring sekolah.',
-      'Klik pada nama calon siswa untuk memvalidasi berkas identitas dan status kelengkapan data.',
-      'Ubah status pendaftaran menjadi \'Diterima\' setelah calon murid dinyatakan lolos tahap observasi dan pemetaan.'
-    ],
-    '#/dashboard': [
-      'Halaman beranda eksekutif menampilkan ringkasan metrik utama sekolah sesuai peran Anda.',
-      'Gunakan kartu-kartu navigasi cepat untuk langsung berpindah ke menu operasional yang sering Anda gunakan.',
-      'Pantau statistik harian dan pengumuman kedinasan sekolah secara berkala.'
-    ],
-    '#/ortu/dashboard': [
-      'Memantau perkembangan belajar, capaian tahfidz, dan rekap presensi ananda secara langsung dari gawai Anda.',
-      'Gunakan menu <a href="#/student-affairs/leaves" class="guide-action-link">Permohonan Izin / Sakit</a> jika ananda berhalangan hadir ke sekolah.',
-      'Periksa menu <a href="#/finance/student-bills" class="guide-action-link">Riwayat Tagihan SPP</a> untuk mengecek status pembayaran administrasi sekolah.'
-    ],
-    '#/student-affairs/leaves': [
-      'Klik tombol Tambah di sudut kanan atas untuk membuka formulir perizinan siswa.',
-      'Pilih nama Ananda dan tentukan rentang tanggal mulai hingga selesai izin/sakit.',
-      'Pilih jenis perizinan (Sakit / Izin Keluarga / Dispensasi) dan unggah foto surat keterangan dokter atau surat izin orang tua.',
-      'Tuliskan alasan izin secara jelas, lalu tekan Simpan. Permohonan akan berstatus Diajukan dan diverifikasi oleh pihak sekolah.'
+      'Periksa daftar formulir pendaftaran siswa baru yang masuk secara online.',
+      'Klik nama pendaftar untuk mengecek kelengkapan berkas identitas dan bukti biaya formulir.',
+      'Ubah status menjadi Diterima setelah calon siswa lolos tahapan seleksi dan observasi.'
     ],
     '#/finance/student-bills': [
-      'Tinjau seluruh riwayat tagihan bulanan SPP Ananda beserta status pembayarannya (Lunas / Belum Lunas / Bebas Beasiswa).',
-      'Gunakan kotak pencarian atau filter status untuk mencari bulan tagihan tertentu.',
-      'Klik tombol Buka pada kolom bukti pembayaran untuk melihat salinan kwitansi resmi dari sekolah.',
-      'Tekan tombol Excel untuk mengunduh rekapitulasi data tagihan ke dalam format spreadsheet.'
+      'Lihat daftar tagihan bulanan SPP beserta status pembayarannya (Lunas, Belum Lunas, atau Bebas Beasiswa).',
+      'Gunakan kotak pencarian untuk mencari nama siswa atau bulan tertentu.',
+      'Buka bukti pembayaran untuk melihat salinan kwitansi resmi atau unduh rekapannya.'
+    ],
+    '#/profile': [
+      'Untuk GTK: unggah Foto Profil Akun di kartu Login & Keamanan, sedangkan Foto Formal Halaman Publik di kartu Biodata GTK dipakai untuk website resmi sekolah.',
+      'Periksa dan lengkapi NBM, NUPTK, alamat KTP (pilih provinsi hingga desa lalu isi jalan & RT/RW), serta unggah scan KTP bila belum ada.',
+      'Untuk Siswa/Orang Tua: lengkapi data Dapodik keluarga dan unggah Kartu Keluarga atau Ijazah TK/RA jika tersedia.'
+    ],
+    '#/dashboard': [
+      'Lihat ringkasan harian jumlah siswa, kehadiran guru/karyawan, dan kondisi kas sekolah dalam satu layar.',
+      'Gunakan kartu pintasan cepat untuk langsung menuju menu operasional yang sering dibuka.',
+      'Pantau papan pengumuman resmi sekolah di bagian bawah beranda.'
+    ],
+    '#/dashboard@gtk': [
+      'Periksa status presensi Anda hari ini pada kartu paling atas.',
+      'Gunakan kartu pintasan untuk langsung membuka Presensi Mandiri, Izin & Cuti, Input Nilai, atau Jadwal Mengajar.',
+      'Pantau papan pengumuman dan agenda kedinasan sekolah di bagian bawah.'
+    ],
+    '#/dashboard@ummi': [
+      'Periksa status presensi harian Anda dan daftar ringkas kelompok Ummi yang Anda bimbing.',
+      'Gunakan tombol pintasan cepat untuk mengisi Jurnal Jilid, Nilai Rapor BTQ, Setoran Tahfidz, atau Ujian Tasmi\'.',
+      'Pantau informasi terbaru dari Koordinator Ummi dan pengumuman resmi sekolah.'
+    ],
+    '#/ortu/dashboard': [
+      'Pantau kehadiran pagi ananda, kemajuan mengaji Ummi/Tahfidz, dan catatan dari wali kelas.',
+      'Gunakan menu <a href="#/student-affairs/leaves" class="guide-action-link">Izin &amp; Sakit</a> bila ananda berhalangan hadir.',
+      'Buka <a href="#/parent/report-card" class="guide-action-link">Rapor Digital</a> atau <a href="#/finance/student-bills" class="guide-action-link">Tagihan SPP</a> untuk keperluan administrasi sekolah.'
     ]
   },
   getSteps(path, guide = {}, navText = '') {
-    const effectivePath = (path === '#/dashboard' && window.Auth && window.Auth.currentRole === 'ortu') ? '#/ortu/dashboard' : path;
-    if (this.customSteps && this.customSteps[effectivePath]) {
-      return this.customSteps[effectivePath];
+    const resolvedKey = this._resolveContextKey(path);
+    if (this.customSteps && this.customSteps[resolvedKey]) {
+      return this.customSteps[resolvedKey];
     }
     if (guide.usage) {
       const parts = guide.usage.split(/\.\s+/).map(p => p.trim().replace(/\.$/, '')).filter(Boolean);
       if (parts.length > 1) {
         return parts.map(p => p + '.');
       }
+      return [guide.usage.replace(/\.$/, '') + '.'];
     }
     return [
-      `Buka menu ${AppConfig.escapeHtml(navText)} untuk memeriksa seluruh data yang tercatat.`,
-      'Gunakan kolom pencarian atau filter yang tersedia untuk menyaring data spesifik.',
-      'Klik tombol Tambah di bagian atas jika ingin mencatat atau mengajukan data baru.',
-      'Pastikan seluruh isian formulir telah lengkap dan benar sebelum menekan tombol Simpan.'
+      `Buka menu ${AppConfig.escapeHtml(navText)} untuk melihat seluruh daftar data.`,
+      'Gunakan kotak pencarian atau filter untuk menemukan data yang dicari.',
+      'Tekan tombol Tambah bila ingin mencatat data baru, lalu tekan Simpan.'
     ];
   },
   renderGuidePage(container) {
     container = container || document.getElementById('main-content') || document.querySelector('main:not(#login-view)') || document.querySelector('.main-content');
     if (!container) return;
-    Router.setTitle('Panduan Aplikasi', 'Pusat panduan penggunaan dan alur kerja sistem terpadu.');
+    Router.setTitle('Panduan Aplikasi', 'Petunjuk praktis penggunaan setiap menu sesuai peran akun Anda.');
     const role = Auth.currentRole || 'guru';
     const assignments = Auth.currentAssignments || [];
     const activeNav = AppConfig.getRoleNav(role, assignments).filter(n => n.hash !== '#/panduan');
@@ -908,7 +1052,7 @@ const FeatureGuides = {
     let sectionsHtml = '';
     groups.forEach((items, groupName) => {
       const cardsHtml = items.map(nav => {
-        const guide = FeatureGuides.items[nav.hash] || {};
+        const guide = FeatureGuides.get(nav.hash) || {};
         const steps = FeatureGuides.getSteps(nav.hash, guide, nav.text);
         const stepsHtml = steps.map((s, idx) => `
           <div class="guide-step-row">
@@ -916,8 +1060,8 @@ const FeatureGuides = {
             <div class="guide-step-body">${s}</div>
           </div>
         `).join('');
-        const flowFrom = guide.from ? `<span class="guide-flow-tag">Input: ${AppConfig.escapeHtml(guide.from)}</span>` : '';
-        const flowTo = guide.to ? `<span class="guide-flow-tag">Tujuan: ${AppConfig.escapeHtml(guide.to)}</span>` : '';
+        const flowFrom = guide.from ? `<span class="guide-flow-tag">Dari: ${AppConfig.escapeHtml(guide.from)}</span>` : '';
+        const flowTo = guide.to ? `<span class="guide-flow-tag">Untuk: ${AppConfig.escapeHtml(guide.to)}</span>` : '';
         return `
           <div class="guide-card-item" data-guide-group="${AppConfig.escapeHtml(groupName)}" data-guide-keywords="${AppConfig.escapeHtml((nav.text + ' ' + (guide.func || '') + ' ' + steps.join(' ')).toLowerCase())}">
             <div>
@@ -926,10 +1070,10 @@ const FeatureGuides = {
                   <i class="ph ${nav.icon || 'ph-squares-four'}"></i>
                   <span>${AppConfig.escapeHtml(nav.text)}</span>
                 </div>
-                <a href="${nav.hash}" class="btn btn-primary btn-sm"><i class="ph ph-arrow-square-out"></i> Buka Fitur</a>
+                <a href="${nav.hash}" class="btn btn-primary btn-sm"><i class="ph ph-arrow-square-out"></i> Buka Menu</a>
               </div>
               <div class="guide-purpose-box">
-                <p class="guide-purpose-text">${AppConfig.escapeHtml(guide.func || 'Modul operasional sekolah.')}</p>
+                <p class="guide-purpose-text">${AppConfig.escapeHtml(guide.func || 'Menu layanan kerja sekolah.')}</p>
               </div>
               <div class="guide-steps-list">
                 ${stepsHtml}
@@ -944,7 +1088,7 @@ const FeatureGuides = {
       }).join('');
       sectionsHtml += `
         <div class="guide-section" data-section-group="${AppConfig.escapeHtml(groupName)}">
-          <div class="guide-section-title"><i class="ph ph-folder"></i> ${AppConfig.escapeHtml(groupName)} (${items.length} Fitur)</div>
+          <div class="guide-section-title"><i class="ph ph-folder"></i> ${AppConfig.escapeHtml(groupName)} (${items.length} Menu)</div>
           <div class="guide-cards-grid">
             ${cardsHtml}
           </div>
@@ -957,8 +1101,8 @@ const FeatureGuides = {
           <div class="guide-header-title">
             <i class="ph ph-book-open-text"></i>
             <div>
-              <h2>Buku Panduan Penggunaan Sistem</h2>
-              <p>Petunjuk operasional praktis step-by-step sesuai peran dan wewenang akun Anda.</p>
+              <h2>Panduan Penggunaan Aplikasi</h2>
+              <p>Langkah singkat dan mudah dipahami sesuai tugas dan menu akun Anda.</p>
             </div>
           </div>
           <div class="guide-role-tag"><i class="ph ph-user-check"></i> ${AppConfig.escapeHtml(roleTitle)}</div>
@@ -966,7 +1110,7 @@ const FeatureGuides = {
         <div class="guide-search-wrapper">
           <div class="guide-search-box">
             <i class="ph ph-magnifying-glass"></i>
-            <input type="text" id="input-guide-search" placeholder="Cari panduan fitur atau langkah kerja (contoh: presensi, pemetaan, nilai, izin)...">
+            <input type="text" id="input-guide-search" placeholder="Cari menu atau bantuan (contoh: presensi, izin, nilai, rapor, gaji)...">
           </div>
         </div>
         <div class="guide-filter-pills" id="guide-pills-bar">
@@ -978,7 +1122,7 @@ const FeatureGuides = {
       </div>
       <div id="guide-empty-state" class="card text-center text-muted hidden guide-empty-state">
         <i class="ph ph-magnifying-glass guide-empty-icon"></i>
-        Tidak ditemukan panduan yang sesuai dengan kata kunci pencarian Anda.
+        Tidak ditemukan panduan yang sesuai dengan pencarian Anda.
       </div>
     `;
     const searchInput = document.getElementById('input-guide-search');
