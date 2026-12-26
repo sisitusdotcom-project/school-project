@@ -2755,6 +2755,15 @@ postAppealBtn.disabled = true;
 postAppealBtn.innerText = 'Menyimpan...';
 try {
 await DB.saveTeacherAttendance(dateStr, teacherId, { late_reason: postReason, appeal_status: "pending", appeal_created_at: new Date().toISOString() });
+if (typeof NotificationService !== 'undefined') {
+void NotificationService.notifyAttendanceAppeal({
+teacherId,
+teacherName: Auth.userData?.name || Auth.currentUser?.displayName || 'GTK',
+dateStr,
+lateReason: postReason,
+timeIn: myAtt.time_in || ''
+});
+}
 alert('Catatan alasan keterlambatan berhasil disimpan untuk ditinjau pihak sekolah.');
 await loadHistory();
 } catch (e) {
@@ -3165,6 +3174,15 @@ clientTimestamp: actionIso,
 actionTimeStr: actionTimeStr
 });
 const recordedTime = result?.record?.time_in || result?.record?.time_out || actionTimeStr;
+if (type === 'in' && lateReasonVal && typeof NotificationService !== 'undefined') {
+void NotificationService.notifyAttendanceAppeal({
+teacherId,
+teacherName: Auth.userData?.name || Auth.currentUser?.displayName || 'GTK',
+dateStr,
+lateReason: lateReasonVal,
+timeIn: recordedTime
+});
+}
 AppConfig.showAttendanceSuccessModal({ type, timeStr: recordedTime, user: Auth.userData || Auth.currentUser, isUmmi, date: dateStr });
 capturedProofDataUrl = null;
 proofPreview.src = '';

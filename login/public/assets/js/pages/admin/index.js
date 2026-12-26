@@ -1646,9 +1646,13 @@ const match = dirMap[u.id] || dirMap[cleanName];
 return (match && match.position) || u.position || (AppConfig.isPureGuruUmmi(u) ? 'Guru Ummi' : (u.role === 'tendik' ? 'Tenaga Kependidikan' : 'Guru'));
 };
 const calcCutoff = (refD) => AppConfig.getPayrollCutoffRange(refD);
-let activeTab = 'payroll';
+const hashQueryStr = window.location.hash.split('?')[1] || '';
+const hashParams = new URLSearchParams(hashQueryStr);
+const reqTab = hashParams.get('tab');
+const reqDate = hashParams.get('date');
+let activeTab = reqTab === 'daily' ? 'daily' : 'payroll';
 let currentCutoff = calcCutoff(today);
-let selectedDailyDate = defaultDate;
+let selectedDailyDate = (reqDate && /^\d{4}-\d{2}-\d{2}$/.test(reqDate)) ? reqDate : defaultDate;
 const renderContent = async () => {
 const [dailyAttData, rangeAttData] = await Promise.all([
 DB.getTeacherAttendanceByDate(selectedDailyDate),
@@ -1887,29 +1891,32 @@ const date = btn.dataset.date;
 const uid = btn.dataset.uid;
 const name = btn.dataset.name;
 const reviewer = Auth.userData?.name || Auth.currentUser?.displayName || 'Waka Personalia';
-if (action === 'approve') {
-const note = prompt(`Terima Banding Kehadiran: ${name} (${date})
-Masukkan catatan dispensasi / alasan persetujuan:`, 'Toleransi disetujui Waka Personalia');
+if (action === 'approve' || action === 'reject') {
+const isApprove = action === 'approve';
+const defaultNote = isApprove ? 'Toleransi disetujui Waka Personalia' : 'Alasan keterlambatan tidak memenuhi syarat dispensasi';
+const promptTitle = isApprove
+? `Terima Banding Kehadiran: ${name} (${date})\nMasukkan catatan dispensasi / alasan persetujuan:`
+: `Tolak Banding Kehadiran: ${name} (${date})\nMasukkan alasan penolakan:`;
+const note = prompt(promptTitle, defaultNote);
 if (note === null) return;
 btn.disabled = true;
+const savedNote = note.trim() || defaultNote;
+const decisionStatus = isApprove ? 'approved' : 'rejected';
 await DB.saveTeacherAttendance(date, uid, {
-appeal_status: 'approved',
-appeal_note: note.trim() || 'Toleransi disetujui Waka Personalia',
+appeal_status: decisionStatus,
+appeal_note: savedNote,
 appeal_reviewed_by: reviewer,
 appeal_reviewed_at: new Date().toISOString()
 });
-await renderContent();
-} else if (action === 'reject') {
-const note = prompt(`Tolak Banding Kehadiran: ${name} (${date})
-Masukkan alasan penolakan:`, 'Alasan keterlambatan tidak memenuhi syarat dispensasi');
-if (note === null) return;
-btn.disabled = true;
-await DB.saveTeacherAttendance(date, uid, {
-appeal_status: 'rejected',
-appeal_note: note.trim() || 'Alasan keterlambatan tidak memenuhi syarat dispensasi',
-appeal_reviewed_by: reviewer,
-appeal_reviewed_at: new Date().toISOString()
+if (typeof NotificationService !== 'undefined') {
+void NotificationService.notifyAttendanceAppealResult({
+teacherId: uid,
+dateStr: date,
+decision: decisionStatus,
+note: savedNote,
+reviewerName: reviewer
 });
+}
 await renderContent();
 } else if (action === 'reopen') {
 if (confirm(`Kembalikan status banding ${name} (${date}) menjadi 'Menunggu Verifikasi'?`)) {
@@ -1920,6 +1927,9 @@ appeal_note: '',
 appeal_reviewed_by: reviewer,
 appeal_reviewed_at: new Date().toISOString()
 });
+if (typeof NotificationService !== 'undefined') {
+NotificationService.updateActionBadges();
+}
 await renderContent();
 }
 }

@@ -532,12 +532,54 @@ const NotificationService = {
     }
     this.updateActionBadges();
   },
+  async notifyAttendanceAppeal({ teacherId = '', teacherName = '', dateStr = '', lateReason = '', timeIn = '' }) {
+    const cleanReason = String(lateReason || '').trim();
+    if (!dateStr || !cleanReason) return;
+    const dateLabel = (typeof AppConfig !== 'undefined' && AppConfig.formatReportDateId)
+      ? AppConfig.formatReportDateId(dateStr)
+      : dateStr;
+    const timePart = timeIn ? `, pukul ${timeIn} WIB` : '';
+    const shortReason = cleanReason.length > 90 ? `${cleanReason.slice(0, 87)}...` : cleanReason;
+    const senderName = teacherName || 'GTK';
+    await this.sendToRole({
+      unit: ['WAKA_HUMAS_PERSONALIA', 'STAF_HUMAS_PERSONALIA'],
+      title: 'Pengajuan Banding Presensi',
+      message: `${senderName} mengajukan banding keterlambatan (${dateLabel}${timePart}): "${shortReason}".`,
+      link: `#/admin/attendance?tab=daily&date=${encodeURIComponent(dateStr)}`,
+      type: 'warning',
+      action: 'Tinjau Banding',
+      excludeUid: teacherId || null
+    });
+    this.updateActionBadges();
+  },
+  async notifyAttendanceAppealResult({ teacherId = '', dateStr = '', decision = '', note = '', reviewerName = '' }) {
+    if (!teacherId || (decision !== 'approved' && decision !== 'rejected')) return;
+    const isApproved = decision === 'approved';
+    const dateLabel = (typeof AppConfig !== 'undefined' && AppConfig.formatReportDateId && dateStr)
+      ? AppConfig.formatReportDateId(dateStr)
+      : (dateStr || '-');
+    const reviewer = reviewerName || 'Waka Personalia';
+    const cleanNote = String(note || '').trim();
+    const notePart = cleanNote ? ` Catatan: "${cleanNote}"` : '';
+    await this.send({
+      recipientUid: teacherId,
+      title: isApproved ? 'Banding Presensi Disetujui' : 'Banding Presensi Ditolak',
+      message: isApproved
+        ? `Banding keterlambatan Anda (${dateLabel}) disetujui oleh ${reviewer}.${notePart}`
+        : `Banding keterlambatan Anda (${dateLabel}) ditolak oleh ${reviewer}.${notePart}`,
+      link: '#/attendance',
+      type: isApproved ? 'success' : 'warning',
+      action: 'Lihat Riwayat'
+    });
+    this.updateActionBadges();
+  },
   async updateActionBadges() {
     if (!isDBReady() || !window.Auth || !Auth.currentUser) return;
     const assignments = Auth.currentAssignments || AppConfig.getRoleAssignments(Auth.userData || {});
     const uid = Auth.currentUser.uid;
     const isKur = assignments.includes('WAKA_KURIKULUM') || assignments.includes('STAF_KURIKULUM');
     const isHum = assignments.includes('WAKA_HUMAS_PERSONALIA') || assignments.includes('STAF_HUMAS_PERSONALIA');
+    const isAdmin = !!(window.Auth && Auth.userData && Auth.userData.role === AppConfig.ROLES.ADMIN);
     const isKes = assignments.includes('WAKA_KESISWAAN') || assignments.includes('STAF_KESISWAAN');
     const isKeu = assignments.includes('WAKA_KEUANGAN') || assignments.includes('STAF_KEUANGAN');
     const isSar = assignments.includes('WAKA_SARPRAS') || assignments.includes('STAF_SARPRAS');
@@ -577,6 +619,25 @@ const NotificationService = {
         setBadge('#/guru/portfolio', s.numChildren());
         setBadge('#/tendik/portfolio', s.numChildren());
       }));
+    }
+    if (isHum || isAdmin) {
+      const endDate = new Date();
+      const startDate = new Date(endDate);
+      startDate.setDate(startDate.getDate() - 35);
+      const pad = (n) => String(n).padStart(2, '0');
+      const toDateStr = (d) => (AppConfig.getTodayDateStr ? AppConfig.getTodayDateStr(d) : `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`);
+      tasks.push(DB.getTeacherAttendanceRange(toDateStr(startDate), toDateStr(endDate)).then((rangeData) => {
+        let pendingCount = 0;
+        Object.values(rangeData || {}).forEach((byTeacher) => {
+          if (!byTeacher || typeof byTeacher !== 'object') return;
+          Object.values(byTeacher).forEach((rec) => {
+            if (rec && rec.time_in && rec.late_reason && String(rec.late_reason).trim() !== '' && rec.appeal_status !== 'approved' && rec.appeal_status !== 'rejected') {
+              pendingCount++;
+            }
+          });
+        });
+        setBadge('#/admin/attendance', pendingCount);
+      }).catch(() => {}));
     }
     if (isKes) {
       tasks.push(db.ref('student_affairs/leaves').orderByChild('status').equalTo('Diajukan').once('value').then((s) => {
