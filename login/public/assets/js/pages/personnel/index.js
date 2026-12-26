@@ -31,16 +31,18 @@ const PersonnelPages = {
     });
     const settings = settingsData || {};
     const scheduleDefs = AppConfig.SCHEDULE_DAY_DEFS;
+    const geofenceCfg = AppConfig.getAttendanceGeofence ? AppConfig.getAttendanceGeofence(settings.attendanceRules) : { lat: -7.378448579234777, lng: 112.75929775962251, radiusMeters: 50, maxAccuracyMeters: 200 };
+    const cutoffCfg = AppConfig.getPayrollCutoffConfig ? AppConfig.getPayrollCutoffConfig(settings.attendanceRules) : { startDay: 29, endDay: 28 };
     const renderScheduleRows = (group) => {
       const defs = scheduleDefs[group] || [];
       const currentGroup = settings.attendanceRules?.schedules?.[group] || {};
       return defs.map((d) => {
         const cur = currentGroup[d.key] || {};
         let status = d.status;
-        if (cur.isCustom || cur.status === 'custom') status = 'custom';
-        else if (cur.isOff) status = 'off';
-        else if (cur.isOptional) status = 'optional';
-        else if (cur.inStart || cur.inEnd) status = 'active';
+        if (cur.isOff || cur.status === 'off') status = 'off';
+        else if (cur.isOptional || cur.status === 'optional') status = 'optional';
+        else if (cur.isCustom || cur.status === 'custom') status = 'custom';
+        else if (cur.inStart || cur.inEnd || cur.status === 'active') status = 'active';
         const inStartVal = cur.inStart || d.inStart;
         const inEndVal = cur.inEnd || d.inEnd;
         const outStartVal = cur.outStart || d.outStart;
@@ -113,21 +115,21 @@ const PersonnelPages = {
         <div class="card-body">
           <div class="quick-nav-grid">
             ${App.renderQuickNav([
-              { href: '#/personnel/data', icon: 'ph-folder-user', title: 'Data Kepegawaian', desc: 'Buku induk & berkas GTK' },
-              { href: '#/personnel/leaves', icon: 'ph-calendar-check', title: 'Izin & Cuti GTK', desc: 'Verifikasi izin tidak masuk, udzur & hak cuti resmi' },
-              { href: '#/admin/assignments', icon: 'ph-tree-structure', title: 'Distribusi Penugasan', desc: 'Plotting Waka, Tim & Wali Kelas' },
-              { href: '#/admin/attendance', icon: 'ph-clock-user', title: 'Pantau Disiplin GTK', desc: 'Monitoring presensi GPS realtime' },
-              { href: '#/personnel/evaluations', icon: 'ph-chart-line-up', title: 'Penilaian Kinerja SDM', desc: 'Rubrik 3 pilar Majelis Dikdasmen' },
-              { href: '#/personnel/disciplinary', icon: 'ph-warning-octagon', title: 'Peringatan & Disiplin SDM', desc: 'Pencatatan teguran lisan, tertulis & SP' },
-              { href: '#/personnel/portfolio', icon: 'ph-folder-star', title: 'Portofolio & Telaah GTK', desc: 'Rekam jejak pelatihan, diklat & verifikasi (ACC) berkas GTK' },
-              { href: '#/humas/official-travel', icon: 'ph-airplane-takeoff', title: 'Verifikasi Perjalanan Dinas', desc: 'Validasi surat tugas & penetapan vakasi' },
-              { href: '#/gtk/salary-slip', icon: 'ph-receipt', title: 'Slip Gaji Pribadi', desc: 'Rincian honorarium & gaji staf personalia' },
-              { href: '#/personnel/complaints', icon: 'ph-chat-teardrop-dots', title: 'Layanan Pengaduan', desc: 'Aspirasi & masukan wali murid' },
-              { href: '#/personnel/events', icon: 'ph-calendar-plus', title: 'Manajemen Acara', desc: 'Kepanitiaan agenda besar sekolah' },
-              { href: '#/komite/activities', icon: 'ph-users-three', title: 'Kegiatan Paguyuban', desc: 'Agenda & kemitraan paguyuban wali murid' },
-              { href: '#/komite/finance-paguyuban', icon: 'ph-wallet', title: 'Keuangan Paguyuban', desc: 'Transparansi kas paguyuban & komite' },
-              { href: '#/personnel/partnerships', icon: 'ph-handshake', title: 'Kemitraan & MoU', desc: 'Kerja sama instansi eksternal' }
-            ])}
+      { href: '#/personnel/data', icon: 'ph-folder-user', title: 'Data Kepegawaian', desc: 'Buku induk & berkas GTK' },
+      { href: '#/personnel/leaves', icon: 'ph-calendar-check', title: 'Izin & Cuti GTK', desc: 'Verifikasi izin tidak masuk, udzur & hak cuti resmi' },
+      { href: '#/admin/assignments', icon: 'ph-tree-structure', title: 'Distribusi Penugasan', desc: 'Plotting Waka, Tim & Wali Kelas' },
+      { href: '#/admin/attendance', icon: 'ph-clock-user', title: 'Pantau Disiplin GTK', desc: 'Monitoring presensi GPS realtime' },
+      { href: '#/personnel/evaluations', icon: 'ph-chart-line-up', title: 'Penilaian Kinerja SDM', desc: 'Rubrik 3 pilar Majelis Dikdasmen' },
+      { href: '#/personnel/disciplinary', icon: 'ph-warning-octagon', title: 'Peringatan & Disiplin SDM', desc: 'Pencatatan teguran lisan, tertulis & SP' },
+      { href: '#/personnel/portfolio', icon: 'ph-folder-star', title: 'Portofolio & Telaah GTK', desc: 'Rekam jejak pelatihan, diklat & verifikasi (ACC) berkas GTK' },
+      { href: '#/humas/official-travel', icon: 'ph-airplane-takeoff', title: 'Verifikasi Perjalanan Dinas', desc: 'Validasi surat tugas & penetapan vakasi' },
+      { href: '#/gtk/salary-slip', icon: 'ph-receipt', title: 'Slip Gaji Pribadi', desc: 'Rincian honorarium & gaji staf personalia' },
+      { href: '#/personnel/complaints', icon: 'ph-chat-teardrop-dots', title: 'Layanan Pengaduan', desc: 'Aspirasi & masukan wali murid' },
+      { href: '#/personnel/events', icon: 'ph-calendar-plus', title: 'Manajemen Acara', desc: 'Kepanitiaan agenda besar sekolah' },
+      { href: '#/komite/activities', icon: 'ph-users-three', title: 'Kegiatan Paguyuban', desc: 'Agenda & kemitraan paguyuban wali murid' },
+      { href: '#/komite/finance-paguyuban', icon: 'ph-wallet', title: 'Keuangan Paguyuban', desc: 'Transparansi kas paguyuban & komite' },
+      { href: '#/personnel/partnerships', icon: 'ph-handshake', title: 'Kemitraan & MoU', desc: 'Kerja sama instansi eksternal' }
+    ])}
           </div>
         </div>
       </section>
@@ -240,10 +242,56 @@ const PersonnelPages = {
               </div>
             </div>
             <div class="sched-override-actions">
+              <label class="form-switch" title="Centang agar tanggal libur/akhir pekan mingguan (Sabtu/Minggu/Jumat Ummi) di dalam rentang tetap libur/opsional.">
+                <input type="checkbox" id="ov-respect-weekly-off" checked>
+                <span>Lewati libur &amp; akhir pekan mingguan (hanya ubah hari kerja reguler)</span>
+              </label>
               <button type="submit" class="btn btn-primary btn-sm"><i class="ph ph-plus-circle"></i> Simpan Pengecualian Tanggal</button>
             </div>
           </form>
           <div id="overrides-list-wrap" class="table-wrap sched-override-table-wrap"></div>
+        </div>
+      </section>
+      <section class="card section-spacer">
+        <div class="card-header mk-header">
+          <h3 class="card-title"><i class="ph ph-map-pin-area"></i> Lokasi Presensi (Geofence) &amp; Cutoff Penggajian</h3>
+          <span class="badge badge-primary">Pengaturan Dinamis</span>
+        </div>
+        <div class="card-body">
+          <p class="text-muted sched-override-note">
+            <i class="ph ph-info"></i> Atur titik koordinat sekolah, radius jarak presensi yang diizinkan, batas akurasi GPS, serta tanggal tutup buku (cutoff) rekap penggajian &amp; slip gaji.
+          </p>
+          <form id="form-attendance-geofence-cutoff">
+            <div class="sched-override-grid">
+              <div class="form-group">
+                <label>Latitude Titik Presensi</label>
+                <input type="number" step="any" id="set-geo-lat" class="form-control" value="${geofenceCfg.lat}" required>
+              </div>
+              <div class="form-group">
+                <label>Longitude Titik Presensi</label>
+                <input type="number" step="any" id="set-geo-lng" class="form-control" value="${geofenceCfg.lng}" required>
+              </div>
+              <div class="form-group">
+                <label>Radius Area Sekolah (Meter)</label>
+                <input type="number" min="10" max="5000" id="set-geo-radius" class="form-control" value="${geofenceCfg.radiusMeters}" required>
+              </div>
+              <div class="form-group">
+                <label>Maksimal Akurasi GPS (Meter)</label>
+                <input type="number" min="20" max="2000" id="set-geo-acc" class="form-control" value="${geofenceCfg.maxAccuracyMeters}" required>
+              </div>
+              <div class="form-group">
+                <label>Tanggal Mulai Cutoff (1–28)</label>
+                <input type="number" min="1" max="28" id="set-cutoff-start" class="form-control" value="${cutoffCfg.startDay}" required>
+              </div>
+              <div class="form-group">
+                <label>Tanggal Selesai Cutoff (1–31)</label>
+                <input type="number" min="1" max="31" id="set-cutoff-end" class="form-control" value="${cutoffCfg.endDay}" required>
+              </div>
+            </div>
+            <div class="sched-override-actions">
+              <button type="submit" class="btn btn-primary btn-sm"><i class="ph ph-floppy-disk"></i> Simpan Lokasi &amp; Cutoff</button>
+            </div>
+          </form>
         </div>
       </section>
       <section class="card">
@@ -389,49 +437,36 @@ const PersonnelPages = {
       };
     }
     bindSettingsForm('form-attendance-time-settings', () => {
-      const gtkSched = {};
-      const ummiSched = {};
-      (scheduleDefs.gtk || []).forEach((d) => {
-        const day = d.key;
-        const status = document.querySelector(`.sched-gtk-status[data-day="${day}"]`)?.value || d.status;
-        const inStart = document.querySelector(`.sched-gtk-in-start[data-day="${day}"]`)?.value || d.inStart;
-        const inEnd = document.querySelector(`.sched-gtk-in-end[data-day="${day}"]`)?.value || d.inEnd;
-        const outStart = document.querySelector(`.sched-gtk-out-start[data-day="${day}"]`)?.value || d.outStart;
-        const outEnd = document.querySelector(`.sched-gtk-out-end[data-day="${day}"]`)?.value || d.outEnd;
-        const customActivity = document.querySelector(`.sched-gtk-activity[data-day="${day}"]`)?.value || d.customActivity || '';
-        gtkSched[day] = {
-          inStart,
-          inEnd,
-          outStart,
-          outEnd,
-          status,
-          isCustom: status === 'custom',
-          customActivity: status === 'custom' ? customActivity : '',
-          isOff: status === 'off',
-          isOptional: status === 'optional'
-        };
-      });
-      (scheduleDefs.ummi || []).forEach((d) => {
-        const day = d.key;
-        const status = document.querySelector(`.sched-ummi-status[data-day="${day}"]`)?.value || d.status;
-        const inStart = document.querySelector(`.sched-ummi-in-start[data-day="${day}"]`)?.value || d.inStart;
-        const inEnd = document.querySelector(`.sched-ummi-in-end[data-day="${day}"]`)?.value || d.inEnd;
-        const outStart = document.querySelector(`.sched-ummi-out-start[data-day="${day}"]`)?.value || d.outStart;
-        const outEnd = document.querySelector(`.sched-ummi-out-end[data-day="${day}"]`)?.value || d.outEnd;
-        const customActivity = document.querySelector(`.sched-ummi-activity[data-day="${day}"]`)?.value || d.customActivity || '';
-        ummiSched[day] = {
-          inStart,
-          inEnd,
-          outStart,
-          outEnd,
-          status,
-          isCustom: status === 'custom',
-          customActivity: status === 'custom' ? customActivity : '',
-          isOff: status === 'off',
-          isOptional: status === 'optional',
-          noLatePenalty: status === 'optional' || status === 'custom'
-        };
-      });
+      const collectGroupSchedule = (group) => {
+        const result = {};
+        (scheduleDefs[group] || []).forEach((d) => {
+          const day = d.key;
+          const status = document.querySelector(`.sched-${group}-status[data-day="${day}"]`)?.value || d.status;
+          const inStart = document.querySelector(`.sched-${group}-in-start[data-day="${day}"]`)?.value || d.inStart;
+          const inEnd = document.querySelector(`.sched-${group}-in-end[data-day="${day}"]`)?.value || d.inEnd;
+          const outStart = document.querySelector(`.sched-${group}-out-start[data-day="${day}"]`)?.value || d.outStart;
+          const outEnd = document.querySelector(`.sched-${group}-out-end[data-day="${day}"]`)?.value || d.outEnd;
+          const customActivity = document.querySelector(`.sched-${group}-activity[data-day="${day}"]`)?.value || d.customActivity || '';
+          const isOptional = status === 'optional';
+          const isCustom = status === 'custom';
+          result[day] = {
+            inStart,
+            inEnd,
+            outStart,
+            outEnd,
+            status,
+            attendanceType: isCustom ? 'custom' : 'daily',
+            isCustom,
+            customActivity: isCustom ? customActivity : '',
+            isOff: status === 'off',
+            isOptional,
+            noLatePenalty: isOptional || isCustom
+          };
+        });
+        return result;
+      };
+      const gtkSched = collectGroupSchedule('gtk');
+      const ummiSched = collectGroupSchedule('ummi');
       const allowFlexible = document.getElementById('set-flexible-time')?.checked || false;
       return {
         scheduleVersion: 2,
@@ -444,6 +479,24 @@ const PersonnelPages = {
         checkInEnd: gtkSched.senin?.inEnd || '06:45',
         checkOutStart: gtkSched.senin?.outStart || '14:30',
         checkOutEnd: gtkSched.senin?.outEnd || '17:30'
+      };
+    });
+    bindSettingsForm('form-attendance-geofence-cutoff', () => {
+      const lat = Number(document.getElementById('set-geo-lat')?.value);
+      const lng = Number(document.getElementById('set-geo-lng')?.value);
+      const radiusMeters = Math.max(10, Math.round(Number(document.getElementById('set-geo-radius')?.value) || 50));
+      const maxAccuracyMeters = Math.max(20, Math.round(Number(document.getElementById('set-geo-acc')?.value) || 200));
+      const payrollCutoffStart = Math.min(28, Math.max(1, Math.round(Number(document.getElementById('set-cutoff-start')?.value) || 29)));
+      const payrollCutoffEnd = Math.min(31, Math.max(1, Math.round(Number(document.getElementById('set-cutoff-end')?.value) || 28)));
+      return {
+        payrollCutoffStart,
+        payrollCutoffEnd,
+        geofence: {
+          lat: Number.isFinite(lat) ? lat : geofenceCfg.lat,
+          lng: Number.isFinite(lng) ? lng : geofenceCfg.lng,
+          radiusMeters,
+          maxAccuracyMeters
+        }
       };
     });
     bindSettingsForm('form-attendance-date-settings', () => ({
@@ -468,12 +521,18 @@ const PersonnelPages = {
       };
     }
     const ovStatusEl = document.getElementById('ov-status');
+    const ovRespectEl = document.getElementById('ov-respect-weekly-off');
     const toggleOvTimeInputs = () => {
       const isOff = ovStatusEl?.value === 'off';
+      const isActive = ovStatusEl?.value === 'active';
       ['ov-in-start', 'ov-in-end', 'ov-out-start', 'ov-out-end'].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.disabled = isOff;
       });
+      if (ovRespectEl) {
+        ovRespectEl.disabled = !isActive;
+        ovRespectEl.checked = isActive;
+      }
     };
     if (ovStatusEl) {
       ovStatusEl.addEventListener('change', toggleOvTimeInputs);
@@ -500,6 +559,7 @@ const PersonnelPages = {
                 <td><span class="badge badge-outline">${AppConfig.escapeHtml(grpLabels[ov.group || 'all'] || 'Semua')}</span></td>
                 <td>
                   <span class="badge ${ov.isOff || ov.status === 'off' ? 'badge-secondary' : 'badge-primary'}">${AppConfig.escapeHtml(stLabels[ov.status] || (ov.isOff ? 'Libur' : 'Aktif'))}</span>
+                  ${ov.respectWeeklyOff ? '<span class="badge badge-outline">Hari Kerja Saja</span>' : ''}
                   ${!(ov.isOff || ov.status === 'off') ? `<div class="small text-muted">Masuk ${AppConfig.escapeHtml(ov.inStart || '-')}-${AppConfig.escapeHtml(ov.inEnd || '-')} · Pulang ${AppConfig.escapeHtml(ov.outStart || '-')}</div>` : ''}
                 </td>
                 <td><button type="button" class="btn btn-xs btn-outline-danger btn-del-override" data-id="${AppConfig.escapeHtml(ov.id)}"><i class="ph ph-trash"></i> Hapus</button></td>
@@ -558,6 +618,7 @@ const PersonnelPages = {
           const current = await DB.getSettings();
           const prevRules = current.attendanceRules || {};
           const ovId = `ov_${Date.now()}`;
+          const respectWeeklyOff = Boolean(status === 'active' && ovRespectEl && ovRespectEl.checked);
           const newOv = {
             id: ovId,
             title,
@@ -565,6 +626,7 @@ const PersonnelPages = {
             endDate,
             group,
             status,
+            respectWeeklyOff,
             isOff: status === 'off',
             isOptional: status === 'optional',
             isCustom: status === 'custom',

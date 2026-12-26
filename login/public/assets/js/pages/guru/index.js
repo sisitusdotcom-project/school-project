@@ -1,4 +1,3 @@
-const ATTENDANCE_GEOFENCE = AppConfig.attendanceGeofence;
 const GuruPages = {
 async renderDashboard(container) {
 const role = Auth.currentRole || Auth.userData?.role;
@@ -2332,11 +2331,11 @@ btn.disabled = false;
 },
 async renderTeacherAttendance(container) {
 Router.setTitle('Presensi Kehadiran', 'Rekam kehadiran harian Anda di area sekolah.');
-const geofence = ATTENDANCE_GEOFENCE;
-const schoolLat = geofence.lat;
-const schoolLng = geofence.lng;
-const maxRadius = geofence.radiusMeters;
-const maxAccuracy = 200;
+let geofence = AppConfig.getAttendanceGeofence ? AppConfig.getAttendanceGeofence() : AppConfig.attendanceGeofence;
+let schoolLat = geofence.lat;
+let schoolLng = geofence.lng;
+let maxRadius = geofence.radiusMeters;
+let maxAccuracy = geofence.maxAccuracyMeters || 200;
 const hasLocalGeofence = Number.isFinite(schoolLat) && Number.isFinite(schoolLng) && Number.isFinite(maxRadius) && maxRadius > 0;
 const hostName = window.location.host;
 const isUmmi = AppConfig.isPureGuruUmmi(Auth.userData || Auth.currentUser);
@@ -2647,22 +2646,27 @@ const dateStr = AppConfig.getLocalDateStr ? AppConfig.getLocalDateStr(today) : t
 const teacherId = Auth.currentUser.uid;
 const loadHistory = async () => {
 const nowRange = new Date();
-const curRangeCutoff = AppConfig.getPayrollCutoffRange ? AppConfig.getPayrollCutoffRange(nowRange) : null;
-const prevRefD = curRangeCutoff ? new Date(curRangeCutoff.sD.getFullYear(), curRangeCutoff.sD.getMonth(), curRangeCutoff.sD.getDate() - 1) : nowRange;
-const prevRangeCutoff = AppConfig.getPayrollCutoffRange ? AppConfig.getPayrollCutoffRange(prevRefD) : null;
-const histStartStr = prevRangeCutoff ? prevRangeCutoff.startStr : '';
-const histEndStr = curRangeCutoff ? curRangeCutoff.endStr : dateStr;
-const [myAtt, fullHist, settings] = await Promise.all([
+const [myAtt, settings] = await Promise.all([
 DB.getTeacherAttendance(dateStr, teacherId),
-(histStartStr && histEndStr && DB.getTeacherAttendanceHistoryByRange)
-? DB.getTeacherAttendanceHistoryByRange(teacherId, histStartStr, histEndStr)
-: DB.getTeacherAttendanceHistory(teacherId, 60),
 DB.getSettings()
 ]);
+const curRangeCutoff = AppConfig.getPayrollCutoffRange ? AppConfig.getPayrollCutoffRange(nowRange, settings?.attendanceRules) : null;
+const prevRefD = curRangeCutoff ? new Date(curRangeCutoff.sD.getFullYear(), curRangeCutoff.sD.getMonth(), curRangeCutoff.sD.getDate() - 1) : nowRange;
+const prevRangeCutoff = AppConfig.getPayrollCutoffRange ? AppConfig.getPayrollCutoffRange(prevRefD, settings?.attendanceRules) : null;
+const histStartStr = prevRangeCutoff ? prevRangeCutoff.startStr : '';
+const histEndStr = curRangeCutoff ? curRangeCutoff.endStr : dateStr;
+const fullHist = (histStartStr && histEndStr && DB.getTeacherAttendanceHistoryByRange)
+? await DB.getTeacherAttendanceHistoryByRange(teacherId, histStartStr, histEndStr)
+: await DB.getTeacherAttendanceHistory(teacherId, 60);
 currentMyAtt = myAtt;
-const sched = AppConfig.getAttendanceSchedule ? AppConfig.getAttendanceSchedule(settings?.attendanceRules, isUmmi, new Date()) : (initSched || {
-inStart: '06:00', inEnd: isUmmi ? '07:15' : '06:45', outStart: isUmmi ? '12:30' : '14:30', outEnd: '17:30', isOff: false, label: `${isUmmi ? 'Guru Ummi' : 'GTK'}: Masuk 06:00`
-});
+if (AppConfig.getAttendanceGeofence) {
+geofence = AppConfig.getAttendanceGeofence(settings?.attendanceRules);
+schoolLat = geofence.lat;
+schoolLng = geofence.lng;
+maxRadius = geofence.radiusMeters;
+maxAccuracy = geofence.maxAccuracyMeters || 200;
+}
+const sched = AppConfig.getAttendanceSchedule ? AppConfig.getAttendanceSchedule(settings?.attendanceRules, isUmmi, new Date()) : initSched;
 currentSchedule = sched;
 const schedBadge = document.getElementById('att-schedule-badge');
 if (schedBadge) {
@@ -2688,8 +2692,11 @@ stopCamera();
 stopGeolocationWatch();
 } else {
 if (actionsRow && (!myAtt || !myAtt.time_in || !myAtt.time_out)) actionsRow.style.display = 'flex';
+if (btnCheckin && (!myAtt || !myAtt.time_in)) btnCheckin.style.display = '';
+if (btnCheckout && (!myAtt || !myAtt.time_out)) btnCheckout.style.display = '';
+if (proofPanel && (!myAtt || !myAtt.time_in || !myAtt.time_out)) proofPanel.style.display = '';
 if (lateNoticeBox) {
-const curTime = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+const curTime = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
 const isCurLate = AppConfig.isAttendanceLate ? AppConfig.isAttendanceLate(curTime, sched) : false;
 if (!myAtt?.time_in && isCurLate && !sched.noLatePenalty && (!sched.isOptional || !isUmmi)) {
 lateNoticeBox.style.display = 'block';
@@ -2800,9 +2807,9 @@ const gradeContainer = document.getElementById('att-grade-container');
 const fullTbody = document.getElementById('att-full-history-tbody');
 const renderHistoryAndGrade = () => {
 const nowD = new Date();
-const curCutoff = AppConfig.getPayrollCutoffRange(nowD);
+const curCutoff = AppConfig.getPayrollCutoffRange(nowD, settings?.attendanceRules);
 const prevCutoffDate = new Date(curCutoff.sD.getFullYear(), curCutoff.sD.getMonth(), curCutoff.sD.getDate() - 1);
-const prevCutoff = AppConfig.getPayrollCutoffRange(prevCutoffDate);
+const prevCutoff = AppConfig.getPayrollCutoffRange(prevCutoffDate, settings?.attendanceRules);
 const curMonthEnd = new Date(nowD.getFullYear(), nowD.getMonth() + 1, 0);
 const curCutoffShort = `${curCutoff.sD.getDate()} ${curCutoff.sD.toLocaleString('id-ID', { month: 'short' })} - ${curCutoff.eD.getDate()} ${curCutoff.eD.toLocaleString('id-ID', { month: 'short' })}`;
 const prevCutoffShort = `${prevCutoff.sD.getDate()} ${prevCutoff.sD.toLocaleString('id-ID', { month: 'short' })} - ${prevCutoff.eD.getDate()} ${prevCutoff.eD.toLocaleString('id-ID', { month: 'short' })}`;
@@ -4594,16 +4601,14 @@ Router.setTitle('Slip Gaji Pribadi', 'Rincian gaji dan rekap tunjangan bulanan r
 const user = Auth.userData || Auth.currentUser || {};
 const uid = (Auth.currentUser && Auth.currentUser.uid) || user.uid;
 const today = new Date();
-const cutoff = AppConfig.getPayrollCutoffRange ? AppConfig.getPayrollCutoffRange(today) : {
-startStr: '2026-09-29', endStr: '2026-10-28', monthLabel: 'Oktober 2026', cutoffLabel: '29 Sep 2026 s/d 28 Okt 2026', sD: new Date(2026, 8, 29), eD: new Date(2026, 9, 28)
-};
-const [directoryData, salariesData, rangeAttData, settings, ummiClassesData] = await Promise.all([
+const [directoryData, salariesData, settings, ummiClassesData] = await Promise.all([
 DB._readCollection ? DB._readCollection('personnel/directory', {}) : Promise.resolve({}),
 DB._readCollection ? DB._readCollection('finance/salaries', {}) : Promise.resolve({}),
-DB.getTeacherAttendanceRange(cutoff.startStr, cutoff.endStr),
 DB.getSettings(),
 DB._readCollection ? DB._readCollection('ummi_classes', {}) : Promise.resolve({})
 ]);
+const cutoff = AppConfig.getPayrollCutoffRange(today, settings?.attendanceRules);
+const rangeAttData = await DB.getTeacherAttendanceRange(cutoff.startStr, cutoff.endStr);
 const dirList = DB.toArray(directoryData);
 const cleanUserName = (user.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const empProfile = dirList.find(d => d.userId === uid || (d.name && d.name.toLowerCase().replace(/[^a-z0-9]/g, '') === cleanUserName)) || {};

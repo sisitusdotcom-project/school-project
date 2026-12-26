@@ -472,8 +472,8 @@
             { key: 'rabu', label: 'Rabu', note: 'Batas Masuk 06.45 | Pulang 15.15', status: 'active', inStart: '06:00', inEnd: '06:45', outStart: '15:15', outEnd: '17:30' },
             { key: 'kamis', label: 'Kamis', note: 'Batas Masuk 06.45 | Pulang 14.45', status: 'active', inStart: '06:00', inEnd: '06:45', outStart: '14:45', outEnd: '17:30' },
             { key: 'jumat', label: 'Jumat', note: 'Batas Masuk 06.45 | Pulang 12.45', status: 'active', inStart: '06:00', inEnd: '06:45', outStart: '12:45', outEnd: '17:30' },
-            { key: 'sabtu', label: 'Sabtu', note: 'Absensi Custom (Kajian / Pelatihan)', status: 'custom', inStart: '07:00', inEnd: '08:00', outStart: '11:00', outEnd: '13:00', customActivity: 'Kajian Rutin GTK' },
-            { key: 'minggu', label: 'Minggu', note: 'Absensi Custom (Pelatihan / Kajian Ahad)', status: 'custom', inStart: '06:00', inEnd: '07:30', outStart: '11:00', outEnd: '13:00', customActivity: 'Pelatihan & Pembinaan GTK' }
+            { key: 'sabtu', label: 'Sabtu', note: 'Opsional (Kajian / Pembinaan)', status: 'optional', inStart: '07:00', inEnd: '08:00', outStart: '11:00', outEnd: '13:00', customActivity: 'Kajian / Pembinaan GTK' },
+            { key: 'minggu', label: 'Minggu', note: 'Libur (Tidak Ada Absen)', status: 'off', inStart: '06:00', inEnd: '07:30', outStart: '11:00', outEnd: '13:00', customActivity: 'Pelatihan & Pembinaan GTK' }
         ]),
         ummi: Object.freeze([
             { key: 'senin', label: 'Senin', note: 'Batas Masuk 07.15 | Pulang 12.30', status: 'active', inStart: '06:00', inEnd: '07:15', outStart: '12:30', outEnd: '15:00' },
@@ -481,9 +481,15 @@
             { key: 'rabu', label: 'Rabu', note: 'Batas Masuk 07.15 | Pulang 12.30', status: 'active', inStart: '06:00', inEnd: '07:15', outStart: '12:30', outEnd: '15:00' },
             { key: 'kamis', label: 'Kamis', note: 'Batas Masuk 07.00 | Pulang 12.00', status: 'active', inStart: '06:00', inEnd: '07:00', outStart: '12:00', outEnd: '15:00' },
             { key: 'jumat', label: 'Jumat', note: 'Libur (Tidak Ada Absen)', status: 'off', inStart: '06:00', inEnd: '07:00', outStart: '11:00', outEnd: '13:00' },
-            { key: 'sabtu', label: 'Sabtu', note: 'Absensi Custom (Kajian & Munaqosyah)', status: 'custom', inStart: '06:00', inEnd: '08:00', outStart: '10:00', outEnd: '13:00', customActivity: 'Kajian & Munaqosyah Ummi' },
-            { key: 'minggu', label: 'Minggu', note: 'Absensi Custom (Pelatihan Guru Ummi)', status: 'custom', inStart: '06:00', inEnd: '07:30', outStart: '11:00', outEnd: '13:00', customActivity: 'Pelatihan Guru Ummi' }
+            { key: 'sabtu', label: 'Sabtu', note: 'Opsional (Kajian & Munaqosyah)', status: 'optional', inStart: '06:00', inEnd: '08:00', outStart: '10:00', outEnd: '13:00', customActivity: 'Kajian & Munaqosyah Ummi' },
+            { key: 'minggu', label: 'Minggu', note: 'Libur (Tidak Ada Absen)', status: 'off', inStart: '06:00', inEnd: '07:30', outStart: '11:00', outEnd: '13:00', customActivity: 'Pelatihan Guru Ummi' }
         ])
+    });
+    const SCHOOL_GEOFENCE = Object.freeze({
+        lat: -7.378448579234777,
+        lng: 112.75929775962251,
+        radiusMeters: 50,
+        maxAccuracyMeters: 200
     });
     const DEFAULT_SETTINGS = Object.freeze({
         currentAcademicYear: '2026/2027',
@@ -505,6 +511,9 @@
             checkOutEnd: '17:30',
             attendanceStartDate: '',
             attendanceEndDate: '',
+            payrollCutoffStart: 29,
+            payrollCutoffEnd: 28,
+            geofence: SCHOOL_GEOFENCE,
             dateOverrides: Object.freeze({}),
             scheduleHistory: Object.freeze([]),
             schedules: Object.freeze({
@@ -722,6 +731,26 @@
                 });
             }
         }
+        const resolveBaseWeeklySchedule = () => {
+            let targetSchedules = r.schedules || DEFAULT_SETTINGS.attendanceRules.schedules;
+            let targetAllowFlex = r.allowFlexibleTime === true;
+            let resolvedSource = 'weekly';
+            const historyList = toArray(r.scheduleHistory || {})
+                .filter((h) => h && h.effectiveFrom && h.schedules)
+                .sort((a, b) => String(b.effectiveFrom).localeCompare(String(a.effectiveFrom)));
+            if (historyList.length) {
+                const matchedHist = historyList.find((h) => String(h.effectiveFrom) <= dateStr);
+                if (matchedHist) {
+                    targetSchedules = matchedHist.schedules;
+                    targetAllowFlex = matchedHist.allowFlexibleTime === true;
+                    resolvedSource = 'history';
+                }
+            }
+            const groupSched = targetSchedules[groupKey] || DEFAULT_SETTINGS.attendanceRules.schedules[groupKey] || {};
+            const defGroup = DEFAULT_SETTINGS.attendanceRules.schedules[groupKey] || {};
+            const daySched = groupSched[dayKey] || defGroup[dayKey] || {};
+            return _formatResolvedAttendanceSchedule(daySched, dayKey, groupKey, targetAllowFlex, resolvedSource);
+        };
         const overrides = toArray(r.dateOverrides || {}).filter((ov) => {
             if (!ov || !ov.startDate) return false;
             const endD = ov.endDate || ov.startDate;
@@ -737,6 +766,12 @@
                 return (Number(b.updatedAt || b.createdAt || 0)) - (Number(a.updatedAt || a.createdAt || 0));
             });
             const ov = overrides[0];
+            if (ov.respectWeeklyOff === true) {
+                const baseSched = resolveBaseWeeklySchedule();
+                if (baseSched.isOff || baseSched.isOptional || baseSched.isCustom) {
+                    return baseSched;
+                }
+            }
             return _formatResolvedAttendanceSchedule(ov, dayKey, groupKey, ov.allowFlexible === true || r.allowFlexibleTime === true, 'override', {
                 overrideId: ov.id || '',
                 overrideTitle: ov.title || ''
@@ -749,24 +784,7 @@
                 ...(snap.overrideTitle ? { overrideTitle: snap.overrideTitle } : {})
             });
         }
-        let targetSchedules = r.schedules || DEFAULT_SETTINGS.attendanceRules.schedules;
-        let targetAllowFlex = r.allowFlexibleTime === true;
-        let resolvedSource = 'weekly';
-        const historyList = toArray(r.scheduleHistory || {})
-            .filter((h) => h && h.effectiveFrom && h.schedules)
-            .sort((a, b) => String(b.effectiveFrom).localeCompare(String(a.effectiveFrom)));
-        if (historyList.length) {
-            const matchedHist = historyList.find((h) => String(h.effectiveFrom) <= dateStr);
-            if (matchedHist) {
-                targetSchedules = matchedHist.schedules;
-                targetAllowFlex = matchedHist.allowFlexibleTime === true;
-                resolvedSource = 'history';
-            }
-        }
-        const groupSched = targetSchedules[groupKey] || DEFAULT_SETTINGS.attendanceRules.schedules[groupKey] || {};
-        const defGroup = DEFAULT_SETTINGS.attendanceRules.schedules[groupKey] || {};
-        const daySched = groupSched[dayKey] || defGroup[dayKey] || {};
-        return _formatResolvedAttendanceSchedule(daySched, dayKey, groupKey, targetAllowFlex, resolvedSource);
+        return resolveBaseWeeklySchedule();
     }
     function timeToMinutes(val) {
         if (!val || typeof val !== 'string') return null;
@@ -1294,39 +1312,67 @@
         if (!m) return null;
         return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
     }
-    function getPayrollCutoffRange(refDate) {
+    function getAttendanceGeofence(rulesOrSettings = null) {
+        const rules = rulesOrSettings?.attendanceRules || rulesOrSettings || {};
+        const geo = rules.geofence || {};
+        const lat = Number(geo.lat);
+        const lng = Number(geo.lng);
+        const radiusMeters = Number(geo.radiusMeters);
+        const maxAccuracyMeters = Number(geo.maxAccuracyMeters);
+        return {
+            lat: Number.isFinite(lat) && Math.abs(lat) > 0.1 ? lat : SCHOOL_GEOFENCE.lat,
+            lng: Number.isFinite(lng) && Math.abs(lng) > 0.1 ? lng : SCHOOL_GEOFENCE.lng,
+            radiusMeters: Number.isFinite(radiusMeters) && radiusMeters >= 10 ? radiusMeters : SCHOOL_GEOFENCE.radiusMeters,
+            maxAccuracyMeters: Number.isFinite(maxAccuracyMeters) && maxAccuracyMeters >= 20 ? maxAccuracyMeters : SCHOOL_GEOFENCE.maxAccuracyMeters
+        };
+    }
+    function getPayrollCutoffConfig(rulesOrSettings = null) {
+        const rules = rulesOrSettings?.attendanceRules || rulesOrSettings || {};
+        const rawStart = Number(rules.payrollCutoffStart);
+        const rawEnd = Number(rules.payrollCutoffEnd);
+        const startDay = Number.isInteger(rawStart) && rawStart >= 1 && rawStart <= 28 ? rawStart : PAYROLL_CUTOFF_START;
+        const endDay = Number.isInteger(rawEnd) && rawEnd >= 1 && rawEnd <= 31 ? rawEnd : PAYROLL_CUTOFF_END;
+        return { startDay, endDay };
+    }
+    function getPayrollCutoffRange(refDate, rulesOrSettings = null) {
         const d = refDate ? new Date(refDate) : new Date();
         const y = d.getFullYear();
         const m = d.getMonth();
         const day = d.getDate();
+        const { startDay, endDay } = getPayrollCutoffConfig(rulesOrSettings);
         let sD, eD;
-        if (day <= 28) {
-            sD = new Date(y, m - 1, 29);
-            eD = new Date(y, m, 28);
+        if (startDay === 1 && endDay >= 28) {
+            sD = new Date(y, m, 1);
+            eD = new Date(y, m + 1, 0);
+        } else if (day <= endDay) {
+            sD = new Date(y, m - 1, startDay);
+            eD = new Date(y, m, Math.min(endDay, new Date(y, m + 1, 0).getDate()));
         } else {
-            sD = new Date(y, m, 29);
-            eD = new Date(y, m + 1, 28);
+            sD = new Date(y, m, startDay);
+            eD = new Date(y, m + 1, Math.min(endDay, new Date(y, m + 2, 0).getDate()));
         }
         const pad = (n) => String(n).padStart(2, '0');
         return {
             startStr: `${sD.getFullYear()}-${pad(sD.getMonth() + 1)}-${pad(sD.getDate())}`,
             endStr: `${eD.getFullYear()}-${pad(eD.getMonth() + 1)}-${pad(eD.getDate())}`,
             monthLabel: `${eD.toLocaleString('id-ID', { month: 'long' })} ${eD.getFullYear()}`,
-            cutoffLabel: `29 ${sD.toLocaleString('id-ID', { month: 'short' })} ${sD.getFullYear()} s/d 28 ${eD.toLocaleString('id-ID', { month: 'short' })} ${eD.getFullYear()}`,
+            cutoffLabel: `${sD.getDate()} ${sD.toLocaleString('id-ID', { month: 'short' })} ${sD.getFullYear()} s/d ${eD.getDate()} ${eD.toLocaleString('id-ID', { month: 'short' })} ${eD.getFullYear()}`,
+            startDay,
+            endDay,
             sD,
             eD
         };
     }
     function summarizePayrollAttendanceRange(options = {}) {
         const opts = options || {};
-        const fallbackCutoff = getPayrollCutoffRange(new Date());
+        const attendanceRules = opts.attendanceRules || null;
+        const fallbackCutoff = getPayrollCutoffRange(new Date(), attendanceRules);
         const startStr = /^\d{4}-\d{2}-\d{2}$/.test(String(opts.startStr || '').trim()) ? String(opts.startStr).trim() : fallbackCutoff.startStr;
         const endStr = /^\d{4}-\d{2}-\d{2}$/.test(String(opts.endStr || '').trim()) ? String(opts.endStr).trim() : fallbackCutoff.endStr;
         const sD = parseLocalDateStr(startStr) || fallbackCutoff.sD;
         const eD = parseLocalDateStr(endStr) || fallbackCutoff.eD;
         const todayStr = getLocalDateStr(new Date());
         const isUmmi = typeof opts.isUmmi === 'boolean' ? opts.isUmmi : isPureGuruUmmi(opts.user);
-        const attendanceRules = opts.attendanceRules || null;
         const rangeAttData = opts.rangeAttData || {};
         const uid = opts.userId || (opts.user && (opts.user.id || opts.user.uid)) || '';
         const pad = (n) => String(n).padStart(2, '0');
@@ -1463,7 +1509,7 @@
             monthLabel = `${refDate.toLocaleString('id-ID', { month: 'long' })} ${refDate.getFullYear()}`;
             periodLabel = `1 ${sD.toLocaleString('id-ID', { month: 'short' })} ${sD.getFullYear()} s/d ${eD.getDate()} ${eD.toLocaleString('id-ID', { month: 'short' })} ${eD.getFullYear()}`;
         } else {
-            const cutoff = getPayrollCutoffRange(refDate);
+            const cutoff = getPayrollCutoffRange(refDate, attendanceRules);
             sD = cutoff.sD;
             eD = cutoff.eD;
             periodLabel = cutoff.cutoffLabel;
@@ -1977,12 +2023,6 @@
         }
         return `<div class="card hero-panel"><div class="hero-panel__inner"><div><p class="hero-panel__meta">${dateStr}</p><h2 class="hero-panel__time">${timeStr}</h2><p class="hero-panel__meta hero-panel__profile"><strong class="hero-panel__name">${escapeHtml(name)}</strong> · NBM: ${escapeHtml(nbm)} · ${escapeHtml(position)}</p></div><div class="hero-panel__status"><p class="hero-panel__meta">${escapeHtml(statusTitle)}</p><span class="badge ${attClass}">${attStatus}</span></div></div></div>`;
     }
-    const SCHOOL_GEOFENCE = Object.freeze({
-        lat: -7.378448579234777,
-        lng: 112.75929775962251,
-        radiusMeters: 50
-    });
-    const ORIGINAL_SCHOOL_GEOFENCE = SCHOOL_GEOFENCE;
     const APP_DEFAULTS = Object.freeze({
         googleDriveUploadUrl: 'https://script.google.com/macros/s/AKfycbxk4PM_VNZt__dwfXuk5v3pI366vHDFG31HZNx2t_4jpmomd-2aUXgKkEHimB8DfJQcrg/exec',
         attendanceWorkerUrl: 'https://musada-absensi.sisitusdotcom.workers.dev/',
@@ -1999,7 +2039,6 @@
         authWorkerUrl: getAuthWorkerUrl(),
         attendanceGeofence: SCHOOL_GEOFENCE
     };
-    window.APP_ATTENDANCE_GEOFENCE = SCHOOL_GEOFENCE;
     window.GOOGLE_DRIVE_UPLOAD_URL = runtimeConfig.googleDriveUploadUrl;
     window.CLOUDFLARE_ATTENDANCE_WORKER_URL = runtimeConfig.attendanceWorkerUrl;
     window.GOOGLE_DRIVE_CONFIG = Object.freeze({
@@ -2793,6 +2832,8 @@
         PAYROLL_CUTOFF_START,
         PAYROLL_CUTOFF_END,
         parseLocalDateStr,
+        getAttendanceGeofence,
+        getPayrollCutoffConfig,
         getPayrollCutoffRange,
         summarizePayrollAttendanceRange,
         calculateAttendanceGrade,
@@ -2817,7 +2858,6 @@
         renderBulletinBoard,
         attendanceGeofence: SCHOOL_GEOFENCE,
         SCHOOL_GEOFENCE,
-        ORIGINAL_SCHOOL_GEOFENCE,
         GTK_LEAVE_TYPES,
         GTK_LEAVE_POLICY,
         formatGtkLeaveTypeLabel,

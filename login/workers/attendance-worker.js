@@ -1,7 +1,8 @@
-const SCHOOL_LOCATION = Object.freeze({
+const DEFAULT_GEOFENCE = Object.freeze({
   lat: -7.378448579234777,
   lng: 112.75929775962251,
-  radiusMeters: 50
+  radiusMeters: 50,
+  maxAccuracyMeters: 200
 });
 const DEFAULT_SCHEDULES = Object.freeze({
   gtk: Object.freeze({
@@ -45,7 +46,6 @@ function normalizeWorkerAttendanceRules(rawRules) {
     schedules: resolvedSchedules
   };
 }
-const MAX_ACCURACY_METERS = 200;
 function getCorsHeaders(origin) {
   const allowOrigin = origin && /^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0)(:\d+)?$/.test(origin)
     ? origin
@@ -126,6 +126,25 @@ function resolveWorkerSchedule(attendanceRules, isUmmi, effectiveDate, dateStr) 
   const r = attendanceRules || {};
   const groupKey = isUmmi ? 'ummi' : 'gtk';
   const dayKey = resolveWorkerDayKey(effectiveDate);
+  const resolveBaseWeekly = () => {
+    let targetSchedules = r.schedules || DEFAULT_SCHEDULES;
+    let targetFlex = r.allowFlexibleTime === true;
+    let baseSrc = 'weekly';
+    const histList = toWorkerArray(r.scheduleHistory || {})
+      .filter((h) => h && h.effectiveFrom && h.schedules)
+      .sort((a, b) => String(b.effectiveFrom).localeCompare(String(a.effectiveFrom)));
+    if (histList.length) {
+      const matched = histList.find((h) => String(h.effectiveFrom) <= dateStr);
+      if (matched) {
+        targetSchedules = matched.schedules;
+        targetFlex = matched.allowFlexibleTime === true;
+        baseSrc = 'history';
+      }
+    }
+    const groupSched = targetSchedules[groupKey] || DEFAULT_SCHEDULES[groupKey] || {};
+    const defGroup = DEFAULT_SCHEDULES[groupKey] || {};
+    return { daySched: groupSched[dayKey] || defGroup[dayKey] || {}, source: baseSrc, allowFlexible: targetFlex };
+  };
   const overrides = toWorkerArray(r.dateOverrides || {}).filter((ov) => {
     if (!ov || !ov.startDate) return false;
     const endD = ov.endDate || ov.startDate;
@@ -144,26 +163,29 @@ function resolveWorkerSchedule(attendanceRules, isUmmi, effectiveDate, dateStr) 
       if (spanA !== spanB) return spanA - spanB;
       return (Number(b.updatedAt || b.createdAt || 0)) - (Number(a.updatedAt || a.createdAt || 0));
     });
-    daySched = overrides[0];
-    source = 'override';
-    if (daySched.allowFlexible === true) allowFlexible = true;
-    overrideTitle = daySched.title || '';
-  } else {
-    let targetSchedules = r.schedules || DEFAULT_SCHEDULES;
-    const histList = toWorkerArray(r.scheduleHistory || {})
-      .filter((h) => h && h.effectiveFrom && h.schedules)
-      .sort((a, b) => String(b.effectiveFrom).localeCompare(String(a.effectiveFrom)));
-    if (histList.length) {
-      const matched = histList.find((h) => String(h.effectiveFrom) <= dateStr);
-      if (matched) {
-        targetSchedules = matched.schedules;
-        allowFlexible = matched.allowFlexibleTime === true;
-        source = 'history';
+    const ov = overrides[0];
+    if (ov.respectWeeklyOff === true) {
+      const base = resolveBaseWeekly();
+      const baseOff = base.daySched.isOff === true || base.daySched.status === 'off';
+      const baseOpt = base.daySched.isOptional === true || base.daySched.status === 'optional';
+      const baseCustom = base.daySched.isCustom === true || base.daySched.status === 'custom';
+      if (baseOff || baseOpt || baseCustom) {
+        daySched = base.daySched;
+        source = base.source;
+        allowFlexible = base.allowFlexible;
       }
     }
-    const groupSched = targetSchedules[groupKey] || DEFAULT_SCHEDULES[groupKey] || {};
-    const defGroup = DEFAULT_SCHEDULES[groupKey] || {};
-    daySched = groupSched[dayKey] || defGroup[dayKey] || {};
+    if (!daySched) {
+      daySched = ov;
+      source = 'override';
+      if (daySched.allowFlexible === true) allowFlexible = true;
+      overrideTitle = daySched.title || '';
+    }
+  } else {
+    const base = resolveBaseWeekly();
+    daySched = base.daySched;
+    source = base.source;
+    allowFlexible = base.allowFlexible;
   }
   const isOff = daySched.isOff === true || daySched.status === 'off';
   const isOptional = !isOff && (daySched.isOptional === true || daySched.status === 'optional');
@@ -378,16 +400,22 @@ export default {
           }, request);
         }
       }
-      const targetSchoolLat = (env?.SCHOOL_LAT && Math.abs(Number(env.SCHOOL_LAT) - SCHOOL_LOCATION.lat) < 0.01) ? Number(env.SCHOOL_LAT) : SCHOOL_LOCATION.lat;
-      const targetSchoolLng = (env?.SCHOOL_LNG && Math.abs(Number(env.SCHOOL_LNG) - SCHOOL_LOCATION.lng) < 0.01) ? Number(env.SCHOOL_LNG) : SCHOOL_LOCATION.lng;
+      const geoRule = (attendanceRules && attendanceRules.geofence && typeof attendanceRules.geofence === 'object') ? attendanceRules.geofence : {};
+      const ruleLat = Number(geoRule.lat);
+      const ruleLng = Number(geoRule.lng);
+      const ruleRadius = Number(geoRule.radiusMeters);
+      const ruleMaxAcc = Number(geoRule.maxAccuracyMeters);
+      const targetSchoolLat = (Number.isFinite(ruleLat) && Math.abs(ruleLat) > 0.1) ? ruleLat : DEFAULT_GEOFENCE.lat;
+      const targetSchoolLng = (Number.isFinite(ruleLng) && Math.abs(ruleLng) > 0.1) ? ruleLng : DEFAULT_GEOFENCE.lng;
       const distance = getDistanceMeters(location.lat, location.lng, targetSchoolLat, targetSchoolLng);
-      const radius = Number(env?.SCHOOL_RADIUS_METERS) || SCHOOL_LOCATION.radiusMeters;
+      const radius = (Number.isFinite(ruleRadius) && ruleRadius >= 10) ? ruleRadius : DEFAULT_GEOFENCE.radiusMeters;
+      const maxAccuracy = (Number.isFinite(ruleMaxAcc) && ruleMaxAcc >= 20) ? ruleMaxAcc : DEFAULT_GEOFENCE.maxAccuracyMeters;
       const accuracyValue = Number(accuracy || 0);
       if (distance > radius) {
         return jsonResponse(403, { status: 'error', message: `Lokasi di luar area sekolah. Jarak: ${Math.round(distance)}m.` }, request);
       }
-      if (accuracyValue > MAX_ACCURACY_METERS) {
-        return jsonResponse(403, { status: 'error', message: `Akurasi posisi terlalu besar: ${Math.round(accuracyValue)}m. Maksimal ${MAX_ACCURACY_METERS}m.` }, request);
+      if (accuracyValue > maxAccuracy) {
+        return jsonResponse(403, { status: 'error', message: `Akurasi posisi terlalu besar: ${Math.round(accuracyValue)}m. Maksimal ${maxAccuracy}m.` }, request);
       }
       const photoHash = await hashString(photoDataUrl);
       const signedPayload = {

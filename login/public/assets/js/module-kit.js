@@ -1611,6 +1611,9 @@ const ModuleKit = {
             reviewNote: payload.reviewerFeedback || ''
           });
         }
+        if (def.node === 'personnel/official_travel' && payload.status === 'Disetujui' && DB.syncOfficialTravelToAttendance) {
+          await DB.syncOfficialTravelToAttendance({ ...payload, ...derived, id: recordId });
+        }
         if (def.after && def.node !== 'personnel/directory') await def.after({ ...payload, ...derived }, ctx, recordId);
         this.audit(state.editing ? 'update' : 'create', def.node, recordId);
         if (typeof NotificationService !== 'undefined') {

@@ -1618,7 +1618,7 @@ renderList();
 document.getElementById('modal-eks-students').classList.add('active');
 },
 async renderAttendance(container) {
-Router.setTitle('Pantau Disiplin Guru & Rekap Penggajian', 'Monitoring presensi harian dan rekapitulasi kehadiran bahan penggajian (cutoff 29 s/d 28).');
+Router.setTitle('Pantau Disiplin Guru & Rekap Penggajian', 'Monitoring presensi harian dan rekapitulasi kehadiran bahan penggajian.');
 const today = new Date();
 const pad = (n) => String(n).padStart(2, '0');
 const defaultDate = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
@@ -1645,7 +1645,8 @@ const cleanName = (u.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const match = dirMap[u.id] || dirMap[cleanName];
 return (match && match.position) || u.position || (AppConfig.isPureGuruUmmi(u) ? 'Guru Ummi' : (u.role === 'tendik' ? 'Tenaga Kependidikan' : 'Guru'));
 };
-const calcCutoff = (refD) => AppConfig.getPayrollCutoffRange(refD);
+const calcCutoff = (refD) => AppConfig.getPayrollCutoffRange(refD, settings.attendanceRules);
+const cutoffCfg = AppConfig.getPayrollCutoffConfig ? AppConfig.getPayrollCutoffConfig(settings.attendanceRules) : { startDay: 29, endDay: 28 };
 const hashQueryStr = window.location.hash.split('?')[1] || '';
 const hashParams = new URLSearchParams(hashQueryStr);
 const reqTab = hashParams.get('tab');
@@ -1759,7 +1760,7 @@ container.innerHTML = `
 <div class="payroll-recap-header">
 <div>
 <h3 class="card-title" style="margin:0;">Pantau Disiplin GTK & Rekap Penggajian</h3>
-<p class="text-muted" style="margin:4px 0 0 0;">Monitoring kehadiran guru & karyawan serta rekapitulasi presensi bahan penggajian cutoff tanggal 29 s/d 28.</p>
+<p class="text-muted" style="margin:4px 0 0 0;">Monitoring kehadiran guru & karyawan serta rekapitulasi presensi bahan penggajian cutoff tanggal ${cutoffCfg.startDay} s/d ${cutoffCfg.endDay}.</p>
 </div>
 <div class="payroll-filter-bar">
 <button class="btn btn-outline btn-sm" id="btn-export-payroll"><i class="ph ph-file-csv"></i> Ekspor Data Penggajian (TSV)</button>
@@ -1767,7 +1768,7 @@ container.innerHTML = `
 </div>
 </div>
 <div class="payroll-tab-nav">
-<button class="payroll-tab-btn ${activeTab === 'payroll' ? 'active' : ''}" id="tab-btn-payroll"><i class="ph ph-calculator"></i> Rekap Bahan Penggajian (Cutoff 29 - 28)</button>
+<button class="payroll-tab-btn ${activeTab === 'payroll' ? 'active' : ''}" id="tab-btn-payroll"><i class="ph ph-calculator"></i> Rekap Bahan Penggajian (Cutoff ${cutoffCfg.startDay} - ${cutoffCfg.endDay})</button>
 <button class="payroll-tab-btn ${activeTab === 'daily' ? 'active' : ''}" id="tab-btn-daily"><i class="ph ph-calendar-check"></i> Presensi Harian GTK</button>
 </div>
 </div>
@@ -1798,11 +1799,11 @@ ${activeTab === 'payroll' ? `
 </div>
 <div class="payroll-filter-bar">
 <div class="form-group" style="margin:0;">
-<label style="font-size:11px; margin-bottom:2px; display:block;">Mulai Cutoff (29)</label>
+<label style="font-size:11px; margin-bottom:2px; display:block;">Mulai Cutoff (${cutoffCfg.startDay})</label>
 <input type="date" id="input-cutoff-start" value="${currentCutoff.startStr}" class="form-control" style="font-size:12px; padding:4px 8px;">
 </div>
 <div class="form-group" style="margin:0;">
-<label style="font-size:11px; margin-bottom:2px; display:block;">Selesai Cutoff (28)</label>
+<label style="font-size:11px; margin-bottom:2px; display:block;">Selesai Cutoff (${cutoffCfg.endDay})</label>
 <input type="date" id="input-cutoff-end" value="${currentCutoff.endStr}" class="form-control" style="font-size:12px; padding:4px 8px;">
 </div>
 <button class="btn btn-primary btn-sm" id="btn-apply-cutoff" style="align-self:flex-end;"><i class="ph ph-magnifying-glass"></i> Terapkan</button>

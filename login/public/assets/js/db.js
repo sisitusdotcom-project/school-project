@@ -77,6 +77,11 @@ const DB = {
     if (data.accuracy !== undefined && data.accuracy !== null) payload.accuracy = Number(data.accuracy);
     if (data.submission_source) payload.submission_source = data.submission_source;
     if (data.scheduleSnapshot && typeof data.scheduleSnapshot === 'object') payload.scheduleSnapshot = data.scheduleSnapshot;
+    if (data.status) payload.status = String(data.status);
+    if (data.notes) payload.notes = String(data.notes);
+    if (data.leave_id) payload.leave_id = String(data.leave_id);
+    if (data.leave_type) payload.leave_type = String(data.leave_type);
+    if (data.official_travel_id) payload.official_travel_id = String(data.official_travel_id);
     if (typeof data.isLate === 'boolean') payload.isLate = data.isLate;
     if (Number.isFinite(Number(data.lateMinutes))) payload.lateMinutes = Math.max(0, Math.round(Number(data.lateMinutes)));
     if (Number.isFinite(Number(data.earlyLeaveMinutes))) payload.earlyLeaveMinutes = Math.max(0, Math.round(Number(data.earlyLeaveMinutes)));
@@ -1779,25 +1784,63 @@ const DB = {
     };
     await db.ref(`personnel/leaves/${id}`).update(updatePayload);
     if (status === 'Disetujui' && leave.startDate && leave.endDate && leave.gtkId) {
-      const start = new Date(leave.startDate);
-      const end = new Date(leave.endDate);
-      const cur = new Date(start);
-      const isSick = String(leave.type || '').toLowerCase().includes('sakit');
-      const isCuti = String(leave.type || '').toLowerCase().includes('cuti');
-      const attStatus = isSick ? 'Sakit' : (isCuti ? 'Cuti' : 'Izin');
+      const start = AppConfig.parseLocalDateStr ? AppConfig.parseLocalDateStr(leave.startDate) : new Date(`${leave.startDate}T00:00:00`);
+      const end = AppConfig.parseLocalDateStr ? AppConfig.parseLocalDateStr(leave.endDate) : new Date(`${leave.endDate}T00:00:00`);
+      if (!start || !end || isNaN(start.getTime()) || isNaN(end.getTime())) return;
+      const [settings, targetUser] = await Promise.all([
+        this.getSettings().catch(() => ({})),
+        this.getUser(leave.gtkId).catch(() => null)
+      ]);
+      const isUmmi = targetUser && AppConfig.isPureGuruUmmi ? AppConfig.isPureGuruUmmi(targetUser) : false;
+      const rawType = String(leave.type || '').toLowerCase();
+      let attStatus = 'leave';
+      let leaveType = rawType || 'cuti';
+      if (rawType.includes('sakit')) {
+        attStatus = 'sick';
+        leaveType = 'sakit';
+      } else if (rawType.includes('dinas') || rawType.includes('tugas')) {
+        attStatus = 'official_duty';
+        leaveType = 'dinas';
+      } else if (rawType.includes('pribadi')) {
+        attStatus = 'permit';
+        leaveType = 'pribadi';
+      } else if (rawType.includes('keluar')) {
+        attStatus = 'permit';
+        leaveType = 'izin_keluar';
+      }
       const note = `${leave.type || 'Izin/Cuti'} (ACC ${approverTitle})`;
+      const pad = (n) => String(n).padStart(2, '0');
+      const cur = new Date(start.getFullYear(), start.getMonth(), start.getDate());
       while (cur <= end) {
-        const dStr = cur.toISOString().slice(0, 10);
-        await this.saveTeacherAttendance(dStr, leave.gtkId, {
-          status: attStatus,
-          notes: note,
-          leave_id: id,
-          appeal_status: 'approved',
-          appeal_reviewed_by: reviewData.reviewedByName || approverTitle
-        });
+        const dStr = `${cur.getFullYear()}-${pad(cur.getMonth() + 1)}-${pad(cur.getDate())}`;
+        const sched = AppConfig.getAttendanceSchedule ? AppConfig.getAttendanceSchedule(settings?.attendanceRules, isUmmi, dStr) : null;
+        if (!sched || !sched.isOff) {
+          await this.saveTeacherAttendance(dStr, leave.gtkId, {
+            status: attStatus,
+            leave_type: leaveType,
+            notes: note,
+            leave_id: id,
+            appeal_status: 'approved',
+            appeal_reviewed_by: reviewData.reviewedByName || approverTitle
+          });
+        }
         cur.setDate(cur.getDate() + 1);
       }
     }
+  },
+  async syncOfficialTravelToAttendance(travel = {}) {
+    if (!isDBReady() || !travel || travel.status !== 'Disetujui' || !travel.gtkId || !travel.date) return;
+    const dStr = String(travel.date).slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dStr)) return;
+    const note = `Tugas Dinas: ${travel.eventTheme || travel.invitingInstitution || 'Perjalanan Dinas'}`;
+    await this.saveTeacherAttendance(dStr, travel.gtkId, {
+      status: 'official_duty',
+      leave_type: 'dinas',
+      notes: note,
+      ...(travel.id ? { official_travel_id: travel.id } : {}),
+      appeal_status: 'approved',
+      appeal_reviewed_by: 'Humas & Personalia'
+    });
   },
   async _chunkedUpdate(updates = {}, chunkSize = 400) {
     if (!isDBReady()) return 0;
