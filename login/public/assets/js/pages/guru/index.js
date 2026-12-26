@@ -4601,29 +4601,21 @@ const cleanUserName = (user.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const empProfile = dirList.find(d => d.userId === uid || (d.name && d.name.toLowerCase().replace(/[^a-z0-9]/g, '') === cleanUserName)) || {};
 const salaryList = DB.toArray(salariesData);
 const matchedSalary = salaryList.find(s => (s.employeeId === uid || (empProfile.id && s.employeeId === empProfile.id)) && (!s.month || s.month === cutoff.startStr.slice(0, 7) || s.month === cutoff.endStr.slice(0, 7))) || null;
-let onTimeCount = 0, lateCount = 0;
-const isUmmi = AppConfig.isPureGuruUmmi(user);
-Object.entries(rangeAttData || {}).forEach(([dk, byTeacher]) => {
-const att = byTeacher && byTeacher[uid];
-if (att && att.time_in) {
-const sched = AppConfig.getAttendanceSchedule ? AppConfig.getAttendanceSchedule(settings.attendanceRules, isUmmi, dk, att) : null;
-const isLate = sched && AppConfig.isAttendanceLate ? AppConfig.isAttendanceLate(att.time_in, sched, att) : false;
-if (isLate) lateCount++;
-else onTimeCount++;
-}
+const slipAtt = AppConfig.summarizePayrollAttendanceRange({
+startStr: cutoff.startStr,
+endStr: cutoff.endStr,
+attendanceRules: settings.attendanceRules,
+rangeAttData,
+user,
+userId: uid
 });
-const totalPresent = onTimeCount + lateCount;
-let totalWorkDays = 0;
-const cur = new Date(cutoff.sD);
-while (cur <= cutoff.eD) {
-const daySched = AppConfig.getAttendanceSchedule ? AppConfig.getAttendanceSchedule(settings.attendanceRules, isUmmi, cur) : null;
-if (daySched ? (!daySched.isOff && !daySched.isCustom && !daySched.isOptional) : (cur.getDay() !== 0)) totalWorkDays++;
-cur.setDate(cur.getDate() + 1);
-}
 const ummiList = DB.toArray(ummiClassesData);
 const myUmmiRombel = ummiList.filter(c => c.teacherId === uid);
 const slip = AppConfig.resolveSalarySlipData(user, empProfile, matchedSalary, {
-totalPresent, onTimeCount, lateCount, totalWorkDays
+totalPresent: slipAtt.totalHadir,
+onTimeCount: slipAtt.onTime,
+lateCount: slipAtt.late,
+totalWorkDays: slipAtt.workDays
 }, {
 ummiClassesCount: myUmmiRombel.length
 });

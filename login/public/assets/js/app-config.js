@@ -719,6 +719,13 @@
                 ...(snap.overrideTitle ? { overrideTitle: snap.overrideTitle } : {})
             });
         }
+        const startBound = String(r.attendanceStartDate || '').trim();
+        const endBound = String(r.attendanceEndDate || '').trim();
+        if ((startBound && dateStr < startBound) || (endBound && dateStr > endBound)) {
+            return _formatResolvedAttendanceSchedule({ isOff: true, status: 'off', noLatePenalty: true }, dayKey, groupKey, false, 'date_range', {
+                overrideTitle: 'Di luar rentang tanggal presensi aktif'
+            });
+        }
         const overrides = toArray(r.dateOverrides || {}).filter((ov) => {
             if (!ov || !ov.startDate) return false;
             const endD = ov.endDate || ov.startDate;
@@ -1279,6 +1286,11 @@
     }
     const PAYROLL_CUTOFF_START = 29;
     const PAYROLL_CUTOFF_END = 28;
+    function parseLocalDateStr(dateStr = '') {
+        const m = String(dateStr || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (!m) return null;
+        return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    }
     function getPayrollCutoffRange(refDate) {
         const d = refDate ? new Date(refDate) : new Date();
         const y = d.getFullYear();
@@ -1300,6 +1312,71 @@
             cutoffLabel: `29 ${sD.toLocaleString('id-ID', { month: 'short' })} ${sD.getFullYear()} s/d 28 ${eD.toLocaleString('id-ID', { month: 'short' })} ${eD.getFullYear()}`,
             sD,
             eD
+        };
+    }
+    function summarizePayrollAttendanceRange(options = {}) {
+        const opts = options || {};
+        const fallbackCutoff = getPayrollCutoffRange(new Date());
+        const startStr = /^\d{4}-\d{2}-\d{2}$/.test(String(opts.startStr || '').trim()) ? String(opts.startStr).trim() : fallbackCutoff.startStr;
+        const endStr = /^\d{4}-\d{2}-\d{2}$/.test(String(opts.endStr || '').trim()) ? String(opts.endStr).trim() : fallbackCutoff.endStr;
+        const sD = parseLocalDateStr(startStr) || fallbackCutoff.sD;
+        const eD = parseLocalDateStr(endStr) || fallbackCutoff.eD;
+        const todayStr = getLocalDateStr(new Date());
+        const isUmmi = typeof opts.isUmmi === 'boolean' ? opts.isUmmi : isPureGuruUmmi(opts.user);
+        const attendanceRules = opts.attendanceRules || null;
+        const rangeAttData = opts.rangeAttData || {};
+        const uid = opts.userId || (opts.user && (opts.user.id || opts.user.uid)) || '';
+        const pad = (n) => String(n).padStart(2, '0');
+        let fullPeriodWorkDays = 0;
+        let elapsedWorkDays = 0;
+        let onTime = 0;
+        let late = 0;
+        let pembinaanCount = 0;
+        const cur = new Date(sD.getFullYear(), sD.getMonth(), sD.getDate());
+        while (cur <= eD) {
+            const curDateStr = `${cur.getFullYear()}-${pad(cur.getMonth() + 1)}-${pad(cur.getDate())}`;
+            const rec = uid && rangeAttData[curDateStr] ? (rangeAttData[curDateStr][uid] || null) : null;
+            const calSched = getAttendanceSchedule(attendanceRules, isUmmi, curDateStr, null);
+            const isWorkDay = Boolean(calSched && !calSched.isOff && !calSched.isCustom && !calSched.isOptional);
+            if (isWorkDay) {
+                fullPeriodWorkDays++;
+                if (curDateStr <= todayStr) {
+                    elapsedWorkDays++;
+                }
+                if (rec) {
+                    if (rec.status === 'official_duty' || rec.leave_type === 'dinas') {
+                        onTime++;
+                    } else if (rec.time_in) {
+                        const evalSched = getAttendanceSchedule(attendanceRules, isUmmi, curDateStr, rec);
+                        const isLate = isAttendanceLate(rec.time_in, evalSched, rec);
+                        if (isLate) late++;
+                        else onTime++;
+                    }
+                }
+            } else if (calSched && !calSched.isOff && (calSched.isCustom || calSched.isOptional)) {
+                if (rec && (rec.time_in || rec.status === 'official_duty' || rec.leave_type === 'dinas')) {
+                    pembinaanCount++;
+                }
+            }
+            cur.setDate(cur.getDate() + 1);
+        }
+        const isOngoing = startStr <= todayStr && endStr > todayStr;
+        const workDays = endStr < todayStr ? fullPeriodWorkDays : (startStr > todayStr ? 0 : (isOngoing ? elapsedWorkDays : fullPeriodWorkDays));
+        const totalHadir = onTime + late;
+        const pct = workDays > 0 ? Math.min(100, Math.round((totalHadir / workDays) * 100)) : 100;
+        return {
+            startStr,
+            endStr,
+            isUmmi,
+            isOngoing,
+            fullPeriodWorkDays,
+            elapsedWorkDays,
+            workDays,
+            onTime,
+            late,
+            totalHadir,
+            pembinaanCount,
+            pct
         };
     }
     function getAttendanceGradeMeta(score) {
@@ -1424,7 +1501,8 @@
             const isFuture = curDateStr > todayStr;
             const isToday = curDateStr === todayStr;
             const rec = recordMap[curDateStr] || null;
-            const sched = getAttendanceSchedule(attendanceRules, isUmmi, curDateStr, rec);
+            const calSched = getAttendanceSchedule(attendanceRules, isUmmi, curDateStr, null);
+            const sched = calSched.isOff ? calSched : getAttendanceSchedule(attendanceRules, isUmmi, curDateStr, rec);
             if (sched.isOff) {
                 cur.setDate(cur.getDate() + 1);
                 continue;
@@ -2715,7 +2793,9 @@
         formatCharacterDescription,
         PAYROLL_CUTOFF_START,
         PAYROLL_CUTOFF_END,
+        parseLocalDateStr,
         getPayrollCutoffRange,
+        summarizePayrollAttendanceRange,
         calculateAttendanceGrade,
         getAttendanceGradeMeta,
         getAcademicYearDateRange,

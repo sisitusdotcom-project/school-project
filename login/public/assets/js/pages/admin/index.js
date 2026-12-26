@@ -1658,51 +1658,57 @@ const [dailyAttData, rangeAttData] = await Promise.all([
 DB.getTeacherAttendanceByDate(selectedDailyDate),
 DB.getTeacherAttendanceRange(currentCutoff.startStr, currentCutoff.endStr)
 ]);
-const dateKeys = Object.keys(rangeAttData || {}).sort();
-let totalWorkDays = 0;
-const cur = new Date(currentCutoff.sD);
-while (cur <= currentCutoff.eD) {
-const daySched = AppConfig.getAttendanceSchedule ? AppConfig.getAttendanceSchedule(settings.attendanceRules, false, cur) : null;
-if (daySched ? (!daySched.isOff && !daySched.isCustom && !daySched.isOptional) : (cur.getDay() !== 0)) totalWorkDays++;
-cur.setDate(cur.getDate() + 1);
-}
-const recapRows = teacherArr.map((g, idx) => {
-let onTime = 0, late = 0;
-dateKeys.forEach(dk => {
-const dayAtt = rangeAttData[dk] && rangeAttData[dk][g.id];
-if (dayAtt && dayAtt.time_in) {
-const isUmmi = AppConfig.isPureGuruUmmi(g);
-const sched = AppConfig.getAttendanceSchedule ? AppConfig.getAttendanceSchedule(settings.attendanceRules, isUmmi, dk, dayAtt) : null;
-const isLate = sched && AppConfig.isAttendanceLate ? AppConfig.isAttendanceLate(dayAtt.time_in, sched, dayAtt) : false;
-if (isLate) late++;
-else onTime++;
-}
+const gtkCalSummary = AppConfig.summarizePayrollAttendanceRange({
+startStr: currentCutoff.startStr,
+endStr: currentCutoff.endStr,
+attendanceRules: settings.attendanceRules,
+rangeAttData: {},
+isUmmi: false
 });
-const totalHadir = onTime + late;
-const pct = totalWorkDays > 0 ? Math.min(100, Math.round((totalHadir / totalWorkDays) * 100)) : 100;
+const ummiCalSummary = AppConfig.summarizePayrollAttendanceRange({
+startStr: currentCutoff.startStr,
+endStr: currentCutoff.endStr,
+attendanceRules: settings.attendanceRules,
+rangeAttData: {},
+isUmmi: true
+});
+const totalWorkDays = gtkCalSummary.workDays;
+const workDaysDisplay = ummiCalSummary.workDays !== totalWorkDays
+? `${totalWorkDays} hari (Ummi: ${ummiCalSummary.workDays})`
+: `${totalWorkDays} hari`;
+const recapRows = teacherArr.map((g, idx) => {
+const empAttSummary = AppConfig.summarizePayrollAttendanceRange({
+startStr: currentCutoff.startStr,
+endStr: currentCutoff.endStr,
+attendanceRules: settings.attendanceRules,
+rangeAttData,
+user: g,
+userId: g.id
+});
 return {
 idx: idx + 1,
 id: g.id,
 name: g.name,
 nbm: getEmployeeNbm(g),
 position: getEmployeePos(g),
-workDays: totalWorkDays,
-onTime,
-late,
-totalHadir,
-pct
+workDays: empAttSummary.workDays,
+onTime: empAttSummary.onTime,
+late: empAttSummary.late,
+totalHadir: empAttSummary.totalHadir,
+pct: empAttSummary.pct
 };
 });
 const avgPct = recapRows.length ? Math.round(recapRows.reduce((acc, r) => acc + r.pct, 0) / recapRows.length) : 100;
 const totalLateAll = recapRows.reduce((acc, r) => acc + r.late, 0);
-const totalHadirAll = recapRows.reduce((acc, r) => acc + r.totalHadir, 0);
 const teacherDailyRows = teacherArr.map(g => {
 const att = dailyAttData[g.id] || {};
-const status = att.time_in ? (att.time_out ? 'Selesai' : 'Datang') : 'Belum hadir';
-const timeIn = att.time_in || '-';
-const timeOut = att.time_out || '-';
 const isUmmi = AppConfig.isPureGuruUmmi(g);
 const sched = AppConfig.getAttendanceSchedule ? AppConfig.getAttendanceSchedule(settings.attendanceRules, isUmmi, selectedDailyDate, att) : null;
+const isOfficialDuty = att.status === 'official_duty' || att.leave_type === 'dinas';
+const status = att.time_in ? (att.time_out ? 'Selesai' : 'Datang') : (isOfficialDuty ? 'Tugas Dinas' : (att.status || (sched && sched.isOff ? 'Libur' : 'Belum hadir')));
+const statusBadgeCls = (att.time_in || isOfficialDuty) ? 'badge-success' : ((sched && sched.isOff) ? 'badge-outline' : 'badge-warning');
+const timeIn = att.time_in || '-';
+const timeOut = att.time_out || '-';
 let lateBadge = '';
 if (att.time_in && sched) {
 const isLate = AppConfig.isAttendanceLate ? AppConfig.isAttendanceLate(att.time_in, sched, att) : false;
@@ -1728,7 +1734,7 @@ singleLabel: 'Lihat bukti'
 return `
 <tr>
 <td><strong>${AppConfig.escapeHtml(g.name)}</strong><br><small class="text-muted">NBM: ${getEmployeeNbm(g)} · ${getEmployeePos(g)}</small></td>
-<td><span class="badge ${att.time_in ? 'badge-success' : 'badge-warning'}">${status}</span>${lateBadge}</td>
+<td><span class="badge ${statusBadgeCls}">${status}</span>${lateBadge}</td>
 <td>${timeIn}</td>
 <td>${timeOut}</td>
 <td>${proofBtn}</td>
@@ -1773,7 +1779,7 @@ ${activeTab === 'payroll' ? `
 </div>
 <div class="payroll-stat-card">
 <span class="payroll-stat-label">Hari Kerja Efektif</span>
-<span class="payroll-stat-val">${totalWorkDays} hari</span>
+<span class="payroll-stat-val">${workDaysDisplay}</span>
 </div>
 <div class="payroll-stat-card">
 <span class="payroll-stat-label">Rata-rata Disiplin</span>
@@ -1851,7 +1857,9 @@ btnApplyCutoff.onclick = () => {
 const s = document.getElementById('input-cutoff-start').value;
 const e = document.getElementById('input-cutoff-end').value;
 if (s && e) {
-currentCutoff = { startStr: s, endStr: e, sD: new Date(s), eD: new Date(e) };
+const parsedS = AppConfig.parseLocalDateStr ? AppConfig.parseLocalDateStr(s) : new Date(`${s}T00:00:00`);
+const parsedE = AppConfig.parseLocalDateStr ? AppConfig.parseLocalDateStr(e) : new Date(`${e}T00:00:00`);
+currentCutoff = { startStr: s, endStr: e, sD: parsedS, eD: parsedE };
 renderContent();
 }
 };
