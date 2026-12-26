@@ -4745,15 +4745,13 @@ isUmmi: AppConfig.isPureGuruUmmi(user)
 const activeOfficialEval = evaluations.find(e => (e.period || '').includes(currYear.replace('/', '-')) || (e.period || '').includes(currYear));
 const archiveEvals = evaluations.filter(e => e !== activeOfficialEval);
 container.innerHTML = `
-<div class="card mb-16">
-<div class="rapor-modal-filters">
-<div class="form-group mb-0">
-<label class="small text-muted"><i class="ph ph-calendar"></i> Periode Tampilan Kinerja & KPI</label>
-<select id="kpi-period-select" class="form-control">
-<option value="ACTIVE" selected>T.A ${AppConfig.escapeHtml(currYear)} — Berjalan (Monitoring KPI Real-Time)</option>
-${archiveEvals.map(e => `<option value="${e.id}">${AppConfig.escapeHtml(e.period || 'Tahun Ajaran')} — Arsip Resmi Penilaian PCM Sedati</option>`).join('')}
+<div class="card kpi-filter-card">
+<div class="kpi-filter-row">
+<label for="kpi-period-select" class="kpi-filter-label"><i class="ph ph-calendar"></i> Periode Tampilan Kinerja &amp; KPI</label>
+<select id="kpi-period-select" class="form-control kpi-filter-select">
+<option value="ACTIVE" selected>T.A ${AppConfig.escapeHtml(currYear)} — Berjalan (KPI Real-Time)</option>
+${archiveEvals.map(e => `<option value="${e.id}">${AppConfig.escapeHtml(e.period || 'Tahun Ajaran')} — Arsip Resmi PCM Sedati</option>`).join('')}
 </select>
-</div>
 </div>
 </div>
 <div id="kpi-content-wrap"></div>
@@ -4781,13 +4779,13 @@ let predText = activeOfficialEval?.predicate || (grade === 'A' ? 'Prioritas' : (
 let recText = activeOfficialEval?.statusRecommendation || (score >= 85 ? 'Naik' : 'Tetap');
 contentWrap.innerHTML = `
 <div class="kpi-hero-card">
-<div>
+<div class="kpi-card-meta">
 <div class="kpi-card-header">
 <span class="badge badge-primary">Tahun Ajaran ${AppConfig.escapeHtml(currYear)}</span>
 ${sourceLabel}
 </div>
 <h2 class="kpi-emp-name">${AppConfig.escapeHtml(empName)}</h2>
-<div class="text-muted small">
+<div class="text-muted small kpi-emp-sub">
 NBM: <strong>${AppConfig.escapeHtml(empNbm)}</strong> · Status: <strong>${AppConfig.escapeHtml(empStatus)}</strong> · Amanah: <strong>${AppConfig.escapeHtml(empAmanah)}</strong>
 </div>
 </div>

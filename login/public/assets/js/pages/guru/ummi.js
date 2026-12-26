@@ -4274,8 +4274,8 @@ async renderUmmiClasses(container) {
           </div>
         </div>
         <div class="card btq-rapor-actions-bar">
-          <span class="text-muted small">Nilai PH otomatis mengambil rata-rata Jurnal Harian UMMI semester aktif jika belum diisi manual, lalu dihitung bersama STS &amp; SAS/SAT menjadi Nilai Akhir Rapor.</span>
-          <button type="button" id="btn-sync-btq-ph" class="btn btn-outline btn-sm"><i class="ph ph-arrows-clockwise"></i> Tarik Rata-rata Jurnal ke PH</button>
+          <span class="btq-rapor-actions-note">Nilai PH otomatis mengambil rata-rata Jurnal Harian UMMI semester aktif jika belum diisi manual, lalu dihitung bersama STS &amp; SAS/SAT menjadi Nilai Akhir Rapor.</span>
+          <button type="button" id="btn-sync-btq-ph" class="btn btn-outline btn-sm btq-rapor-sync-btn"><i class="ph ph-arrows-clockwise"></i> Tarik Rata-rata Jurnal ke PH</button>
         </div>
         ${cardsHtml}
         <div class="eks-save-sticky">
