@@ -2424,9 +2424,9 @@ ${initIconHtml}
 </div>
 </div>
 <div class="card attendance-history-card">
-<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-<h4 class="attendance-history-title" style="margin:0;">Riwayat Hari Ini</h4>
-<span id="att-schedule-badge" class="badge badge-primary" style="font-size:11px;">Jadwal Aktif</span>
+<div class="attendance-history-header">
+<h4 class="attendance-history-title">Riwayat Hari Ini</h4>
+<span id="att-schedule-badge" class="badge badge-primary attendance-schedule-badge">Jadwal Aktif</span>
 </div>
 <div id="att-history-container">
 <div class="loading-state loading-state-compact"><div class="loader loader-sm loading-state__loader"></div><span>Memuat data presensi...</span></div>
