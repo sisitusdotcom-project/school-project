@@ -8,13 +8,12 @@ const KepsekPages = {
     const dateStr = AppConfig.getLocalDateStr ? AppConfig.getLocalDateStr(today) : today.toISOString().slice(0, 10);
     const user = Auth.userData || Auth.currentUser || {};
     const uid = user.uid || Auth.currentUser?.uid;
-    const [students, classes, chars, allAssess, allAcad, obsData, myAtt, directoryData, users] = await Promise.all([
+    const [students, classes, chars, allAssess, allAcad, myAtt, directoryData, users] = await Promise.all([
       DB.getAllStudents(),
       DB.getClasses(),
       DB.getCharacters(),
       DB.getAllAssessmentsForPeriod(year, sem),
       DB.getAllAcademicGrades(year, sem),
-      DB.getAllObservations(),
       DB.getTeacherAttendance(dateStr, uid).catch(() => null),
       DB._readCollection ? DB._readCollection('personnel/directory', {}) : Promise.resolve({}),
       DB.getAllUsers()
@@ -32,7 +31,6 @@ const KepsekPages = {
     const studentArr = DB.toArray(students).filter(s => AppConfig.isActiveStudent(s));
     const classArr = DB.toArray(classes);
     const charArr = DB.toArray(chars).filter(c => c.active !== false).sort((a, b) => (a.order || 0) - (b.order || 0));
-    const obsArr = DB.toArray(obsData);
     let needsAttention = 0;
     const studentAverages = {};
     const charAverages = {};
@@ -42,8 +40,6 @@ const KepsekPages = {
     const atRiskStudents = [];
     studentArr.forEach(s => {
       const scores = allAssess?.[s.id];
-      const sObs = obsArr.filter(o => o.studentId === s.id);
-      const hasWarningObs = sObs.some(o => o.type === 'needs_improvement');
       if (scores) {
         let total = 0, count = 0;
         Object.keys(scores).forEach(charId => {
@@ -57,21 +53,13 @@ const KepsekPages = {
         });
         const avg = count > 0 ? (total / count) : 0;
         studentAverages[s.id] = avg;
-        if ((avg > 0 && avg < 2.5) || hasWarningObs) {
+        if (avg > 0 && avg < 2.5) {
           needsAttention++;
           atRiskStudents.push({
             student: s,
-            avg: avg.toFixed(2),
-            warningCount: sObs.filter(o => o.type === 'needs_improvement').length
+            avg: avg.toFixed(2)
           });
         }
-      } else if (hasWarningObs) {
-        needsAttention++;
-        atRiskStudents.push({
-          student: s,
-          avg: '-',
-          warningCount: sObs.filter(o => o.type === 'needs_improvement').length
-        });
       }
     });
     let globalAcadTotal = 0;
@@ -95,14 +83,13 @@ const KepsekPages = {
     const atRiskCardHtml = atRiskStudents.length > 0 ? `
       <div class="card card-accent-danger">
         <h3 class="card-title section-spacer"><i class="ph ph-warning-circle text-danger"></i> Daftar Siswa Perlu Perhatian Khusus</h3>
-        <p class="text-muted soft-note section-spacer">Daftar siswa dengan rata-rata karakter di bawah 2.5 atau memiliki catatan observasi bimbingan.</p>
+        <p class="text-muted soft-note section-spacer">Daftar siswa dengan rata-rata karakter di bawah 2.5 pada semester ini.</p>
         <div class="table-responsive">
           <table class="table">
             <thead>
               <tr>
                 <th>Siswa &amp; Kelas</th>
                 <th class="text-center">Rata Karakter</th>
-                <th class="text-center">Peringatan</th>
               </tr>
             </thead>
             <tbody>
@@ -115,7 +102,6 @@ const KepsekPages = {
                       <div class="user-cell-sub text-muted text-xs">${cls ? AppConfig.escapeHtml(cls.name) : '-'}</div>
                     </td>
                     <td class="text-center"><span class="badge ${item.avg < 2.5 && item.avg !== '-' ? 'badge-danger' : 'badge-warning'}">${item.avg}</span></td>
-                    <td class="text-center">${item.warningCount > 0 ? `<span class="badge badge-warning">${item.warningCount} Catatan</span>` : '<span class="text-muted">-</span>'}</td>
                   </tr>
                 `;
               }).join('')}
@@ -126,12 +112,12 @@ const KepsekPages = {
     ` : `
       <div class="card card-accent-success">
         <h3 class="card-title section-spacer"><i class="ph ph-check-circle text-success"></i> Kondisi Karakter Siswa</h3>
-        <p class="text-muted soft-note section-spacer">Monitoring siswa dengan rata-rata karakter di bawah 2.5 atau catatan bimbingan.</p>
+        <p class="text-muted soft-note section-spacer">Monitoring siswa dengan rata-rata karakter di bawah 2.5.</p>
         <div class="at-risk-empty">
           <div class="at-risk-empty-icon"><i class="ph ph-seal-check"></i></div>
           <div class="at-risk-empty-text">
             <h4 class="at-risk-empty-title">Semua Siswa Terpantau Kondusif</h4>
-            <p class="at-risk-empty-desc">Tidak ada siswa yang terdeteksi memerlukan perhatian khusus (rata-rata karakter &lt; 2.5 atau catatan observasi bimbingan) pada semester ini.</p>
+            <p class="at-risk-empty-desc">Tidak ada siswa yang terdeteksi memerlukan perhatian khusus (rata-rata karakter &lt; 2.5) pada semester ini.</p>
           </div>
         </div>
       </div>

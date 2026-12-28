@@ -286,9 +286,8 @@ const u = allUsers[s.teacherId];
 const teacherName = u ? (u.name || u.displayName) : '-';
 return `<tr><td><strong>${AppConfig.escapeHtml(s.day)}</strong></td><td><span class="badge badge-outline">${s.startTime || '-'} - ${s.endTime || '-'}</span></td><td>${AppConfig.escapeHtml(sub ? sub.name : s.subjectId)}</td><td>${AppConfig.escapeHtml(teacherName)}</td></tr>`;
 }).join('') : '<tr><td colspan="4" class="text-center text-muted">Belum ada jadwal pelajaran yang diterbitkan untuk kelas ini.</td></tr>';
-const [scores, obsData, parentResp, acadGrades, stuExtra, cocurr, attendance, teacherNote, ummiJournals, rankResult, finalization] = await Promise.all([
+const [scores, parentResp, acadGrades, stuExtra, cocurr, attendance, teacherNote, ummiJournals, rankResult, finalization] = await Promise.all([
 DB.getAssessments(year, sem, student.id),
-DB.getObservationsByStudent(student.id),
 DB.getParentResponse(year, sem, student.id),
 DB.getAcademicGrades(year, sem, student.id),
 DB.getStudentExtracurriculars(year, sem, student.id),
@@ -302,7 +301,6 @@ DB.getRaporFinalization(year, sem, student.classId)
 const isFin = Boolean(finalization && finalization.finalized);
 const rankBadge = (isFin && rankResult && rankResult.isTop10 && rankResult.text) ? ` · <span class="badge badge-primary"><i class="ph ph-medal"></i> ${AppConfig.escapeHtml(rankResult.text)}</span>` : '';
 scoresByStudent[student.id] = scores || {};
-const obsArr = DB.toArray(obsData).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0)).slice(0, 15);
 const charCards = charArr.map(c => {
 const saved = (scores && scores[c.id]) ? scores[c.id] : null;
 const grade = saved ? AppConfig.normalizeCharacterGrade(saved.score) : '';
@@ -316,10 +314,6 @@ const vals = charArr.map(c => AppConfig.characterGradeToNumeric(scores && scores
 const avgNum = vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length) : 0;
 const avgGrade = avgNum ? AppConfig.numericToCharacterGrade(avgNum) : '-';
 const avgPred = avgNum ? AppConfig.getCharacterScorePredicate(avgGrade) : '';
-const obsHtml = obsArr.length ? obsArr.map(o => {
-const ch = charArr.find(c => c.id === o.characterId);
-return `<div class="obs-item ${o.type === 'positive' ? 'obs-positive' : 'obs-warning'}"><div class="obs-meta"><span class="badge ${o.type === 'positive' ? 'badge-success' : 'badge-warning'}">${o.type === 'positive' ? 'Positif' : 'Perlu Bimbingan'}</span><span class="obs-date text-muted">${AppConfig.escapeHtml(o.date || '')}</span></div><p class="obs-note">${AppConfig.escapeHtml(o.note || '-')}</p><p class="obs-char-meta text-muted">${ch ? AppConfig.escapeHtml(ch.name) : ''}</p></div>`;
-}).join('') : '<p class="text-muted">Belum ada catatan observasi dari guru.</p>';
 const acadHtml = isFin ? subjArr.map(s => {
 const g = acadGrades ? acadGrades[s.id] : null;
 const phVal = g && g.ph !== undefined && g.ph !== null && g.ph !== '' ? g.ph : '-';
@@ -489,10 +483,6 @@ ${avgPred ? `<div class="text-xs text-muted">${AppConfig.escapeHtml(avgPred)}</d
 <div class="char-progress-list">${charCards}</div>
 </div>
 <div class="ortu-sub-grid">
-<div class="card ortu-inner-card">
-<h3 class="card-title ortu-inner-title">Catatan Observasi Guru</h3>
-<div class="obs-list">${obsHtml}</div>
-</div>
 <div class="card ortu-inner-card">
 <h3 class="card-title ortu-inner-title">Grafik Profil Karakter</h3>
 <div class="kepsek-chart-wrap"><canvas id="chart-${student.id}"></canvas></div>

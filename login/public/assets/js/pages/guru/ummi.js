@@ -4231,6 +4231,7 @@ async renderUmmiClasses(container) {
     ]);
     const ummiArr = DB.toArray(ummiClasses).sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'id'));
     const mappingIdx = AppConfig.getUmmiMappingIndex(ummiClasses, allStudents, formalClasses);
+    const allStudentsArr = mappingIdx.activeStudents;
     const unmappedStudents = mappingIdx.unmappedStudents;
     const visibleRombels = isAdminOrKoord ? ummiArr : ummiArr.filter((u) => u.teacherId === uid);
     if (!visibleRombels.length && !(isAdminOrKoord && unmappedStudents.length)) {

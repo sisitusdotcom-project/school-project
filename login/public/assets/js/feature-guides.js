@@ -354,18 +354,6 @@ const FeatureGuides = {
       to: 'E-Rapor Karakter Siswa',
       usage: 'Pilih predikat tiap butir sikap sesuai pengamatan harian siswa lalu simpan.'
     },
-    '#/guru/observe/:id': {
-      func: 'Catatan pengamatan harian sikap dan pembiasaan siswa di kelas.',
-      from: 'Wali Kelas',
-      to: 'Rekam Pembinaan & Rapor',
-      usage: 'Catat perilaku menonjol atau hal yang perlu dibimbing dari siswa selama kegiatan kelas.'
-    },
-    '#/guru/observations': {
-      func: 'Melihat catatan hasil supervisi dan masukan kunjungan kelas dari Kepala Sekolah atau Tim Kurikulum.',
-      from: 'Kepala Sekolah & Waka Kurikulum',
-      to: 'Guru Terkait',
-      usage: 'Baca saran perbaikan pembelajaran dari pengamat sebagai bahan evaluasi mengajar berikutnya.'
-    },
     '#/guru/kpi': {
       func: 'Memantau skor kedisiplinan dan kinerja pribadi secara langsung (kehadiran, ketepatan waktu, pembinaan).',
       from: 'Presensi Harian & Penilaian Personalia',

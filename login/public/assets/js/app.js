@@ -66,7 +66,6 @@ const App = {
     if ((path === '#/personnel/leaves' || path === '#/guru/leaves' || path === '#/gtk/leaves' || path === '#/attendance/leaves' || path === '#/personnel/leaves-approval') && role !== AppConfig.ROLES.ORTU && role !== AppConfig.ROLES.KOMITE) return true;
     if (path.startsWith('#/admin/students/')) path = '#/admin/classes';
     if (path.startsWith('#/guru/assess/')) path = '#/guru/classes';
-    if (path.startsWith('#/guru/observe/')) path = '#/guru/classes';
     if (path.startsWith('#/guru/student-attendance/')) path = '#/guru/student-attendance';
     if (path.startsWith('#/guru/classes/')) path = '#/guru/classes';
     if (path === '#/personnel/training') path = '#/personnel/portfolio';
@@ -87,7 +86,6 @@ const App = {
         '#/guru/portfolio',
         '#/personnel/evaluations',
         '#/guru/kpi',
-        '#/guru/observations',
         '#/guru/student-attendance',
         '#/guru/classes',
         '#/guru/additional',
@@ -374,7 +372,7 @@ const App = {
         allRoutes.add(item.hash);
       });
     });
-    ['#/profile', '#/admin/students/:id', '#/guru/assess/:id', '#/guru/observe/:id', '#/guru/student-attendance/:id', '#/panduan', '#/help/report-issue', '#/kepsek/class/:id'].forEach(r => allRoutes.add(r));
+    ['#/profile', '#/admin/students/:id', '#/guru/assess/:id', '#/guru/student-attendance/:id', '#/panduan', '#/help/report-issue', '#/kepsek/class/:id'].forEach(r => allRoutes.add(r));
     allRoutes.forEach(path => {
       if (path === '#/dashboard') return;
       Router.add(path, async (container, routeParams) => {
@@ -426,9 +424,7 @@ const App = {
           '#/guru/classes': typeof GuruPages !== 'undefined' ? GuruPages.renderClasses : null,
           '#/guru/academic': typeof GuruPages !== 'undefined' ? GuruPages.renderAcademicGrades : null,
           '#/guru/additional': typeof GuruPages !== 'undefined' ? GuruPages.renderAdditionalData : null,
-          '#/guru/observations': typeof GuruPages !== 'undefined' ? GuruPages.renderObservationHistory : null,
           '#/guru/assess/:id': typeof GuruPages !== 'undefined' ? GuruPages.renderAssessment : null,
-          '#/guru/observe/:id': typeof GuruPages !== 'undefined' ? GuruPages.renderObserveClass : null,
           '#/guru/student-attendance/:id': typeof GuruPages !== 'undefined' ? GuruPages.renderStudentAttendanceInput : null,
           '#/guru/ekstra/attendance': typeof GuruPages !== 'undefined' ? GuruPages.renderEkstraAttendance : null,
           '#/guru/extracurriculars': typeof GuruPages !== 'undefined' ? GuruPages.renderEkstraGrades : null,

@@ -1665,29 +1665,6 @@ const DB = {
     }
     await db.ref(`${this._assessPath(year, sem)}/${studentId}/${charId}`).set(payload);
   },
-  async getObservationsByStudent(studentId) {
-    if (!isDBReady()) return {};
-    const snap = await db.ref('observations').orderByChild('studentId').equalTo(studentId).once('value');
-    return snap.val() || {};
-  },
-  async getObservationsByTeacher(teacherUid) {
-    if (!isDBReady()) return {};
-    const snap = await db.ref('observations').orderByChild('teacherId').equalTo(teacherUid).once('value');
-    return snap.val() || {};
-  },
-  async getAllObservations() {
-    return this._readCollection('observations', {});
-  },
-  async saveObservation(data) {
-    if (!isDBReady()) return null;
-    data.timestamp = firebase.database.ServerValue.TIMESTAMP;
-    const ref = await db.ref('observations').push(data);
-    return ref.key;
-  },
-  async deleteObservation(id) {
-    if (!isDBReady()) return;
-    await db.ref(`observations/${id}`).remove();
-  },
   async getSubjects() {
     if (!isDBReady()) return {};
     const snap = await db.ref('subjects').orderByChild('order').once('value');

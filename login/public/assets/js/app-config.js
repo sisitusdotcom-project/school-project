@@ -197,7 +197,6 @@
             { hash: '#/curriculum/syllabus', icon: 'ph-upload-simple', text: 'Perangkat Ajar', group: 'Akademik' },
             { hash: '#/guru/portfolio', icon: 'ph-folder', text: 'Portofolio Guru', group: 'Akademik' },
             { hash: '#/guru/kpi', icon: 'ph-chart-line-up', text: 'Kinerja & KPI', group: 'Akademik' },
-            { hash: '#/guru/observations', icon: 'ph-note-pencil', text: 'Observasi Kelas', group: 'Akademik' },
             { hash: '#/gtk/official-travel', icon: 'ph-airplane-takeoff', text: 'Tugas Dinas', group: 'Akademik' },
             { hash: '#/gtk/salary-slip', icon: 'ph-receipt', text: 'Slip Gaji', group: 'Akademik' }
         ],

@@ -317,7 +317,6 @@ actionButtons = `
 <div class="card-actions-wrapper">
 <div class="card-actions-row">
 <a href="#/guru/academic?classId=${c.id}${firstSubId ? `&subjectId=${firstSubId}` : ''}" class="btn btn-primary btn-sm"><i class="ph ph-check-square"></i> Input Nilai ${AppConfig.escapeHtml(mySubjectNames[0] || 'Mapel')}</a>
-<a href="#/guru/observe/${c.id}" class="btn btn-outline btn-sm"><i class="ph ph-chat-text"></i> Catatan</a>
 <a href="#/guru/leger?classId=${c.id}" class="btn btn-outline btn-sm"><i class="ph ph-table"></i> Leger</a>
 </div>
 </div>
@@ -567,9 +566,6 @@ return `
 <a href="${AppConfig.getReportPrintUrl({ studentId: s.id, sem, year })}" target="_blank" class="btn btn-outline btn-sm">
 <i class="ph ph-printer"></i> Cetak
 </a>
-<button type="button" class="btn btn-outline btn-sm btn-open-obs" data-obs-id="${s.id}" data-obs-name="${AppConfig.escapeHtml(s.name)}">
-<i class="ph ph-chat-text"></i> Catatan
-</button>
 </div>
 </div>
 ${ratingRows}
@@ -590,7 +586,6 @@ ${isAssessLocked ? '<span class="badge badge-warning"><i class="ph ph-lock"></i>
 <p class="text-muted assess-guide-text">Ketuk huruf untuk memberi predikat: <strong>A</strong> (Sangat Baik) · <strong>B</strong> (Baik) · <strong>C</strong> (Mulai Berkembang) · <strong>D</strong> (Perlu Bimbingan). Deskripsi rapor otomatis terbentuk dari predikat dan aspek karakter atau keterangan singkat opsional, dan tersimpan otomatis.</p>
 </div>
 <div class="card-grid">${studentCards}</div>
-${GuruPages._obsModal(charArr)}
 `;
 const assessSemEl = document.getElementById('assess-sem-select');
 if (assessSemEl) {
@@ -619,11 +614,6 @@ description: preview
 });
 };
 container.onclick = async (e) => {
-const obsBtn = e.target.closest('.btn-open-obs');
-if (obsBtn) {
-GuruPages._openObsModal(obsBtn.dataset.obsId, obsBtn.dataset.obsName);
-return;
-}
 const btn = e.target.closest('.rating-btn');
 if (!btn) return;
 const row = btn.closest('.rating-row');
@@ -663,107 +653,6 @@ if (typeof App !== 'undefined' && App.showToast) App.showToast(err.message || 'G
 else alert(err.message || 'Gagal menyimpan deskripsi karakter.');
 }
 };
-},
-async renderObserveClass(container, classId) {
-const [classes, charData, studentData] = await Promise.all([
-DB.getClasses(),
-DB.getCharacters(),
-DB.getStudentsByClass(classId)
-]);
-const cls = classes[classId];
-if (!cls) {
-container.innerHTML = '<div class="card"><p class="error-text">Kelas tidak ditemukan.</p></div>';
-return;
-}
-Router.setTitle(`Catatan observasi — ${cls.name}`, 'Catat perilaku positif atau yang perlu bimbingan.');
-const studentArr = DB.toArray(studentData).filter(s => AppConfig.isActiveStudent(s)).sort((a, b) => a.name.localeCompare(b.name));
-const charArr = DB.toArray(charData).filter(c => c.active !== false);
-const stuOpts = studentArr.map(s => `<option value="${s.id}">${AppConfig.escapeHtml(s.name)}</option>`).join('');
-const charOpts = charArr.map(c => `<option value="${c.id}">${AppConfig.escapeHtml(c.name)}</option>`).join('');
-const obsData = await DB.getObservationsByTeacher(Auth.currentUser.uid);
-const obsArr = DB.toArray(obsData).filter(o => studentArr.some(s => s.id === o.studentId)).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0)).slice(0, 30);
-const obsRows = obsArr.length ? obsArr.map(o => {
-const stu = studentArr.find(s => s.id === o.studentId);
-const ch = charArr.find(c => c.id === o.characterId);
-const d = o.date || '-';
-return `
-<div class="obs-item ${o.type === 'positive' ? 'obs-positive' : 'obs-warning'}">
-<div class="obs-meta">
-<strong>${stu ? stu.name : '?'}</strong>
-<span class="badge ${o.type === 'positive' ? 'badge-success' : 'badge-warning'}">${o.type === 'positive' ? 'Positif' : 'Perlu Bimbingan'}</span>
-</div>
-<p class="obs-note">${o.note || '-'}</p>
-<p class="obs-date text-muted">${ch ? ch.name : ''} · ${d}</p>
-</div>`;
-}).join('') : '<p class="text-muted" style="padding:12px 0">Belum ada catatan observasi.</p>';
-container.innerHTML = `
-<div style="margin-bottom:16px"><a href="#/guru/classes" class="btn btn-outline"><i class="ph ph-arrow-left"></i> Kembali</a></div>
-<div class="card" style="margin-bottom:20px">
-<h3 class="card-title" style="margin-bottom:16px">Tambah catatan cepat</h3>
-<form id="form-obs-quick">
-<div class="form-group"><label>Siswa</label><select id="oq-stu" required>${stuOpts}</select></div>
-<div class="form-row">
-<div class="form-group"><label>Jenis</label>
-<select id="oq-type"><option value="positive">👍 Positif</option><option value="needs_improvement">⚠ Perlu bimbingan</option></select>
-</div>
-<div class="form-group"><label>Karakter</label><select id="oq-char" required>${charOpts}</select></div>
-</div>
-<div class="form-group"><label>Catatan</label>
-<textarea id="oq-note" rows="2" placeholder="Contoh: Membantu teman merapikan kelas setelah selesai belajar."></textarea>
-</div>
-<button type="submit" class="btn btn-primary"><i class="ph ph-paper-plane-tilt"></i> Simpan</button>
-</form>
-</div>
-<div class="card">
-<h3 class="card-title" style="margin-bottom:12px">Riwayat catatan terbaru</h3>
-<div class="obs-list">${obsRows}</div>
-</div>
-`;
-document.getElementById('form-obs-quick').onsubmit = async (e) => {
-e.preventDefault();
-const btn = e.target.querySelector('button[type="submit"]');
-btn.disabled = true;
-btn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Menyimpan...';
-const today = AppConfig.getLocalDateStr ? AppConfig.getLocalDateStr() : new Date().toISOString().slice(0, 10);
-await DB.saveObservation({
-studentId: document.getElementById('oq-stu').value,
-teacherId: Auth.currentUser.uid,
-type: document.getElementById('oq-type').value,
-characterId: document.getElementById('oq-char').value,
-note: document.getElementById('oq-note').value.trim(),
-date: today
-});
-GuruPages.renderObserveClass(container, classId);
-};
-},
-async renderObservationHistory(container) {
-Router.setTitle('Riwayat observasi', 'Seluruh catatan perilaku yang pernah Anda tulis.');
-const [obsData, students, charData] = await Promise.all([
-DB.getObservationsByTeacher(Auth.currentUser.uid),
-DB.getAllStudents(),
-DB.getCharacters()
-]);
-const obsArr = DB.toArray(obsData).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
-const studentMap = students || {};
-const charMap = charData || {};
-if (!obsArr.length) {
-container.innerHTML = '<div class="card"><p class="text-muted">Belum ada catatan observasi. Mulai dari halaman kelas Anda.</p></div>';
-return;
-}
-const items = obsArr.map(o => {
-const stu = studentMap[o.studentId];
-const ch = charMap[o.characterId];
-return `
-<div class="obs-item ${o.type === 'positive' ? 'obs-positive' : 'obs-warning'}">
-<div class="obs-meta">
-<strong>${stu ? stu.name : 'Siswa'}</strong>
-<span class="badge ${o.type === 'positive' ? 'badge-success' : 'badge-warning'}">${o.type === 'positive' ? 'Positif' : 'Perlu Bimbingan'}</span>
-</div>
-<p class="obs-note">${o.note || '-'}</p>
-<p class="obs-date text-muted">${ch ? ch.name : ''} · ${o.date || ''}</p>
-</div>`;
-}).join('');
-container.innerHTML = `<div class="card"><div class="obs-list">${items}</div></div>`;
 },
 async renderAcademicGrades(container) {
 Router.setTitle('Input Nilai Mapel', 'Input nilai akhir dan capaian kompetensi siswa per rombel.');
@@ -2120,55 +2009,6 @@ addClsEl.dispatchEvent(new Event('change'));
 addClsEl.value = classArr[0].id;
 addClsEl.dispatchEvent(new Event('change'));
 }
-},
-_obsModal(charArr) {
-const charOpts = charArr.map(c => `<option value="${c.id}">${AppConfig.escapeHtml(c.name)}</option>`).join('');
-return `
-<div class="modal-overlay" id="modal-obs">
-<div class="modal">
-<div class="modal-header">
-<h3 class="modal-title" id="obs-title">Catatan perilaku</h3>
-<button class="btn-icon" data-close-modal="modal-obs""><i class="ph ph-x"></i></button>
-</div>
-<form id="form-obs-modal">
-<input type="hidden" id="obs-stu-id">
-<div class="modal-body">
-<div class="form-group"><label>Jenis</label>
-<select id="obs-type"><option value="positive">👍 Positif</option><option value="needs_improvement">⚠ Perlu bimbingan</option></select>
-</div>
-<div class="form-group"><label>Karakter</label><select id="obs-char" required>${charOpts}</select></div>
-<div class="form-group"><label>Catatan</label><textarea id="obs-note" rows="3" placeholder="Contoh: Mengerjakan tugas tepat waktu tanpa diingatkan."></textarea></div>
-</div>
-<div class="modal-footer">
-<button type="button" class="btn btn-outline" data-close-modal="modal-obs"">Batal</button>
-<button type="submit" class="btn btn-primary">Simpan</button>
-</div>
-</form>
-</div>
-</div>`;
-},
-_openObsModal(studentId, studentName) {
-document.getElementById('obs-title').innerText = `Catatan — ${studentName}`;
-document.getElementById('obs-stu-id').value = studentId;
-document.getElementById('obs-note').value = '';
-document.getElementById('modal-obs').classList.add('active');
-const form = document.getElementById('form-obs-modal');
-form.onsubmit = async (e) => {
-e.preventDefault();
-const btn = form.querySelector('button[type="submit"]');
-btn.disabled = true;
-const today = AppConfig.getLocalDateStr ? AppConfig.getLocalDateStr() : new Date().toISOString().slice(0, 10);
-await DB.saveObservation({
-studentId: document.getElementById('obs-stu-id').value,
-teacherId: Auth.currentUser.uid,
-type: document.getElementById('obs-type').value,
-characterId: document.getElementById('obs-char').value,
-note: document.getElementById('obs-note').value.trim(),
-date: today
-});
-btn.disabled = false;
-App.closeModal('modal-obs');
-};
 },
 _renderEkstraGradeOptions(selectedScore = '') {
 const labels = AppConfig.EKSTRA_SCORE_PREDICATES || { A: 'Sangat Baik', B: 'Baik', C: 'Cukup', D: 'Perlu Bimbingan' };
