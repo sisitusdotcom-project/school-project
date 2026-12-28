@@ -400,13 +400,17 @@ if (batchBar) batchBar.classList.add('hidden');
 listContainer.innerHTML = '<div class="card text-center text-muted p-3">Belum ada data murid terdaftar di kelas ini.</div>';
 } else {
 if (batchBar) batchBar.classList.remove('hidden');
-listContainer.innerHTML = '<div class="card text-center text-muted p-3"><i class="ph ph-spinner"></i> Memuat data murid & peringkat...</div>';
-document.getElementById('modal-rapor-print').classList.add('active');
 const year = settings?.currentAcademicYear || AppConfig.DEFAULT_SETTINGS.currentAcademicYear;
 const semSelect = document.getElementById('rapor-modal-sem');
 const defaultModalSem = AppConfig.normalizeSemesterCode ? AppConfig.normalizeSemesterCode(settings?.currentSemester || '1') : (String(settings?.currentSemester || '1') === '2' ? '2' : '1');
 if (semSelect) semSelect.value = defaultModalSem;
 let currentModalSem = parseInt(semSelect ? semSelect.value : defaultModalSem, 10) || 1;
+if (batchBtn) {
+batchBtn.href = AppConfig.getReportPrintUrl({ classId, type: 'batch', sem: currentModalSem, year });
+batchBtn.innerHTML = `<i class="ph ph-printer"></i> Cetak Massal (${classStudents.length} Murid)`;
+}
+listContainer.innerHTML = '<div class="card text-center text-muted p-3"><i class="ph ph-spinner"></i> Memuat data murid & peringkat...</div>';
+document.getElementById('modal-rapor-print').classList.add('active');
 const renderStudentPrintRows = async (chosenSem) => {
 if (batchBtn) {
 batchBtn.href = AppConfig.getReportPrintUrl({ classId, sem: chosenSem, year });

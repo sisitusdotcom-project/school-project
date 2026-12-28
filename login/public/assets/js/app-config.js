@@ -585,10 +585,13 @@
     function toArray(value) {
         if (!value) return [];
         if (Array.isArray(value)) return value;
-        return Object.keys(value).map((key) => ({
-            id: key,
-            ...value[key]
-        }));
+        return Object.keys(value).map((key) => {
+            const item = value[key];
+            return {
+                ...(item && typeof item === 'object' ? item : { value: item }),
+                id: (item && item.id) || key
+            };
+        });
     }
     function normalizeAssignments(assignments = []) {
         if (!Array.isArray(assignments)) {
@@ -2659,7 +2662,7 @@
         const mode = type || (classId && !studentId ? 'batch' : 'report');
         if (mode && mode !== 'report') params.set('type', mode);
         if (studentId) params.set('id', studentId);
-        if (classId && mode === 'batch') params.set('classId', classId);
+        if (classId && (mode === 'batch' || !studentId)) params.set('classId', classId);
         if (sem) params.set('sem', String(sem));
         if (year) params.set('year', String(year));
         return `print.html?${params.toString()}`;

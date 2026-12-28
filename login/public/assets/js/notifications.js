@@ -679,7 +679,7 @@ const NotificationService = {
     }
     if (isWali && !isKes) {
       tasks.push(Promise.all([DB.getClasses(), db.ref('student_affairs/leaves').orderByChild('status').equalTo('Diajukan').once('value')]).then(([classes, s]) => {
-        const myClasses = Object.values(classes || {}).filter((c) => c.teacherId === uid).map((c) => c.id);
+        const myClasses = DB.toArray(classes).filter((c) => c.teacherId === uid).map((c) => c.id);
         const leaves = s.val() || {};
         DB.getAllStudents().then((students) => {
           const count = Object.values(leaves).filter((l) => {

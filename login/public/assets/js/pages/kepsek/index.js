@@ -427,7 +427,8 @@ const KepsekPages = {
       DB._readCollection ? DB._readCollection(DB._raporPath('attendances', year, sem), {}) : Promise.resolve({}),
       DB._readCollection ? DB._readCollection(DB._raporPath('teacher_notes', year, sem), {}) : Promise.resolve({})
     ]);
-    const cls = classes[classId];
+    const rawCls = classes[classId];
+    const cls = rawCls ? { ...rawCls, id: rawCls.id || classId } : null;
     if (!cls) {
       container.innerHTML = `
         <div class="card">

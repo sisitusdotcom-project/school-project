@@ -1,8 +1,8 @@
 const urlParams = new URLSearchParams(window.location.search);
 document.addEventListener('DOMContentLoaded', () => {
-  const type = urlParams.get('type') || 'report';
-  const id = urlParams.get('id');
+  const id = urlParams.get('id') || urlParams.get('studentId');
   const classId = urlParams.get('classId');
+  const type = urlParams.get('type') || (classId && !id ? 'batch' : 'report');
   const container = document.getElementById('print-container');
   if (type === 'certificate') {
     document.title = 'Cetak Sertifikat | SD Muhammadiyah 1 Sedati';
