@@ -8,7 +8,7 @@ if (!studentArr.length) {
 container.innerHTML = `<div class="card panel-callout ortu-empty-panel"><div class="ortu-empty-icon"><i class="ph ph-users-three"></i></div><h3 class="ortu-empty-title">Akun belum terhubung</h3><p class="text-muted">Silakan hubungi wali kelas atau admin sekolah untuk menautkan akun ini ke data anak Anda.</p></div>`;
 return;
 }
-const [settings, chars, classes, subjectsData, extrasData, allUmmiClasses, allUmmiExams, allSchedules, allUsers, allAchievements] = await Promise.all([
+const [settings, chars, classes, subjectsData, extrasData, allUmmiClasses, allUmmiExams, allSchedules, allUsers, allAchievements, studentBillsList] = await Promise.all([
 DB.getSettings().catch(() => ({})),
 DB.getCharacters().catch(() => ({})),
 DB.getClasses().catch(() => ({})),
@@ -18,8 +18,59 @@ DB.getUmmiClasses().catch(() => ({})),
 DB.getUmmiExams().catch(() => ({})),
 DB.getSchedules().catch(() => ({})),
 DB.getAllUsers().catch(() => ({})),
-DB.getStudentAchievements().catch(() => ({}))
+DB.getStudentAchievements().catch(() => ({})),
+DB.getStudentBillsByStudentIds ? DB.getStudentBillsByStudentIds(studentArr.map(s => s.id)).catch(() => []) : Promise.resolve([])
 ]);
+const billsByStudent = {};
+(studentBillsList || []).forEach(b => {
+if (!b || !b.studentId) return;
+if (!billsByStudent[b.studentId]) billsByStudent[b.studentId] = [];
+billsByStudent[b.studentId].push(b);
+});
+const formatRp = (val) => 'Rp ' + Number(val || 0).toLocaleString('id-ID');
+const renderStudentBillsSection = (stuBills = []) => {
+if (!stuBills.length) {
+return '<p class="text-muted">Belum ada tagihan atau Virtual Account aktif untuk ananda saat ini.</p>';
+}
+const sorted = [...stuBills].sort((a, b) => {
+const balA = AppConfig.getBillBalance ? AppConfig.getBillBalance(a) : { isPaid: false, isFree: false };
+const balB = AppConfig.getBillBalance ? AppConfig.getBillBalance(b) : { isPaid: false, isFree: false };
+const openA = (!balA.isPaid && !balA.isFree) ? 0 : 1;
+const openB = (!balB.isPaid && !balB.isFree) ? 0 : 1;
+if (openA !== openB) return openA - openB;
+return Number(b.createdAt || 0) - Number(a.createdAt || 0);
+});
+return `<div class="ortu-bill-list">${sorted.map((bill) => {
+const bal = AppConfig.getBillBalance ? AppConfig.getBillBalance(bill) : { total: Number(bill.amount || 0), paid: Number(bill.paidAmount || 0), remaining: Number(bill.amount || 0), isPaid: false, isFree: false, statusLabel: bill.status || 'Belum Lunas', badgeClass: 'badge-danger' };
+const isOpen = !bal.isPaid && !bal.isFree && bal.remaining > 0;
+const periodStr = [bill.month, bill.academicYear].filter(Boolean).join(' ') || '-';
+const vaPretty = AppConfig.formatMuamalatVaDisplay ? AppConfig.formatMuamalatVaDisplay(bill.vaNumber) : (bill.vaNumber || '-');
+const payModeText = bill.paymentType === 'partial' ? 'Bisa Diangsur (Partial)' : 'Sekali Bayar Pas (Full)';
+return `<div class="ortu-bill-card ${isOpen ? 'ortu-bill-card--unpaid' : 'ortu-bill-card--paid'}">
+<div class="ortu-bill-top">
+<div>
+<h4 class="ortu-bill-title">${AppConfig.escapeHtml(bill.category || 'SPP')}</h4>
+<p class="ortu-bill-sub">${AppConfig.escapeHtml(periodStr)}${bill.note ? ' · ' + AppConfig.escapeHtml(bill.note) : ''}</p>
+</div>
+<span class="badge ${bal.badgeClass}">${AppConfig.escapeHtml(bal.statusLabel)}</span>
+</div>
+<div class="ortu-bill-amounts">
+<div><span class="text-muted">Total</span><strong>${formatRp(bal.total)}</strong></div>
+<div><span class="text-muted">Terbayar</span><strong>${formatRp(bal.paid)}</strong></div>
+<div><span class="text-muted">Sisa Bayar</span><strong>${formatRp(bal.remaining)}</strong></div>
+</div>
+${isOpen && bill.vaNumber ? `
+<div class="ortu-va-banner">
+<div>
+<span class="ortu-va-label">VA Bank Muamalat · ${AppConfig.escapeHtml(payModeText)}</span>
+<span class="ortu-va-num">${AppConfig.escapeHtml(vaPretty)}</span>
+</div>
+<button type="button" class="btn btn-xs btn-primary btn-copy-va" data-va="${AppConfig.escapeHtml(bill.vaNumber)}"><i class="ph ph-copy"></i> Salin No. VA</button>
+</div>
+<p class="ortu-va-guide">Bayar via ATM, Mobile Banking, atau Teller Bank Muamalat ke nomor VA di atas (Jatuh tempo: ${AppConfig.escapeHtml(bill.dueDate || '-')}).</p>` : (bal.isPaid ? `<p class="ortu-va-guide"><i class="ph ph-check-circle text-success"></i> Lunas pada ${AppConfig.escapeHtml(bill.paymentDate || '-')}${bill.lastVaChannel ? ' via ' + AppConfig.escapeHtml(bill.lastVaChannel) : ''}.</p>` : '')}
+</div>`;
+}).join('')}</div>`;
+};
 const dayNames = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const todayObj = new Date();
 const todayDayName = dayNames[todayObj.getDay()];
@@ -52,6 +103,11 @@ achList.filter(a => a && (a.studentId === student.id || (student.nis && String(a
 const isPraSd = Boolean(student.isPraSd || student.status === 'Calon Siswa' || (!student.classId && currentMonth < 6));
 const isAlumni = Boolean(student.status === 'Alumni' || student.status === 'Lulus' || student.isAlumni || student.classId === 'ALUMNI');
 const praSdStartYear = String(year || '2026/2027').split('/')[0] || '2026';
+const stuBills = billsByStudent[student.id] || [];
+const stuUnpaidBills = stuBills.filter(b => {
+const bal = AppConfig.getBillBalance ? AppConfig.getBillBalance(b) : { isPaid: false, isFree: false };
+return !bal.isPaid && !bal.isFree;
+});
 if (isPraSd) {
 html += `
 <section class="student-report" data-student-card="${student.id}">
@@ -137,25 +193,18 @@ html += `
 </div>
 <div class="prasd-card">
 <div class="prasd-card-header">
-<h4 class="prasd-card-title"><i class="ph ph-receipt"></i> Tagihan &amp; Rincian Administrasi</h4>
-<span class="badge badge-success"><i class="ph ph-shield-check"></i> Rekening BSI</span>
+<h4 class="prasd-card-title"><i class="ph ph-receipt"></i> Tagihan &amp; VA Bank Muamalat</h4>
+<span class="badge ${stuUnpaidBills.length ? 'badge-warning' : 'badge-success'}"><i class="ph ph-bank"></i> ${stuUnpaidBills.length ? stuUnpaidBills.length + ' Tagihan Aktif' : 'VA Bank Muamalat'}</span>
 </div>
 <div class="prasd-card-body">
+${stuBills.length ? renderStudentBillsSection(stuBills) : `
 <div class="prasd-bill-box">
 <div>
-<div class="prasd-bill-label">Biaya Pendaftaran &amp; Formulir</div>
-<div class="text-muted small">Pendaftaran SPMB Online</div>
+<div class="prasd-bill-label">Tagihan SPMB (DPP, Seragam &amp; Atribut)</div>
+<div class="text-muted small">Nomor VA Bank Muamalat akan muncul otomatis setelah diterbitkan Bendahara.</div>
 </div>
-<div class="prasd-bill-val">Rp 300.000 <span class="badge badge-success small">Lunas</span></div>
-</div>
-<div class="prasd-bill-box">
-<div>
-<div class="prasd-bill-label">Daftar Ulang &amp; Uang Seragam</div>
-<div class="text-muted small">Paket 5 stel seragam + atribut</div>
-</div>
-<div class="prasd-bill-val"><span class="badge badge-outline">Sesuai Rincian Panitia</span></div>
-</div>
-<p class="text-muted small" style="margin:8px 0 0 0;">Pembayaran resmi sekolah disalurkan melalui Rekening BSI SD Muhammadiyah 1 Sedati No. <strong>7123456789</strong>.</p>
+<div class="prasd-bill-val"><span class="badge badge-outline">Menunggu Tagihan</span></div>
+</div>`}
 </div>
 </div>
 <div class="prasd-card">
@@ -474,6 +523,7 @@ ${avgPred ? `<div class="text-xs text-muted">${AppConfig.escapeHtml(avgPred)}</d
 <button type="button" class="btn btn-tab" data-target="tab-jadwal-${student.id}" data-student="${student.id}" data-tab="jadwal"><i class="ph ph-calendar"></i> Jadwal Pelajaran</button>
 <button type="button" class="btn btn-tab" data-target="tab-ummi-${student.id}" data-student="${student.id}" data-tab="ummi"><i class="ph ph-book-open"></i> Al-Qur'an (Ummi)</button>
 <button type="button" class="btn btn-tab" data-target="tab-prestasi-${student.id}" data-student="${student.id}" data-tab="prestasi"><i class="ph ph-trophy"></i> Prestasi &amp; Lomba (${stuAchievements.length})</button>
+<button type="button" class="btn btn-tab" data-target="tab-tagihan-${student.id}" data-student="${student.id}" data-tab="tagihan"><i class="ph ph-receipt"></i> Tagihan &amp; VA${stuUnpaidBills.length ? ` (${stuUnpaidBills.length})` : ''}</button>
 <button type="button" class="btn btn-tab" data-target="tab-lain-${student.id}" data-student="${student.id}" data-tab="lain"><i class="ph ph-info"></i> Lainnya</button>
 </div>
 <div id="tab-karakter-${student.id}" class="tab-content active">
@@ -562,6 +612,12 @@ ${achieveListHtml}
 </div>
 </div>
 </div>
+<div id="tab-tagihan-${student.id}" class="tab-content hidden">
+<div class="card ortu-inner-card">
+<h3 class="card-title ortu-inner-title"><i class="ph ph-receipt"></i> Tagihan &amp; Pembayaran VA Bank Muamalat</h3>
+${renderStudentBillsSection(stuBills)}
+</div>
+</div>
 <div id="tab-lain-${student.id}" class="tab-content hidden">
 <div class="card-grid ortu-grid">
 <div class="card ortu-inner-card"><h3 class="card-title ortu-inner-title">Ketidakhadiran</h3>${attHtml}</div>
@@ -596,6 +652,20 @@ btn.addEventListener('click', (e) => {
 const studentId = e.currentTarget.dataset.student;
 const tabName = e.currentTarget.dataset.tab;
 if (studentId && tabName) OrtuPages.switchTab(studentId, tabName);
+});
+});
+container.querySelectorAll('.btn-copy-va').forEach(btn => {
+btn.addEventListener('click', async () => {
+const va = btn.dataset.va || '';
+if (!va) return;
+try {
+if (navigator.clipboard && navigator.clipboard.writeText) {
+await navigator.clipboard.writeText(va);
+alert(`Nomor VA ${va} berhasil disalin!`);
+return;
+}
+} catch (err) {}
+prompt('Salin Nomor Virtual Account Bank Muamalat:', va);
 });
 });
 container.querySelectorAll('.btn-verify-ummi').forEach(btn => {
@@ -736,6 +806,11 @@ for (const student of studentArr) {
 const isPraSd = Boolean(student.isPraSd || student.status === 'Calon Siswa' || (!student.classId && currentMonth < 6));
 const isAlumni = Boolean(student.status === 'Alumni' || student.status === 'Lulus' || student.isAlumni || student.classId === 'ALUMNI');
 const praSdStartYear = String(year || '2026/2027').split('/')[0] || '2026';
+const stuBills = billsByStudent[student.id] || [];
+const stuUnpaidBills = stuBills.filter(b => {
+const bal = AppConfig.getBillBalance ? AppConfig.getBillBalance(b) : { isPaid: false, isFree: false };
+return !bal.isPaid && !bal.isFree;
+});
 if (isPraSd) {
 cardsHtml += `
 <div class="card section-block ortu-rapor-card">

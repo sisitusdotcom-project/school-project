@@ -234,9 +234,30 @@
         ".indexOn": [
           "studentId",
           "status",
-          "dueDate"
+          "dueDate",
+          "vaNumber",
+          "categoryCode",
+          "paymentType"
         ],
         ".read": "auth != null"
+      },
+      "va_index": {
+        ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu')",
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'finance' || root.child('users').child(auth.uid).child('unitFlags').child('WAKA_KEUANGAN').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('STAF_KEUANGAN').val() === true)"
+      },
+      "va_transactions": {
+        ".indexOn": [
+          "vano",
+          "studentId",
+          "billId",
+          "paymentDate"
+        ],
+        ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu')",
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'finance')"
+      },
+      "va_session": {
+        ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu')",
+        ".write": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'admin'"
       },
       "ledger": {
         ".indexOn": [

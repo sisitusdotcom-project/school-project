@@ -78,12 +78,13 @@ const FinancePages = {
       let filtered = ledger;
       if (filterMonth) filtered = ledger.filter(item => String(item.date || '').startsWith(filterMonth));
       let inc = 0, exp = 0;
-      let cashBal = 0, bankOpBal = 0, bankBosBal = 0;
+      let cashBal = 0, bankOpBal = 0, bankMuamalatBal = 0, bankBosBal = 0;
       ledger.forEach(item => {
         const amt = Number(item.amount || 0);
         const signed = item.type === 'expense' ? -amt : amt;
         const m = item.method || 'Tunai';
         if (m.includes('BOS')) bankBosBal += signed;
+        else if (m.includes('Muamalat') || m.includes('VA')) bankMuamalatBal += signed;
         else if (m.includes('Bank') || m.includes('Transfer')) bankOpBal += signed;
         else cashBal += signed;
       });
@@ -97,9 +98,10 @@ const FinancePages = {
         income: inc,
         expense: exp,
         surplus: inc - exp,
-        totalCash: cashBal + bankOpBal + bankBosBal,
+        totalCash: cashBal + bankOpBal + bankMuamalatBal + bankBosBal,
         cashTunai: cashBal,
         bankOperasional: bankOpBal,
+        bankMuamalat: bankMuamalatBal,
         bankBOS: bankBosBal
       };
     };
@@ -109,15 +111,15 @@ const FinancePages = {
       let paidTotal = 0;
       let scholarshipTotal = 0;
       bills.forEach(bill => {
-        const amt = Number(bill.amount || 0);
-        const s = String(bill.status || '').toLowerCase();
-        if (s === 'paid' || s === 'lunas') {
-          paidTotal += amt;
-        } else if (s.includes('beasiswa')) {
-          scholarshipTotal += amt;
+        const bal = AppConfig.getBillBalance ? AppConfig.getBillBalance(bill) : { total: Number(bill.amount || 0), paid: 0, remaining: Number(bill.amount || 0), isPaid: false, isFree: false };
+        if (bal.isFree) {
+          scholarshipTotal += bal.total;
         } else {
-          pendingTotal += amt;
-          pendingCount++;
+          paidTotal += bal.paid;
+          if (bal.remaining > 0) {
+            pendingTotal += bal.remaining;
+            pendingCount++;
+          }
         }
       });
       return { pendingTotal, pendingCount, paidTotal, scholarshipTotal };
@@ -230,25 +232,22 @@ const FinancePages = {
       const recentBills = bills.slice(0, 8);
       const recentLedger = lm.filtered.slice(0, 8);
       const billRows = recentBills.map(bill => {
-        const s = String(bill.status || '').toLowerCase();
-        const isPaid = s === 'paid' || s === 'lunas';
-        const isFree = s.includes('beasiswa');
-        const badgeClass = isPaid ? 'badge-success' : (isFree ? 'badge-primary' : 'badge-danger');
-        const statusLabel = isPaid ? 'Lunas' : (isFree ? 'Bebas Beasiswa' : 'Belum Lunas');
-        const stuName = studentIndex[bill.studentId]?.name || 'Siswa tidak ditemukan';
+        const bal = AppConfig.getBillBalance ? AppConfig.getBillBalance(bill) : { total: Number(bill.amount || 0), paid: 0, remaining: Number(bill.amount || 0), isPaid: false, isFree: false, statusLabel: bill.status || 'Belum Lunas', badgeClass: 'badge-danger' };
+        const stuName = studentIndex[bill.studentId]?.name || bill.studentIdName || 'Siswa tidak ditemukan';
+        const vaDisplay = bill.vaNumber ? `<br><small class="text-muted">VA: ${esc(bill.vaNumber)}</small>` : '';
         return `
           <tr>
-            <td><strong>${esc(stuName)}</strong><br><small class="text-muted">${esc(bill.month || '')} ${esc(bill.academicYear || '')}</small></td>
+            <td><strong>${esc(stuName)}</strong><br><small class="text-muted">${esc(bill.category || 'SPP')} · ${esc(bill.month || '')} ${esc(bill.academicYear || '')}</small>${vaDisplay}</td>
             <td>${esc(bill.dueDate || '-')}</td>
-            <td class="text-right">${money(bill.amount)}</td>
-            <td><span class="badge ${badgeClass}">${statusLabel}</span></td>
+            <td class="text-right">${money(bal.remaining > 0 ? bal.remaining : bal.total)}</td>
+            <td><span class="badge ${bal.badgeClass}">${bal.statusLabel}</span></td>
             ${!isReadOnly ? `
             <td class="action-cell text-center">
-              ${!isPaid && !isFree ? `<button type="button" class="btn btn-sm btn-success" data-action="pay-bill" data-id="${bill.id}" title="Tandai Lunas"><i class="ph ph-check"></i> Lunas</button>` : '<i class="ph ph-check-circle text-success" title="Terbayar"></i>'}
+              ${!bal.isPaid && !bal.isFree ? `<button type="button" class="btn btn-sm btn-success" data-action="pay-bill" data-id="${bill.id}" title="Tandai Lunas"><i class="ph ph-check"></i> Lunas</button>` : '<i class="ph ph-check-circle text-success" title="Terbayar"></i>'}
             </td>` : ''}
           </tr>
         `;
-      }).join('') || '<tr><td colspan="5" class="text-muted text-center">Belum ada catatan tagihan SPP.</td></tr>';
+      }).join('') || '<tr><td colspan="5" class="text-muted text-center">Belum ada catatan tagihan siswa.</td></tr>';
       const ledgerRows = recentLedger.map(entry => `
         <tr>
           <td>${esc(entry.date || '-')}</td>
@@ -303,7 +302,7 @@ const FinancePages = {
         <div class="fin-formula-box">
           <div class="fin-formula-text">
             <strong><i class="ph ph-scales"></i> Ikhtisar Saldo Likuiditas Sekolah:</strong>
-            Kas Tunai: <strong>${money(lm.cashTunai)}</strong> | Bank Jatim Operasional: <strong>${money(lm.bankOperasional)}</strong> | Bank BOS: <strong>${money(lm.bankBOS)}</strong>
+            Kas Tunai: <strong>${money(lm.cashTunai)}</strong> | Bank Jatim Operasional: <strong>${money(lm.bankOperasional)}</strong> | Bank Muamalat (VA): <strong>${money(lm.bankMuamalat)}</strong> | Bank BOS: <strong>${money(lm.bankBOS)}</strong>
           </div>
           <div class="fin-badge-balanced"><i class="ph ph-check-circle"></i> Terintegrasi SSOT</div>
         </div>
@@ -624,6 +623,7 @@ const FinancePages = {
                 <tr><td class="fin-indent-1"><strong>Aset Lancar:</strong></td><td></td><td></td></tr>
                 <tr><td class="fin-indent-2">Kas Tunai Sekolah (Brankas Kasir)</td><td class="text-right">${money(lm.cashTunai)}</td><td></td></tr>
                 <tr><td class="fin-indent-2">Rekening Bank Jatim Operasional</td><td class="text-right">${money(lm.bankOperasional)}</td><td></td></tr>
+                <tr><td class="fin-indent-2">Rekening Bank Muamalat (VA H2H)</td><td class="text-right">${money(lm.bankMuamalat)}</td><td></td></tr>
                 <tr><td class="fin-indent-2">Rekening Bank BOS Reguler</td><td class="text-right">${money(lm.bankBOS)}</td><td></td></tr>
                 <tr><td class="fin-indent-2">Piutang Tagihan SPP Siswa (${rec.pendingCount} Siswa)</td><td class="text-right">${money(rec.pendingTotal)}</td><td></td></tr>
                 <tr class="fin-row-subtotal"><td class="fin-indent-1"><strong>Total Aset Lancar</strong></td><td></td><td class="text-right font-weight-bold">${money(totalCurrentAssets)}</td></tr>
@@ -681,6 +681,7 @@ const FinancePages = {
                   <label for="fin-ledger-method">Metode Kas / Bank</label>
                   <select id="fin-ledger-method" class="form-select" required>
                     <option value="Tunai (Brankas)">Kas Tunai (Brankas Kasir)</option>
+                    <option value="Bank Muamalat (VA)">Bank Muamalat (VA H2H)</option>
                     <option value="Bank Jatim Operasional">Bank Jatim Operasional</option>
                     <option value="Bank BOS">Bank Jatim BOS Reguler</option>
                     <option value="Transfer Lainnya">Transfer Bank Lainnya</option>
@@ -743,8 +744,23 @@ const FinancePages = {
                     </select>
                   </div>
                 </div>
+                <div class="form-row">
+                  <div class="form-group flex-1">
+                    <label for="fin-bill-category">Kategori Tagihan *</label>
+                    <select id="fin-bill-category" class="form-select" required>
+                      ${(AppConfig.BILLING_CATEGORIES || []).map(c => `<option value="${esc(c.code)}">${esc(c.label)}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div class="form-group flex-1">
+                    <label for="fin-bill-paytype">Tipe VA Muamalat *</label>
+                    <select id="fin-bill-paytype" class="form-select" required>
+                      <option value="full">Full (Sekali Bayar Pas)</option>
+                      <option value="partial">Partial (Bisa Diangsur)</option>
+                    </select>
+                  </div>
+                </div>
                 <div class="form-group">
-                  <label for="fin-bill-month">Bulan Tagihan</label>
+                  <label for="fin-bill-month">Bulan Tagihan (Opsional untuk Non-SPP)</label>
                   <select id="fin-bill-month" class="form-select" required>
                     <option value="Juli">Juli</option>
                     <option value="Agustus">Agustus</option>
@@ -973,6 +989,28 @@ const FinancePages = {
           FinancePages.renderDashboard(container);
         });
       }
+      const finBillCatEl = container.querySelector('#fin-bill-category');
+      const finBillPayTypeEl = container.querySelector('#fin-bill-paytype');
+      const finBillNoteEl = container.querySelector('#fin-bill-note');
+      if (finBillCatEl && finBillPayTypeEl) {
+        const syncBillCatDefaults = () => {
+          const meta = AppConfig.getBillingCategoryMeta ? AppConfig.getBillingCategoryMeta(finBillCatEl.value) : null;
+          if (meta) {
+            finBillPayTypeEl.value = meta.defaultPaymentType || 'full';
+            if (finBillNoteEl && !finBillNoteEl.dataset.userEdited) {
+              finBillNoteEl.value = meta.defaultNote || '';
+            }
+          }
+        };
+        finBillCatEl.value = '02';
+        syncBillCatDefaults();
+        finBillCatEl.addEventListener('change', syncBillCatDefaults);
+        if (finBillNoteEl) {
+          finBillNoteEl.addEventListener('input', () => {
+            finBillNoteEl.dataset.userEdited = '1';
+          });
+        }
+      }
       const formBill = container.querySelector('#form-fin-bill');
       if (formBill) {
         formBill.addEventListener('submit', async (e) => {
@@ -981,14 +1019,24 @@ const FinancePages = {
           submitBtn.disabled = true;
           submitBtn.innerHTML = 'Menyimpan...';
           const stuId = document.getElementById('fin-bill-student').value;
+          const catCode = document.getElementById('fin-bill-category')?.value || '02';
+          const catMeta = AppConfig.getBillingCategoryMeta ? AppConfig.getBillingCategoryMeta(catCode) : { code: '02', shortLabel: 'SPP', ledgerCategory: 'SPP' };
+          const paymentType = document.getElementById('fin-bill-paytype')?.value || 'full';
           const status = document.getElementById('fin-bill-status').value;
           const amt = AppConfig.parseRupiah ? AppConfig.parseRupiah(document.getElementById('fin-bill-amount').value) : Number(document.getElementById('fin-bill-amount').value);
           const month = document.getElementById('fin-bill-month').value;
           const year = document.getElementById('fin-bill-year').value;
           const dueDate = document.getElementById('fin-bill-date').value;
           const note = document.getElementById('fin-bill-note').value;
+          const stuObj = studentIndex[stuId] || {};
           const billId = await DB.saveStudentBill({
             studentId: stuId,
+            studentIdName: stuObj.name || '',
+            studentNis: stuObj.nis || '',
+            category: catMeta.shortLabel,
+            categoryCode: catMeta.code,
+            ledgerCategory: catMeta.ledgerCategory,
+            paymentType,
             amount: amt,
             month: month,
             academicYear: year,
@@ -999,7 +1047,9 @@ const FinancePages = {
           if (status === 'Lunas' && billId) {
             await DB.markStudentBillPaid(billId, {
               paymentDate: dueDate,
-              studentName: studentIndex[stuId]?.name || ''
+              studentName: stuObj.name || '',
+              amount: amt,
+              method: 'Bank Muamalat (VA)'
             });
           }
           App.closeModal('modal-fin-bill');
@@ -1011,10 +1061,11 @@ const FinancePages = {
           const id = e.currentTarget.dataset.id;
           if (!id) return;
           const bill = bills.find(b => b.id === id);
-          const studentName = studentIndex[bill?.studentId]?.name || 'Siswa';
-          if (!confirm(`Tandai tagihan SPP an. ${studentName} (${money(bill?.amount)}) LUNAS?\nSistem akan otomatis mencatat kas masuk di Buku Kas Umum.`)) return;
+          const bal = AppConfig.getBillBalance ? AppConfig.getBillBalance(bill) : { remaining: Number(bill?.amount || 0) };
+          const studentName = studentIndex[bill?.studentId]?.name || bill?.studentIdName || 'Siswa';
+          if (!confirm(`Tandai tagihan ${bill?.category || 'SPP'} an. ${studentName} (${money(bal.remaining)}) LUNAS?\nSistem akan otomatis mencatat kas masuk di Buku Kas Umum.`)) return;
           e.currentTarget.disabled = true;
-          await DB.markStudentBillPaid(id, { studentName });
+          await DB.markStudentBillPaid(id, { studentName, amount: bal.remaining, method: 'Bank Muamalat (VA)' });
           FinancePages.renderDashboard(container);
         });
       });
@@ -1029,5 +1080,694 @@ const FinancePages = {
       });
     };
     paint();
+  },
+  async renderStudentBills(container) {
+    Router.setTitle('Tagihan Siswa & VA Bank Muamalat', 'Buat tagihan massal ala SIDIGS, kelola angsuran, dan pantau pembayaran H2H Bank Muamalat.');
+    const role = Auth.currentRole || AppConfig.ROLES.ADMIN;
+    const assigns = Auth.currentAssignments || (Auth.userData && Auth.userData.assignments) || [];
+    const canManage = role === AppConfig.ROLES.ADMIN || role === AppConfig.ROLES.FINANCE || assigns.includes('WAKA_KEUANGAN') || assigns.includes('STAF_KEUANGAN');
+    const user = Auth.userData || Auth.currentUser || {};
+    const uid = user.uid || Auth.currentUser?.uid || '';
+    const [settings, billsData, studentIndex, classesData, spmbData, vaTxData, vaSession] = await Promise.all([
+      DB.getSettings(),
+      DB.getStudentBills(),
+      DB.getStudentReferenceIndex(),
+      DB.getClasses(),
+      DB.getPPDBRegistrations ? DB.getPPDBRegistrations().catch(() => ({})) : Promise.resolve({}),
+      DB.getVaTransactions ? DB.getVaTransactions().catch(() => ({})) : Promise.resolve({}),
+      DB.getVaSession ? DB.getVaSession().catch(() => null) : Promise.resolve(null)
+    ]);
+    const currentYear = settings?.currentAcademicYear || AppConfig.DEFAULT_SETTINGS.currentAcademicYear;
+    const todayStr = AppConfig.getLocalDateStr ? AppConfig.getLocalDateStr() : new Date().toISOString().slice(0, 10);
+    const bills = DB.toArray(billsData).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+    const classArr = DB.toArray(classesData).sort((a, b) => (Number(a.grade || 0) - Number(b.grade || 0)) || (a.name || '').localeCompare(b.name || ''));
+    const allStudents = Object.entries(studentIndex || {}).map(([id, s]) => ({ id, ...s })).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+    const activeStudents = allStudents.filter(s => AppConfig.isActiveStudent ? AppConfig.isActiveStudent(s) : (s.status !== 'Alumni' && s.status !== 'Lulus'));
+    const spmbRegs = DB.toArray(spmbData).filter(r => r && r.status !== 'Ditolak' && r.status !== 'Batal');
+    const vaTxList = DB.toArray(vaTxData).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+    const categories = AppConfig.BILLING_CATEGORIES || [];
+    const months = ['Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni'];
+    const money = (val) => 'Rp ' + Number(val || 0).toLocaleString('id-ID');
+    const esc = (txt) => AppConfig.escapeHtml(txt == null ? '' : txt);
+    let activeTab = 'bills';
+    let filterSearch = '';
+    let filterCat = 'all';
+    let filterStatus = 'all';
+    let filterClass = 'all';
+    let restoreSearchFocus = false;
+    const copyText = async (txt, msg = 'Nomor VA disalin!') => {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(txt);
+          alert(msg);
+          return;
+        }
+      } catch (e) {}
+      prompt('Salin teks berikut:', txt);
+    };
+    const render = () => {
+      let totalBilled = 0;
+      let totalPaid = 0;
+      let totalRemaining = 0;
+      let partialCount = 0;
+      bills.forEach((b) => {
+        const bal = AppConfig.getBillBalance(b);
+        totalBilled += bal.total;
+        if (!bal.isFree) {
+          totalPaid += bal.paid;
+          totalRemaining += bal.remaining;
+        }
+        if (bal.isPartial) partialCount++;
+      });
+      const filteredBills = bills.filter((b) => {
+        const stu = studentIndex[b.studentId] || {};
+        const bal = AppConfig.getBillBalance(b);
+        if (filterCat !== 'all' && String(b.categoryCode || '') !== filterCat) return false;
+        if (filterStatus !== 'all' && bal.statusLabel !== filterStatus) return false;
+        if (filterClass !== 'all' && String(stu.classId || '') !== filterClass) return false;
+        if (filterSearch) {
+          const hay = `${stu.name || b.studentIdName || ''} ${stu.nis || b.studentNis || ''} ${b.vaNumber || ''} ${b.category || ''} ${b.month || ''}`.toLowerCase();
+          if (!hay.includes(filterSearch.toLowerCase())) return false;
+        }
+        return true;
+      });
+      const billRowsHtml = filteredBills.map((b) => {
+        const stu = studentIndex[b.studentId] || {};
+        const clsName = stu.classId && classesData[stu.classId] ? classesData[stu.classId].name : (stu.isPraSd ? 'Calon Siswa / SPMB' : '-');
+        const bal = AppConfig.getBillBalance(b);
+        const payTypeBadge = b.paymentType === 'partial' ? '<span class="badge badge-warning badge-sm">Partial / Angsur</span>' : '<span class="badge badge-primary badge-sm">Full</span>';
+        const vaDisplay = b.vaNumber ? `<div class="va-code-wrap"><span class="va-code-pill">${esc(b.vaNumber)}</span><button type="button" class="btn btn-xs btn-outline" data-copy-va="${esc(b.vaNumber)}" title="Salin No. VA"><i class="ph ph-copy"></i></button></div>` : '<span class="text-muted text-xs">Belum ada VA</span>';
+        const periodInfo = [b.month, b.academicYear].filter(Boolean).join(' ') || '-';
+        return `
+          <tr>
+            <td><strong>${esc(stu.name || b.studentIdName || b.studentId)}</strong><br><small class="text-muted">NIS: ${esc(stu.nis || b.studentNis || '-')} · ${esc(clsName)}</small></td>
+            <td><strong>${esc(b.category || 'SPP')}</strong><br><small class="text-muted">${esc(periodInfo)}${b.note ? ' · ' + esc(b.note) : ''}</small></td>
+            <td>${vaDisplay}</td>
+            <td>${payTypeBadge}</td>
+            <td class="text-right"><strong>${money(bal.total)}</strong>${bal.paid > 0 && !bal.isPaid ? `<br><small class="text-success">Masuk: ${money(bal.paid)}</small><br><small class="text-danger">Sisa: ${money(bal.remaining)}</small>` : ''}</td>
+            <td><span class="badge ${bal.badgeClass}">${esc(bal.statusLabel)}</span>${b.paymentDate ? `<br><small class="text-muted">${esc(b.paymentDate)}</small>` : ''}</td>
+            ${canManage ? `
+            <td class="action-cell">
+              ${!bal.isPaid && !bal.isFree ? `<button type="button" class="btn btn-xs btn-success" data-bill-pay="${b.id}" title="Catat Bayar / Angsuran"><i class="ph ph-money"></i> ${b.paymentType === 'partial' ? 'Angsur' : 'Lunas'}</button>` : ''}
+              <button type="button" class="btn btn-xs btn-danger" data-bill-del="${b.id}" title="Hapus Tagihan"><i class="ph ph-trash"></i></button>
+            </td>` : ''}
+          </tr>`;
+      }).join('') || `<tr><td colspan="${canManage ? 7 : 6}" class="text-center text-muted">Belum ada tagihan sesuai filter.</td></tr>`;
+      const txRowsHtml = vaTxList.map((tx) => `
+        <tr>
+          <td><strong>${esc(tx.paymentDate || '-')}</strong><br><small class="text-muted">${esc(tx.trxDate || '')}</small></td>
+          <td><span class="va-code-pill">${esc(tx.vano || '-')}</span><br><small class="text-muted">Ref: ${esc(tx.refNo || '-')}</small></td>
+          <td><strong>${esc(tx.studentName || '-')}</strong><br><small class="text-muted">${esc(tx.category || '-')}</small></td>
+          <td><span class="badge badge-info badge-sm">${esc(tx.channelName || tx.channelId || '-')}</span></td>
+          <td class="text-right"><strong>${money(tx.amount)}</strong><br><small class="text-muted">Sisa: ${money(tx.remainingAfter || 0)}</small></td>
+          <td><span class="badge badge-success">ERR ${esc(tx.errCode || '00')} · ${esc(tx.statusAfter || 'Sukses')}</span></td>
+        </tr>`).join('') || '<tr><td colspan="6" class="text-center text-muted">Belum ada log pembayaran masuk dari H2H Bank Muamalat.</td></tr>';
+      const sessionBadge = vaSession && vaSession.active === true
+        ? '<span class="badge badge-success"><i class="ph ph-plugs-connected"></i> H2H SIGNON Aktif</span>'
+        : (vaSession && vaSession.active === false
+          ? '<span class="badge badge-danger"><i class="ph ph-plug"></i> H2H SIGNOFF</span>'
+          : '<span class="badge badge-neutral"><i class="ph ph-clock"></i> Menunggu SIGNON BMI</span>');
+      container.innerHTML = `
+        <div class="fin-dash-toolbar">
+          <div class="fin-dash-filters">
+            <a href="#/finance" class="btn btn-outline btn-sm"><i class="ph ph-arrow-left"></i> Dashboard Keuangan</a>
+            ${sessionBadge}
+          </div>
+          <div class="fin-dash-actions">
+            ${canManage ? `
+            <button type="button" class="btn btn-primary btn-sm" id="btn-open-bulk-bills"><i class="ph ph-stack-plus"></i> Buat Tagihan Massal</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-open-single-bill"><i class="ph ph-plus"></i> Tagihan Satuan</button>
+            ` : ''}
+            <button type="button" class="btn btn-outline btn-sm" id="btn-copy-test-vas"><i class="ph ph-flask"></i> Salin 5 VA Testing BMI</button>
+          </div>
+        </div>
+        <div class="fin-summary-grid">
+          <div class="card stat-card primary">
+            <div class="stat-icon stat-icon--primary"><i class="ph ph-receipt"></i></div>
+            <div><p class="stat-value">${money(totalBilled)}</p><p class="stat-label text-muted">Total Tagihan (${bills.length})</p></div>
+          </div>
+          <div class="card stat-card success">
+            <div class="stat-icon stat-icon--success"><i class="ph ph-check-circle"></i></div>
+            <div><p class="stat-value">${money(totalPaid)}</p><p class="stat-label text-muted">Dana Masuk (Lunas + Angsuran)</p></div>
+          </div>
+          <div class="card stat-card warning">
+            <div class="stat-icon stat-icon--warning"><i class="ph ph-hourglass"></i></div>
+            <div><p class="stat-value">${money(totalRemaining)}</p><p class="stat-label text-muted">Sisa Piutang (${partialCount} Dicicil)</p></div>
+          </div>
+          <div class="card stat-card info">
+            <div class="stat-icon stat-icon--info"><i class="ph ph-bank"></i></div>
+            <div><p class="stat-value">${vaTxList.length}</p><p class="stat-label text-muted">Transaksi VA H2H Sukses</p></div>
+          </div>
+        </div>
+        <div class="fin-tabs">
+          <button type="button" class="fin-tab-btn ${activeTab === 'bills' ? 'active' : ''}" data-va-tab="bills"><i class="ph ph-list-checks"></i> Daftar Tagihan &amp; Nomor VA (${bills.length})</button>
+          <button type="button" class="fin-tab-btn ${activeTab === 'h2h' ? 'active' : ''}" data-va-tab="h2h"><i class="ph ph-arrows-left-right"></i> Log Transaksi H2H Muamalat (${vaTxList.length})</button>
+        </div>
+        ${activeTab === 'bills' ? `
+        <div class="card">
+          <div class="card-body">
+            <div class="va-filter-bar">
+              <input type="text" id="va-filter-search" class="form-input va-filter-search" placeholder="Cari nama siswa, NIS, atau 16 digit No. VA..." value="${esc(filterSearch)}">
+              <select id="va-filter-cat" class="form-select va-filter-select">
+                <option value="all">Semua Kategori (0-7)</option>
+                ${categories.map(c => `<option value="${esc(c.code)}" ${filterCat === c.code ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}
+              </select>
+              <select id="va-filter-status" class="form-select va-filter-select">
+                <option value="all">Semua Status</option>
+                <option value="Belum Lunas" ${filterStatus === 'Belum Lunas' ? 'selected' : ''}>Belum Lunas</option>
+                <option value="Dicicil" ${filterStatus === 'Dicicil' ? 'selected' : ''}>Dicicil</option>
+                <option value="Lunas" ${filterStatus === 'Lunas' ? 'selected' : ''}>Lunas</option>
+                <option value="Bebas Beasiswa" ${filterStatus === 'Bebas Beasiswa' ? 'selected' : ''}>Bebas Beasiswa</option>
+              </select>
+              <select id="va-filter-class" class="form-select va-filter-select">
+                <option value="all">Semua Kelas</option>
+                ${classArr.map(c => `<option value="${esc(c.id)}" ${filterClass === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="table-wrap">
+              <table class="table fin-table">
+                <thead>
+                  <tr><th>Siswa</th><th>Kategori &amp; Periode</th><th>Nomor VA Muamalat</th><th>Tipe VA</th><th class="text-right">Nominal / Sisa</th><th>Status</th>${canManage ? '<th class="text-center">Aksi</th>' : ''}</tr>
+                </thead>
+                <tbody>${billRowsHtml}</tbody>
+              </table>
+            </div>
+          </div>
+        </div>` : `
+        <div class="card">
+          <div class="card-body">
+            <div class="va-h2h-banner">
+              <div class="va-h2h-status">${sessionBadge}<span>Format BIN VA: <strong>7832</strong> · Full: <strong>783200...</strong> · Partial/Angsuran: <strong>783201...</strong></span></div>
+            </div>
+            <div class="table-wrap">
+              <table class="table fin-table">
+                <thead>
+                  <tr><th>Tanggal</th><th>No. VA &amp; Ref</th><th>Siswa &amp; Kategori</th><th>Channel</th><th class="text-right">Nominal Masuk</th><th>Respons</th></tr>
+                </thead>
+                <tbody>${txRowsHtml}</tbody>
+              </table>
+            </div>
+          </div>
+        </div>`}
+        <div class="modal-overlay" id="modal-bulk-bills">
+          <div class="modal">
+            <div class="modal-header">
+              <h3 class="modal-title"><i class="ph ph-stack-plus"></i> Buat Tagihan Massal &amp; Generate VA</h3>
+              <button type="button" class="btn-icon" data-close-modal="modal-bulk-bills"><i class="ph ph-x"></i></button>
+            </div>
+            <form id="form-bulk-bills">
+              <div class="modal-body">
+                <div class="form-row">
+                  <div class="form-group flex-1">
+                    <label for="bulk-bill-cat">Kategori Tagihan (0-7) *</label>
+                    <select id="bulk-bill-cat" class="form-select" required>
+                      ${categories.map(c => `<option value="${esc(c.code)}">${esc(c.label)}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div class="form-group flex-1">
+                    <label for="bulk-bill-paytype">Tipe Pembayaran VA *</label>
+                    <select id="bulk-bill-paytype" class="form-select" required>
+                      <option value="full">Full — 783200... (Harus Pas)</option>
+                      <option value="partial">Partial — 783201... (Bisa Diangsur)</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="form-row">
+                  <div class="form-group flex-1">
+                    <label for="bulk-bill-target">Target Penerima Tagihan *</label>
+                    <select id="bulk-bill-target" class="form-select" required>
+                      <option value="all_students">Seluruh Siswa Aktif (${activeStudents.length} siswa)</option>
+                      <option value="by_class">Per Rombel / Kelas Tertentu</option>
+                      <option value="by_grade">Per Tingkat Kelas (1–6)</option>
+                      <option value="spmb_pending">Calon Siswa / Pendaftar SPMB (${spmbRegs.length} data)</option>
+                      <option value="custom_pick">Pilih Siswa Manual</option>
+                    </select>
+                  </div>
+                  <div class="form-group flex-1 hidden" id="bulk-group-class">
+                    <label for="bulk-bill-class">Pilih Rombel / Kelas</label>
+                    <select id="bulk-bill-class" class="form-select">
+                      ${classArr.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div class="form-group flex-1 hidden" id="bulk-group-grade">
+                    <label for="bulk-bill-grade">Pilih Tingkat Kelas</label>
+                    <select id="bulk-bill-grade" class="form-select">
+                      ${[1, 2, 3, 4, 5, 6].map(g => `<option value="${g}">Kelas ${g}</option>`).join('')}
+                    </select>
+                  </div>
+                </div>
+                <div class="form-group hidden" id="bulk-group-custom">
+                  <label>Pilih Siswa (${activeStudents.length} aktif)</label>
+                  <div class="va-bulk-checklist" id="bulk-custom-list">
+                    ${activeStudents.map(s => `<label class="va-check-item"><input type="checkbox" class="bulk-stu-check" value="${esc(s.id)}"><span>${esc(s.name)} (${esc(s.nis || '-')})</span></label>`).join('')}
+                  </div>
+                </div>
+                <div class="form-row">
+                  <div class="form-group flex-1">
+                    <label for="bulk-bill-amount">Nominal Tagihan (Rp) *</label>
+                    <div class="input-money-wrap">
+                      <span class="input-money-prefix">Rp</span>
+                      <input type="text" inputmode="numeric" id="bulk-bill-amount" class="form-input input-money" required placeholder="500.000" data-type="money">
+                    </div>
+                  </div>
+                  <div class="form-group flex-1">
+                    <label for="bulk-bill-minpay">Min. Angsuran (Jika Partial)</label>
+                    <div class="input-money-wrap">
+                      <span class="input-money-prefix">Rp</span>
+                      <input type="text" inputmode="numeric" id="bulk-bill-minpay" class="form-input input-money" placeholder="Opsional (mis. 100.000)" data-type="money">
+                    </div>
+                  </div>
+                </div>
+                <div class="form-row">
+                  <div class="form-group flex-1">
+                    <label for="bulk-bill-month">Periode Bulan</label>
+                    <select id="bulk-bill-month" class="form-select">
+                      <option value="">-- Non-Bulanan / Paket --</option>
+                      ${months.map(m => `<option value="${m}">${m}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div class="form-group flex-1">
+                    <label for="bulk-bill-year">Tahun Ajaran *</label>
+                    <input type="text" id="bulk-bill-year" class="form-input" required value="${esc(currentYear)}">
+                  </div>
+                  <div class="form-group flex-1">
+                    <label for="bulk-bill-due">Jatuh Tempo *</label>
+                    <input type="date" id="bulk-bill-due" class="form-input" required value="${todayStr}">
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="bulk-bill-note">Rincian / Keterangan Tagihan</label>
+                  <input type="text" id="bulk-bill-note" class="form-input" placeholder="Contoh: SPP Rp 200rb + Uang Kegiatan Rp 300rb">
+                </div>
+                <div class="va-preview-box" id="bulk-bill-preview">Memuat pratinjau target tagihan...</div>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-outline" data-close-modal="modal-bulk-bills">Batal</button>
+                <button type="submit" class="btn btn-primary" id="btn-submit-bulk-bills"><i class="ph ph-stack-plus"></i> Generate Tagihan &amp; VA</button>
+              </div>
+            </form>
+          </div>
+        </div>
+        <div class="modal-overlay" id="modal-single-bill">
+          <div class="modal">
+            <div class="modal-header">
+              <h3 class="modal-title"><i class="ph ph-plus-circle"></i> Buat Tagihan Satuan / Khusus</h3>
+              <button type="button" class="btn-icon" data-close-modal="modal-single-bill"><i class="ph ph-x"></i></button>
+            </div>
+            <form id="form-single-bill">
+              <div class="modal-body">
+                <div class="form-group">
+                  <label for="single-bill-student">Pilih Siswa / Calon Siswa *</label>
+                  <select id="single-bill-student" class="form-select" required>
+                    <option value="">-- Pilih Siswa --</option>
+                    ${allStudents.map(s => `<option value="${esc(s.id)}">${esc(s.name)} (NIS: ${esc(s.nis || '-')})</option>`).join('')}
+                  </select>
+                </div>
+                <div class="form-row">
+                  <div class="form-group flex-1">
+                    <label for="single-bill-cat">Kategori *</label>
+                    <select id="single-bill-cat" class="form-select" required>
+                      ${categories.map(c => `<option value="${esc(c.code)}">${esc(c.label)}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div class="form-group flex-1">
+                    <label for="single-bill-paytype">Tipe VA *</label>
+                    <select id="single-bill-paytype" class="form-select" required>
+                      <option value="full">Full (783200...)</option>
+                      <option value="partial">Partial / Angsuran (783201...)</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="form-row">
+                  <div class="form-group flex-1">
+                    <label for="single-bill-amount">Nominal Total (Rp) *</label>
+                    <div class="input-money-wrap">
+                      <span class="input-money-prefix">Rp</span>
+                      <input type="text" inputmode="numeric" id="single-bill-amount" class="form-input input-money" required placeholder="0" data-type="money">
+                    </div>
+                  </div>
+                  <div class="form-group flex-1">
+                    <label for="single-bill-due">Jatuh Tempo *</label>
+                    <input type="date" id="single-bill-due" class="form-input" required value="${todayStr}">
+                  </div>
+                </div>
+                <div class="form-row">
+                  <div class="form-group flex-1">
+                    <label for="single-bill-month">Bulan (Opsional)</label>
+                    <select id="single-bill-month" class="form-select">
+                      <option value="">-- Non-Bulanan / Paket --</option>
+                      ${months.map(m => `<option value="${m}">${m}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div class="form-group flex-1">
+                    <label for="single-bill-year">Tahun Ajaran *</label>
+                    <input type="text" id="single-bill-year" class="form-input" required value="${esc(currentYear)}">
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="single-bill-note">Keterangan Tagihan</label>
+                  <input type="text" id="single-bill-note" class="form-input" placeholder="Contoh: DPP Angsuran Awal / Seragam / Buku">
+                </div>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-outline" data-close-modal="modal-single-bill">Batal</button>
+                <button type="submit" class="btn btn-primary">Simpan &amp; Buat VA</button>
+              </div>
+            </form>
+          </div>
+        </div>
+        <div class="modal-overlay" id="modal-pay-bill">
+          <div class="modal">
+            <div class="modal-header">
+              <h3 class="modal-title"><i class="ph ph-money"></i> Catat Pembayaran / Angsuran</h3>
+              <button type="button" class="btn-icon" data-close-modal="modal-pay-bill"><i class="ph ph-x"></i></button>
+            </div>
+            <form id="form-pay-bill">
+              <input type="hidden" id="pay-bill-id" value="">
+              <div class="modal-body">
+                <div class="va-preview-box" id="pay-bill-info"></div>
+                <div class="form-group">
+                  <label for="pay-bill-amount">Nominal Dibayarkan (Rp) *</label>
+                  <div class="input-money-wrap">
+                    <span class="input-money-prefix">Rp</span>
+                    <input type="text" inputmode="numeric" id="pay-bill-amount" class="form-input input-money" required data-type="money">
+                  </div>
+                </div>
+                <div class="form-row">
+                  <div class="form-group flex-1">
+                    <label for="pay-bill-method">Metode Pembayaran *</label>
+                    <select id="pay-bill-method" class="form-select" required>
+                      <option value="Bank Muamalat (VA)">Bank Muamalat (VA)</option>
+                      <option value="Tunai (Brankas)">Kas Tunai (Brankas)</option>
+                      <option value="Bank Jatim Operasional">Bank Jatim Operasional</option>
+                      <option value="Transfer Lainnya">Transfer Bank Lainnya</option>
+                    </select>
+                  </div>
+                  <div class="form-group flex-1">
+                    <label for="pay-bill-date">Tanggal Bayar *</label>
+                    <input type="date" id="pay-bill-date" class="form-input" required value="${todayStr}">
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="pay-bill-ref">Nomor Referensi / Bukti (Opsional)</label>
+                  <input type="text" id="pay-bill-ref" class="form-input" placeholder="Otomatis jika dikosongkan">
+                </div>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-outline" data-close-modal="modal-pay-bill">Batal</button>
+                <button type="submit" class="btn btn-success"><i class="ph ph-check"></i> Simpan Pembayaran</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      `;
+      if (AppConfig.initRupiahInputs) AppConfig.initRupiahInputs(container);
+      container.querySelectorAll('[data-va-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeTab = btn.dataset.vaTab || 'bills';
+          render();
+        });
+      });
+      const searchEl = container.querySelector('#va-filter-search');
+      if (searchEl) {
+        if (restoreSearchFocus) {
+          restoreSearchFocus = false;
+          searchEl.focus();
+          const len = searchEl.value.length;
+          searchEl.setSelectionRange(len, len);
+        }
+        searchEl.addEventListener('input', () => {
+          filterSearch = searchEl.value;
+          restoreSearchFocus = true;
+          render();
+        });
+      }
+      const catEl = container.querySelector('#va-filter-cat');
+      if (catEl) catEl.addEventListener('change', () => { filterCat = catEl.value; render(); });
+      const statusEl = container.querySelector('#va-filter-status');
+      if (statusEl) statusEl.addEventListener('change', () => { filterStatus = statusEl.value; render(); });
+      const clsEl = container.querySelector('#va-filter-class');
+      if (clsEl) clsEl.addEventListener('change', () => { filterClass = clsEl.value; render(); });
+      container.querySelectorAll('[data-copy-va]').forEach((btn) => {
+        btn.addEventListener('click', () => copyText(btn.dataset.copyVa, `No. VA ${btn.dataset.copyVa} disalin!`));
+      });
+      const btnCopyTestVas = container.querySelector('#btn-copy-test-vas');
+      if (btnCopyTestVas) {
+        btnCopyTestVas.addEventListener('click', () => {
+          const unpaidWithVa = bills.filter(b => b.vaNumber && !AppConfig.getBillBalance(b).isPaid && !AppConfig.getBillBalance(b).isFree);
+          const fullSample = unpaidWithVa.filter(b => b.paymentType !== 'partial').slice(0, 3);
+          const partialSample = unpaidWithVa.filter(b => b.paymentType === 'partial').slice(0, 2);
+          const chosen = [...fullSample, ...partialSample];
+          while (chosen.length < 5) {
+            const next = unpaidWithVa.find(b => !chosen.includes(b));
+            if (!next) break;
+            chosen.push(next);
+          }
+          if (!chosen.length) {
+            alert('Belum ada tagihan belum lunas yang memiliki Nomor VA 16 digit. Silakan buat tagihan terlebih dahulu.');
+            return;
+          }
+          const lines = chosen.map((b, i) => {
+            const bal = AppConfig.getBillBalance(b);
+            const stuName = studentIndex[b.studentId]?.name || b.studentIdName || b.studentId;
+            return `${i + 1}. ${b.vaNumber} (${b.paymentType === 'partial' ? 'Partial' : 'Full'} - ${b.category || 'SPP'} - ${stuName} - ${money(bal.remaining)})`;
+          });
+          copyText(lines.join('\n'), `Berhasil menyalin ${chosen.length} No. VA testing untuk form Credential BMI!`);
+        });
+      }
+      const btnBulk = container.querySelector('#btn-open-bulk-bills');
+      if (btnBulk) btnBulk.addEventListener('click', () => App.openModal('modal-bulk-bills'));
+      const btnSingle = container.querySelector('#btn-open-single-bill');
+      if (btnSingle) btnSingle.addEventListener('click', () => App.openModal('modal-single-bill'));
+      const bulkCatEl = container.querySelector('#bulk-bill-cat');
+      const bulkPayEl = container.querySelector('#bulk-bill-paytype');
+      const bulkTargetEl = container.querySelector('#bulk-bill-target');
+      const bulkClassGroup = container.querySelector('#bulk-group-class');
+      const bulkGradeGroup = container.querySelector('#bulk-group-grade');
+      const bulkCustomGroup = container.querySelector('#bulk-group-custom');
+      const bulkClassEl = container.querySelector('#bulk-bill-class');
+      const bulkGradeEl = container.querySelector('#bulk-bill-grade');
+      const bulkMonthEl = container.querySelector('#bulk-bill-month');
+      const bulkYearEl = container.querySelector('#bulk-bill-year');
+      const bulkDueEl = container.querySelector('#bulk-bill-due');
+      const bulkNoteEl = container.querySelector('#bulk-bill-note');
+      const bulkPreviewEl = container.querySelector('#bulk-bill-preview');
+      const getBulkRecipients = () => {
+        const t = bulkTargetEl?.value || 'all_students';
+        if (t === 'by_class') {
+          const cid = bulkClassEl?.value || '';
+          return activeStudents.filter(s => s.classId === cid);
+        }
+        if (t === 'by_grade') {
+          const grade = String(bulkGradeEl?.value || '');
+          const clsIds = new Set(classArr.filter(c => String(c.grade || '') === grade || String(c.name || '').startsWith(grade + ' ')).map(c => c.id));
+          return activeStudents.filter(s => clsIds.has(s.classId));
+        }
+        if (t === 'spmb_pending') {
+          const praStudents = allStudents.filter(s => s.isPraSd || s.status === 'Calon Siswa');
+          if (praStudents.length) return praStudents;
+          return spmbRegs.map(r => ({ id: r.activatedStudentId || r.id, name: r.childName || r.name || 'Calon Siswa', nis: r.nis || String(r.id || '').slice(-4) }));
+        }
+        if (t === 'custom_pick') {
+          const checked = new Set(Array.from(container.querySelectorAll('.bulk-stu-check:checked')).map(el => el.value));
+          return activeStudents.filter(s => checked.has(s.id));
+        }
+        return activeStudents;
+      };
+      const syncBulkPreview = () => {
+        if (!bulkTargetEl || !bulkPreviewEl) return;
+        const t = bulkTargetEl.value;
+        if (bulkClassGroup) bulkClassGroup.classList.toggle('hidden', t !== 'by_class');
+        if (bulkGradeGroup) bulkGradeGroup.classList.toggle('hidden', t !== 'by_grade');
+        if (bulkCustomGroup) bulkCustomGroup.classList.toggle('hidden', t !== 'custom_pick');
+        const recipients = getBulkRecipients();
+        const sampleStu = recipients[0] || { nis: '0548', name: 'Contoh Siswa' };
+        const sampleVa = AppConfig.generateMuamalatVaNumber({
+          paymentType: bulkPayEl?.value || 'full',
+          categoryCode: bulkCatEl?.value || '02',
+          month: bulkMonthEl?.value || '',
+          academicYear: bulkYearEl?.value || currentYear,
+          dueDate: bulkDueEl?.value || todayStr,
+          studentNis: sampleStu.nis || '0548'
+        });
+        bulkPreviewEl.innerHTML = `Target penerima: <strong>${recipients.length} siswa</strong> · Contoh No. VA: <strong>${esc(sampleVa)}</strong> (${esc(sampleStu.name)})`;
+      };
+      if (bulkCatEl && bulkPayEl) {
+        const applyCatDefault = () => {
+          const meta = AppConfig.getBillingCategoryMeta(bulkCatEl.value);
+          bulkPayEl.value = meta.defaultPaymentType || 'full';
+          if (bulkNoteEl) bulkNoteEl.value = meta.defaultNote || '';
+          syncBulkPreview();
+        };
+        bulkCatEl.value = '02';
+        applyCatDefault();
+        bulkCatEl.addEventListener('change', applyCatDefault);
+      }
+      [bulkPayEl, bulkTargetEl, bulkClassEl, bulkGradeEl, bulkMonthEl, bulkYearEl, bulkDueEl].forEach((el) => {
+        if (el) el.addEventListener('change', syncBulkPreview);
+      });
+      container.querySelectorAll('.bulk-stu-check').forEach(chk => chk.addEventListener('change', syncBulkPreview));
+      syncBulkPreview();
+      const singleCatEl = container.querySelector('#single-bill-cat');
+      const singlePayEl = container.querySelector('#single-bill-paytype');
+      const singleNoteEl = container.querySelector('#single-bill-note');
+      if (singleCatEl && singlePayEl) {
+        const applySingleCat = () => {
+          const meta = AppConfig.getBillingCategoryMeta(singleCatEl.value);
+          singlePayEl.value = meta.defaultPaymentType || 'full';
+          if (singleNoteEl) singleNoteEl.value = meta.defaultNote || '';
+        };
+        singleCatEl.value = '07';
+        applySingleCat();
+        singleCatEl.addEventListener('change', applySingleCat);
+      }
+      const formBulk = container.querySelector('#form-bulk-bills');
+      if (formBulk) {
+        formBulk.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const recipients = getBulkRecipients();
+          const amt = AppConfig.parseRupiah ? AppConfig.parseRupiah(document.getElementById('bulk-bill-amount').value) : Number(document.getElementById('bulk-bill-amount').value);
+          const minPay = AppConfig.parseRupiah ? AppConfig.parseRupiah(document.getElementById('bulk-bill-minpay').value) : Number(document.getElementById('bulk-bill-minpay').value || 0);
+          if (!recipients.length) {
+            alert('Tidak ada siswa yang terpilih pada target tersebut.');
+            return;
+          }
+          if (!amt || amt <= 0) {
+            alert('Nominal tagihan harus lebih besar dari Rp 0.');
+            return;
+          }
+          const catMeta = AppConfig.getBillingCategoryMeta(bulkCatEl.value);
+          const paymentType = bulkPayEl.value;
+          if (!confirm(`Buat ${recipients.length} tagihan ${catMeta.shortLabel} (${paymentType === 'partial' ? 'Bisa Diangsur' : 'Full'}) senilai ${money(amt)} per siswa dan otomatis generate Nomor VA Bank Muamalat?`)) return;
+          const submitBtn = document.getElementById('btn-submit-bulk-bills');
+          submitBtn.disabled = true;
+          submitBtn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Membuat Tagihan...';
+          try {
+            const payloadList = recipients.map((s) => ({
+              studentId: s.id,
+              studentIdName: s.name || '',
+              studentNis: s.nis || '',
+              category: catMeta.shortLabel,
+              categoryCode: catMeta.code,
+              ledgerCategory: catMeta.ledgerCategory,
+              paymentType,
+              amount: amt,
+              minPayment: paymentType === 'partial' ? minPay : 0,
+              month: bulkMonthEl?.value || '',
+              academicYear: bulkYearEl?.value || currentYear,
+              dueDate: bulkDueEl?.value || todayStr,
+              note: bulkNoteEl?.value || '',
+              createdBy: uid,
+              createdByName: user.name || 'Staf Keuangan'
+            }));
+            const res = await DB.createStudentBillsBatch(payloadList);
+            App.closeModal('modal-bulk-bills');
+            alert(`Berhasil membuat ${res.count} tagihan beserta Nomor VA Bank Muamalat!`);
+            FinancePages.renderStudentBills(container);
+          } catch (err) {
+            alert(err?.message || 'Gagal membuat tagihan massal.');
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = '<i class="ph ph-stack-plus"></i> Generate Tagihan & VA';
+          }
+        });
+      }
+      const formSingle = container.querySelector('#form-single-bill');
+      if (formSingle) {
+        formSingle.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const submitBtn = e.target.querySelector('button[type="submit"]');
+          const stuId = document.getElementById('single-bill-student').value;
+          const stu = studentIndex[stuId] || {};
+          const catMeta = AppConfig.getBillingCategoryMeta(singleCatEl.value);
+          const amt = AppConfig.parseRupiah ? AppConfig.parseRupiah(document.getElementById('single-bill-amount').value) : Number(document.getElementById('single-bill-amount').value);
+          if (!stuId || !amt || amt <= 0) {
+            alert('Siswa dan nominal tagihan wajib diisi.');
+            return;
+          }
+          submitBtn.disabled = true;
+          submitBtn.innerHTML = 'Menyimpan...';
+          try {
+            await DB.saveStudentBill({
+              studentId: stuId,
+              studentIdName: stu.name || '',
+              studentNis: stu.nis || '',
+              category: catMeta.shortLabel,
+              categoryCode: catMeta.code,
+              ledgerCategory: catMeta.ledgerCategory,
+              paymentType: singlePayEl.value,
+              amount: amt,
+              month: document.getElementById('single-bill-month').value,
+              academicYear: document.getElementById('single-bill-year').value,
+              dueDate: document.getElementById('single-bill-due').value,
+              note: singleNoteEl.value,
+              status: 'Belum Lunas'
+            });
+            App.closeModal('modal-single-bill');
+            FinancePages.renderStudentBills(container);
+          } catch (err) {
+            alert(err?.message || 'Gagal menyimpan tagihan.');
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = 'Simpan & Buat VA';
+          }
+        });
+      }
+      container.querySelectorAll('[data-bill-pay]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const bill = bills.find(b => b.id === btn.dataset.billPay);
+          if (!bill) return;
+          const bal = AppConfig.getBillBalance(bill);
+          const stuName = studentIndex[bill.studentId]?.name || bill.studentIdName || bill.studentId;
+          document.getElementById('pay-bill-id').value = bill.id;
+          document.getElementById('pay-bill-info').innerHTML = `<strong>${esc(stuName)}</strong> · ${esc(bill.category || 'Tagihan')} ${esc(bill.month || '')}<br>No. VA: <strong>${esc(bill.vaNumber || '-')}</strong> · Sisa Tagihan: <strong>${money(bal.remaining)}</strong>`;
+          const payAmtEl = document.getElementById('pay-bill-amount');
+          payAmtEl.value = Number(bal.remaining || 0).toLocaleString('id-ID');
+          payAmtEl.readOnly = bill.paymentType !== 'partial';
+          App.openModal('modal-pay-bill');
+        });
+      });
+      const formPayBill = container.querySelector('#form-pay-bill');
+      if (formPayBill) {
+        formPayBill.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const billId = document.getElementById('pay-bill-id').value;
+          const bill = bills.find(b => b.id === billId);
+          if (!bill) return;
+          const bal = AppConfig.getBillBalance(bill);
+          const payAmt = AppConfig.parseRupiah ? AppConfig.parseRupiah(document.getElementById('pay-bill-amount').value) : Number(document.getElementById('pay-bill-amount').value);
+          if (!payAmt || payAmt <= 0 || payAmt > bal.remaining) {
+            alert(`Nominal pembayaran harus antara Rp 1 dan ${money(bal.remaining)}.`);
+            return;
+          }
+          const submitBtn = e.target.querySelector('button[type="submit"]');
+          submitBtn.disabled = true;
+          submitBtn.innerHTML = 'Menyimpan...';
+          try {
+            await DB.markStudentBillPaid(billId, {
+              amount: payAmt,
+              method: document.getElementById('pay-bill-method').value,
+              paymentDate: document.getElementById('pay-bill-date').value,
+              refNo: document.getElementById('pay-bill-ref').value.trim(),
+              studentName: studentIndex[bill.studentId]?.name || bill.studentIdName || ''
+            });
+            App.closeModal('modal-pay-bill');
+            FinancePages.renderStudentBills(container);
+          } catch (err) {
+            alert(err?.message || 'Gagal mencatat pembayaran.');
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = '<i class="ph ph-check"></i> Simpan Pembayaran';
+          }
+        });
+      }
+      container.querySelectorAll('[data-bill-del]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const bill = bills.find(b => b.id === btn.dataset.billDel);
+          if (!bill || !confirm(`Hapus tagihan ${bill.category || 'SPP'} (${bill.vaNumber || '-'})?`)) return;
+          btn.disabled = true;
+          await DB.deleteStudentBill(bill.id);
+          FinancePages.renderStudentBills(container);
+        });
+      });
+    };
+    render();
   }
 };

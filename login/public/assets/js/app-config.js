@@ -2141,6 +2141,7 @@
     });
     const FINANCE_CATEGORIES = Object.freeze({
         income: Object.freeze([
+            'SPMB',
             'SPP',
             'Uang Kegiatan',
             'Daftar Ulang',
@@ -2178,11 +2179,13 @@
         const method = String(entry?.method || 'Tunai');
         let cashAcc = { code: '1-1001', name: 'Kas Tunai (Brankas)' };
         if (method.includes('BOS')) cashAcc = { code: '1-1003', name: 'Bank Jatim (Kas BOS)' };
+        else if (method.includes('Muamalat') || method.includes('VA')) cashAcc = { code: '1-1004', name: 'Bank Muamalat (VA)' };
         else if (method.includes('Bank') || method.includes('Transfer')) cashAcc = { code: '1-1002', name: 'Bank Jatim (Operasional)' };
         let contraAcc = { code: isExp ? '5-9999' : '4-9999', name: isExp ? 'Beban Operasional Lainnya' : 'Pendapatan Lainnya' };
         const cat = String(entry?.category || '').toLowerCase().trim();
         if (!isExp) {
             if (cat === 'spp') contraAcc = { code: '4-1010', name: 'Pendapatan SPP Siswa' };
+            else if (cat === 'spmb' || cat.includes('formulir') || cat.includes('ppdb')) contraAcc = { code: '4-1040', name: 'Pendapatan SPMB' };
             else if (cat === 'uang kegiatan' || cat === 'kegiatan') contraAcc = { code: '4-1011', name: 'Pendapatan Uang Kegiatan' };
             else if (cat === 'daftar ulang') contraAcc = { code: '4-1012', name: 'Pendapatan Daftar Ulang' };
             else if (cat === 'dpp') contraAcc = { code: '4-1013', name: 'Pendapatan DPP Siswa' };
@@ -2212,6 +2215,78 @@
             debit: isExp ? contraAcc : cashAcc,
             credit: isExp ? cashAcc : contraAcc
         };
+    }
+    const VA_BIN_MUAMALAT = '7832';
+    const BILLING_CATEGORIES = Object.freeze([
+        { code: '00', key: 'spmb', label: '0. SPMB (DPP, Seragam & Atribut)', shortLabel: 'SPMB', ledgerCategory: 'SPMB', defaultPaymentType: 'partial', allowInstallment: true, defaultNote: 'DPP (Uang Gedung), Seragam & Atribut' },
+        { code: '01', key: 'daftar_ulang', label: '1. Daftar Ulang (Infaq & Atribut)', shortLabel: 'Daftar Ulang', ledgerCategory: 'Daftar Ulang', defaultPaymentType: 'full', allowInstallment: false, defaultNote: 'Uang Infaq Siswa & Atribut' },
+        { code: '02', key: 'spp', label: '2. SPP (+ Uang Kegiatan)', shortLabel: 'SPP', ledgerCategory: 'SPP', defaultPaymentType: 'full', allowInstallment: false, defaultNote: 'SPP + Uang Kegiatan' },
+        { code: '03', key: 'buku', label: '3. Buku Pembelajaran', shortLabel: 'Buku', ledgerCategory: 'Buku', defaultPaymentType: 'partial', allowInstallment: true, defaultNote: 'Paket Buku Pembelajaran' },
+        { code: '04', key: 'ekstrakurikuler', label: '4. Ekstrakurikuler', shortLabel: 'Ekstrakurikuler', ledgerCategory: 'Extrakurikuler', defaultPaymentType: 'full', allowInstallment: false, defaultNote: 'Iuran Ekstrakurikuler' },
+        { code: '05', key: 'catering', label: '5. Catering', shortLabel: 'Catering', ledgerCategory: 'Catering', defaultPaymentType: 'full', allowInstallment: false, defaultNote: 'Layanan Catering Siswa' },
+        { code: '06', key: 'antar_jemput', label: '6. Antar Jemput', shortLabel: 'Antar Jemput', ledgerCategory: 'Antar Jemput', defaultPaymentType: 'full', allowInstallment: false, defaultNote: 'Layanan Antar Jemput' },
+        { code: '07', key: 'dpp', label: '7. DPP / Uang Gedung (Terpisah)', shortLabel: 'DPP', ledgerCategory: 'DPP', defaultPaymentType: 'partial', allowInstallment: true, defaultNote: 'Angsuran DPP / Uang Gedung' }
+    ]);
+    const BILLING_MONTH_CODES = Object.freeze({
+        Januari: '01', Februari: '02', Maret: '03', April: '04', Mei: '05', Juni: '06',
+        Juli: '07', Agustus: '08', September: '09', Oktober: '10', November: '11', Desember: '12'
+    });
+    function getBillingCategoryMeta(catCodeOrName) {
+        const raw = String(catCodeOrName || '').trim();
+        const lower = raw.toLowerCase();
+        return BILLING_CATEGORIES.find((c) => c.code === raw || c.key === lower || c.shortLabel.toLowerCase() === lower || c.ledgerCategory.toLowerCase() === lower || c.label.toLowerCase() === lower) || BILLING_CATEGORIES[2];
+    }
+    function getBillBalance(bill = {}) {
+        const rawStatus = String(bill?.status || '').toLowerCase();
+        const total = Math.max(0, Math.round(Number(bill?.amount || 0)));
+        const isFree = rawStatus.includes('beasiswa');
+        if (rawStatus === 'lunas' || rawStatus === 'paid') {
+            return { total, paid: total, remaining: 0, isPaid: true, isFree: false, isPartial: false, statusLabel: 'Lunas', badgeClass: 'badge-success' };
+        }
+        if (isFree) {
+            return { total, paid: 0, remaining: 0, isPaid: false, isFree: true, isPartial: false, statusLabel: 'Bebas Beasiswa', badgeClass: 'badge-primary' };
+        }
+        const paid = Math.max(0, Math.round(Number(bill?.paidAmount || 0)));
+        const remaining = Math.max(0, total - paid);
+        if (remaining <= 0 && total > 0) {
+            return { total, paid: total, remaining: 0, isPaid: true, isFree: false, isPartial: false, statusLabel: 'Lunas', badgeClass: 'badge-success' };
+        }
+        if (paid > 0) {
+            return { total, paid, remaining, isPaid: false, isFree: false, isPartial: true, statusLabel: 'Dicicil', badgeClass: 'badge-warning' };
+        }
+        return { total, paid: 0, remaining: total, isPaid: false, isFree: false, isPartial: false, statusLabel: 'Belum Lunas', badgeClass: 'badge-danger' };
+    }
+    function generateMuamalatVaNumber({ paymentType = 'full', categoryCode = '02', month = '', academicYear = '', dueDate = '', studentNis = '', seq = 0 } = {}) {
+        const payCode = paymentType === 'partial' ? '01' : '00';
+        const catDigits = String(categoryCode || '02').replace(/\D/g, '').padStart(2, '0').slice(-2);
+        let yy = '';
+        let mm = '';
+        if (BILLING_MONTH_CODES[month]) {
+            mm = BILLING_MONTH_CODES[month];
+            const yrParts = String(academicYear || DEFAULT_SETTINGS.currentAcademicYear).split('/');
+            const startYr = parseInt(yrParts[0], 10) || new Date().getFullYear();
+            const mNum = parseInt(mm, 10);
+            yy = String(mNum >= 7 ? startYr : (startYr + 1)).slice(-2);
+        } else if (String(dueDate || '').match(/^\d{4}-\d{2}/)) {
+            yy = String(dueDate).slice(2, 4);
+            mm = String(dueDate).slice(5, 7);
+        } else {
+            const nowStr = getLocalDateStr();
+            yy = nowStr.slice(2, 4);
+            mm = nowStr.slice(5, 7);
+        }
+        let period4 = `${yy}${mm}`;
+        if (Number(seq) > 0) {
+            const seqDigits = String(Math.round(Number(seq))).padStart(2, '0').slice(-2);
+            period4 = `${mm}${seqDigits}`;
+        }
+        const nis4 = String(studentNis || '').replace(/\D/g, '').slice(-4).padStart(4, '0');
+        return `${VA_BIN_MUAMALAT}${payCode}${catDigits}${period4}${nis4}`.slice(0, 16);
+    }
+    function formatMuamalatVaDisplay(vaNumber) {
+        const digits = String(vaNumber || '').replace(/\D/g, '');
+        if (digits.length !== 16) return String(vaNumber || '-');
+        return `${digits.slice(0, 4)} ${digits.slice(4, 8)} ${digits.slice(8, 12)} ${digits.slice(12, 16)}`;
     }
     function formatRupiah(val, withPrefix = false) {
         if (val === undefined || val === null || val === '') return '';
@@ -2899,6 +2974,12 @@
         getFinanceCategories,
         getAllFinanceCategories,
         resolveFinanceAccounts,
+        VA_BIN_MUAMALAT,
+        BILLING_CATEGORIES,
+        getBillingCategoryMeta,
+        getBillBalance,
+        generateMuamalatVaNumber,
+        formatMuamalatVaDisplay,
         ROLES,
         PRIMARY_ROLES,
         ROLE_LABELS,

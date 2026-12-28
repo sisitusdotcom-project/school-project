@@ -14162,3 +14162,30 @@ td[colspan]>.text-muted {
         align-items: stretch
     }
 }
+.va-code-wrap{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.va-code-pill{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:12px;font-weight:700;letter-spacing:0.4px;padding:3px 8px;border-radius:6px;background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;white-space:nowrap;}
+.va-filter-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px;}
+.va-filter-bar > *{min-width:0;}
+.va-filter-search{flex:1 1 220px;min-width:0;}
+.va-filter-select{flex:0 1 185px;min-width:0;}
+.va-bulk-checklist{max-height:210px;overflow-y:auto;border:1px solid var(--border-color);border-radius:8px;padding:8px;background:var(--bg-subtle,#f8fafc);display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px;}
+.va-check-item{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:4px 6px;border-radius:6px;cursor:pointer;}
+.va-check-item:hover{background:#FFFFFF;}
+.va-preview-box{padding:10px 12px;border-radius:8px;background:#ECFDF5;border:1px solid #A7F3D0;color:#065F46;font-size:12.5px;line-height:1.45;margin-top:8px;}
+.va-h2h-banner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border-radius:10px;background:#F8FAFC;border:1px solid #E2E8F0;margin-bottom:16px;}
+.va-h2h-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;}
+.ortu-bill-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px;}
+.ortu-bill-list > *{min-width:0;}
+.ortu-bill-card{border:1px solid var(--border-color);border-radius:12px;padding:14px 16px;background:#FFFFFF;display:flex;flex-direction:column;gap:10px;overflow-wrap:break-word;word-break:break-word;}
+.ortu-bill-card--unpaid{border-left:4px solid #F59E0B;}
+.ortu-bill-card--paid{border-left:4px solid #10B981;background:#F8FAFC;}
+.ortu-bill-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;}
+.ortu-bill-title{font-weight:700;font-size:14px;color:var(--text-main);margin:0;}
+.ortu-bill-sub{font-size:12px;color:var(--text-muted);margin:2px 0 0;}
+.ortu-bill-amounts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:8px 10px;border-radius:8px;background:#F8FAFC;border:1px solid #E2E8F0;font-size:12px;}
+.ortu-bill-amounts strong{display:block;font-size:13px;color:var(--text-main);}
+.ortu-va-banner{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:10px 12px;border-radius:8px;background:#EFF6FF;border:1px solid #BFDBFE;}
+.ortu-va-label{font-size:11px;color:#1E40AF;font-weight:600;display:block;}
+.ortu-va-num{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:14px;font-weight:700;color:#1E3A8A;letter-spacing:0.5px;}
+.ortu-va-guide{margin:0;font-size:12px;color:var(--text-muted);line-height:1.45;}
+@media(max-width:768px){.va-filter-select{flex:1 1 100%;}.va-bulk-checklist{grid-template-columns:1fr;}.ortu-bill-list{grid-template-columns:1fr;}.ortu-bill-amounts{grid-template-columns:1fr;gap:4px;}.ortu-bill-card{padding:12px;}}

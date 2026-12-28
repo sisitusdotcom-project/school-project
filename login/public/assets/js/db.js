@@ -2964,68 +2964,249 @@ const DB = {
   async getStudentBills() {
     return this._readCollection('finance/student_bills', {});
   },
+  async getStudentBillsByStudentIds(studentIds = []) {
+    if (!isDBReady()) return [];
+    const ids = [...new Set((studentIds || []).filter(Boolean))];
+    if (!ids.length) return [];
+    const results = await Promise.all(ids.map(async (sid) => {
+      try {
+        const snap = await db.ref('finance/student_bills').orderByChild('studentId').equalTo(sid).once('value');
+        return this.toArray(snap.val() || {});
+      } catch (e) {
+        return [];
+      }
+    }));
+    return results.flat().sort((a, b) => (Number(b.createdAt || 0) - Number(a.createdAt || 0)));
+  },
+  async getVaIndex() {
+    return this._readCollection('finance/va_index', {});
+  },
+  async getVaTransactions() {
+    return this._readCollection('finance/va_transactions', {});
+  },
+  async getVaSession() {
+    return this._read('finance/va_session', null);
+  },
+  _allocateUniqueVaNumber(usedSet, { paymentType, categoryCode, month, academicYear, dueDate, studentNis }) {
+    for (let seq = 0; seq <= 99; seq++) {
+      const candidate = AppConfig.generateMuamalatVaNumber({
+        paymentType,
+        categoryCode,
+        month,
+        academicYear,
+        dueDate,
+        studentNis,
+        seq
+      });
+      if (!usedSet.has(candidate)) {
+        usedSet.add(candidate);
+        return candidate;
+      }
+    }
+    const randSeq = Math.floor(1000 + Math.random() * 9000);
+    const catDigits = String(categoryCode || '02').replace(/\D/g, '').padStart(2, '0').slice(-2);
+    const payCode = paymentType === 'partial' ? '01' : '00';
+    const nis4 = String(studentNis || '').replace(/\D/g, '').slice(-4).padStart(4, '0');
+    const fallbackVa = `${AppConfig.VA_BIN_MUAMALAT || '7832'}${payCode}${catDigits}${randSeq}${nis4}`.slice(0, 16);
+    usedSet.add(fallbackVa);
+    return fallbackVa;
+  },
   async saveStudentBill(data, id = null) {
     if (!isDBReady()) return null;
+    const catMeta = AppConfig.getBillingCategoryMeta ? AppConfig.getBillingCategoryMeta(data.categoryCode || data.category) : { code: '02', shortLabel: 'SPP', ledgerCategory: 'SPP', defaultPaymentType: 'full' };
+    const paymentType = data.paymentType === 'partial' || data.paymentType === 'full' ? data.paymentType : (catMeta.defaultPaymentType || 'full');
+    const amount = Math.max(0, Math.round(Number(data.amount || 0)));
     let normStatus = 'Belum Lunas';
     const s = String(data.status || '').toLowerCase();
     if (s === 'paid' || s === 'lunas') normStatus = 'Lunas';
     else if (s.includes('beasiswa')) normStatus = 'Bebas Beasiswa';
+    else if (s === 'dicicil' || Number(data.paidAmount || 0) > 0) normStatus = 'Dicicil';
+    const paidAmount = normStatus === 'Lunas' ? amount : Math.max(0, Math.min(amount, Math.round(Number(data.paidAmount || 0))));
+    const remainingAmount = normStatus === 'Bebas Beasiswa' ? 0 : Math.max(0, amount - paidAmount);
+    const todayStr = typeof AppConfig !== 'undefined' && AppConfig.getLocalDateStr ? AppConfig.getLocalDateStr() : new Date().toISOString().slice(0, 10);
+    const ref = id ? db.ref(`finance/student_bills/${id}`) : db.ref('finance/student_bills').push();
+    const billKey = ref.key;
+    let vaNumber = String(data.vaNumber || '').replace(/\D/g, '');
+    if (vaNumber.length !== 16) {
+      const existingIndex = await this.getVaIndex().catch(() => ({}));
+      const usedSet = new Set(Object.keys(existingIndex || {}));
+      vaNumber = this._allocateUniqueVaNumber(usedSet, {
+        paymentType,
+        categoryCode: catMeta.code,
+        month: data.month || '',
+        academicYear: data.academicYear || AppConfig.DEFAULT_SETTINGS.currentAcademicYear,
+        dueDate: data.dueDate || todayStr,
+        studentNis: data.studentNis || ''
+      });
+    }
     const normalized = {
       academicYear: data.academicYear || AppConfig.DEFAULT_SETTINGS.currentAcademicYear,
       month: data.month || '',
       studentId: data.studentId || '',
-      amount: Number(data.amount || 0),
-      dueDate: data.dueDate || data.paymentDate || (typeof AppConfig !== "undefined" && AppConfig.getLocalDateStr ? AppConfig.getLocalDateStr() : new Date().toISOString().slice(0, 10)),
-      paymentDate: data.paymentDate || (normStatus === 'Lunas' ? (typeof AppConfig !== "undefined" && AppConfig.getLocalDateStr ? AppConfig.getLocalDateStr() : new Date().toISOString().slice(0, 10)) : ''),
+      studentIdName: data.studentIdName || '',
+      studentNis: data.studentNis || '',
+      category: data.category || catMeta.shortLabel,
+      categoryCode: catMeta.code,
+      ledgerCategory: data.ledgerCategory || catMeta.ledgerCategory || catMeta.shortLabel,
+      paymentType,
+      vaNumber,
+      amount,
+      paidAmount,
+      remainingAmount,
+      minPayment: Math.max(0, Math.round(Number(data.minPayment || 0))),
+      dueDate: data.dueDate || data.paymentDate || todayStr,
+      paymentDate: data.paymentDate || (normStatus === 'Lunas' ? todayStr : ''),
       status: normStatus,
       receipt: data.receipt || '',
       note: data.note || '',
       ledgerEntryId: data.ledgerEntryId || null,
       createdAt: data.createdAt || firebase.database.ServerValue.TIMESTAMP
     };
-    const ref = id ? db.ref(`finance/student_bills/${id}`) : db.ref('finance/student_bills').push();
-    await ref.set(normalized);
-    return ref.key;
+    const updates = {};
+    updates[`finance/student_bills/${billKey}`] = normalized;
+    updates[`finance/va_index/${vaNumber}`] = {
+      billId: billKey,
+      studentId: normalized.studentId,
+      categoryCode: catMeta.code,
+      paymentType,
+      updatedAt: Date.now()
+    };
+    await db.ref().update(updates);
+    return billKey;
+  },
+  async createStudentBillsBatch(billsList = []) {
+    if (!isDBReady() || !Array.isArray(billsList) || !billsList.length) return { count: 0, ids: [], vaNumbers: [] };
+    const existingIndex = await this.getVaIndex().catch(() => ({}));
+    const usedSet = new Set(Object.keys(existingIndex || {}));
+    const todayStr = typeof AppConfig !== 'undefined' && AppConfig.getLocalDateStr ? AppConfig.getLocalDateStr() : new Date().toISOString().slice(0, 10);
+    const updates = {};
+    const ids = [];
+    const vaNumbers = [];
+    billsList.forEach((data) => {
+      if (!data || !data.studentId) return;
+      const catMeta = AppConfig.getBillingCategoryMeta ? AppConfig.getBillingCategoryMeta(data.categoryCode || data.category) : { code: '02', shortLabel: 'SPP', ledgerCategory: 'SPP', defaultPaymentType: 'full' };
+      const paymentType = data.paymentType === 'partial' || data.paymentType === 'full' ? data.paymentType : (catMeta.defaultPaymentType || 'full');
+      const amount = Math.max(0, Math.round(Number(data.amount || 0)));
+      const billKey = db.ref('finance/student_bills').push().key;
+      const vaNumber = this._allocateUniqueVaNumber(usedSet, {
+        paymentType,
+        categoryCode: catMeta.code,
+        month: data.month || '',
+        academicYear: data.academicYear || AppConfig.DEFAULT_SETTINGS.currentAcademicYear,
+        dueDate: data.dueDate || todayStr,
+        studentNis: data.studentNis || ''
+      });
+      updates[`finance/student_bills/${billKey}`] = {
+        academicYear: data.academicYear || AppConfig.DEFAULT_SETTINGS.currentAcademicYear,
+        month: data.month || '',
+        studentId: data.studentId,
+        studentIdName: data.studentIdName || '',
+        studentNis: data.studentNis || '',
+        category: data.category || catMeta.shortLabel,
+        categoryCode: catMeta.code,
+        ledgerCategory: data.ledgerCategory || catMeta.ledgerCategory || catMeta.shortLabel,
+        paymentType,
+        vaNumber,
+        amount,
+        paidAmount: 0,
+        remainingAmount: amount,
+        minPayment: Math.max(0, Math.round(Number(data.minPayment || 0))),
+        dueDate: data.dueDate || todayStr,
+        paymentDate: '',
+        status: 'Belum Lunas',
+        receipt: '',
+        note: data.note || '',
+        ledgerEntryId: null,
+        createdBy: data.createdBy || '',
+        createdByName: data.createdByName || '',
+        createdAt: firebase.database.ServerValue.TIMESTAMP
+      };
+      updates[`finance/va_index/${vaNumber}`] = {
+        billId: billKey,
+        studentId: data.studentId,
+        categoryCode: catMeta.code,
+        paymentType,
+        updatedAt: Date.now()
+      };
+      ids.push(billKey);
+      vaNumbers.push(vaNumber);
+    });
+    if (ids.length) {
+      await db.ref().update(updates);
+    }
+    return { count: ids.length, ids, vaNumbers };
+  },
+  async deleteStudentBill(id) {
+    if (!isDBReady() || !id) return;
+    const snap = await db.ref(`finance/student_bills/${id}`).once('value');
+    const bill = snap.val();
+    const updates = { [`finance/student_bills/${id}`]: null };
+    if (bill && bill.vaNumber) {
+      updates[`finance/va_index/${bill.vaNumber}`] = null;
+    }
+    await db.ref().update(updates);
   },
   async markStudentBillPaid(id, opts = {}) {
     if (!isDBReady() || !id) return null;
     const bills = await this.getStudentBills();
     const bill = bills[id];
     if (!bill) return null;
-    const payDate = opts.paymentDate || (typeof AppConfig !== "undefined" && AppConfig.getLocalDateStr ? AppConfig.getLocalDateStr() : new Date().toISOString().slice(0, 10));
-    const method = opts.method || 'Transfer';
-    const updates = {
-      [`finance/student_bills/${id}/status`]: 'Lunas',
-      [`finance/student_bills/${id}/paymentDate`]: payDate
+    const bal = AppConfig.getBillBalance ? AppConfig.getBillBalance(bill) : {
+      total: Number(bill.amount || 0),
+      paid: Number(bill.paidAmount || 0),
+      remaining: Math.max(0, Number(bill.amount || 0) - Number(bill.paidAmount || 0))
     };
-    let ledgerKey = bill.ledgerEntryId || null;
-    if (!ledgerKey) {
-      let studentName = opts.studentName || '';
-      if (!studentName && bill.studentId) {
-        const student = await this.getStudent(bill.studentId);
-        studentName = student?.name || bill.studentId;
-      }
-      const periodLabel = [bill.month, bill.academicYear].filter(Boolean).join(' ');
-      const desc = `Pembayaran SPP ${periodLabel ? periodLabel + ' ' : ''}- ${studentName || 'Siswa'}`.trim();
-      const ledgerEntry = {
-        type: 'income',
-        category: 'SPP',
-        accountCode: '4-1010',
-        accountName: 'Pendapatan SPP Siswa',
-        description: desc,
-        amount: Number(bill.amount || 0),
-        date: payDate,
-        method: method,
-        refNo: opts.refNo || `SPP-${String(Date.now()).slice(-6)}`,
-        sourceBillId: id,
-        createdAt: firebase.database.ServerValue.TIMESTAMP
-      };
-      const lRef = db.ref('finance/ledger').push();
-      ledgerKey = lRef.key;
-      ledgerEntry.id = ledgerKey;
-      updates[`finance/ledger/${ledgerKey}`] = ledgerEntry;
-      updates[`finance/student_bills/${id}/ledgerEntryId`] = ledgerKey;
+    if (bal.remaining <= 0) return bill.ledgerEntryId || null;
+    const reqAmount = Number(opts.amount || 0);
+    const payAmount = reqAmount > 0 ? Math.min(bal.remaining, Math.round(reqAmount)) : bal.remaining;
+    const newPaid = bal.paid + payAmount;
+    const newRemaining = Math.max(0, bal.total - newPaid);
+    const newStatus = newRemaining <= 0 ? 'Lunas' : 'Dicicil';
+    const payDate = opts.paymentDate || (typeof AppConfig !== 'undefined' && AppConfig.getLocalDateStr ? AppConfig.getLocalDateStr() : new Date().toISOString().slice(0, 10));
+    const method = opts.method || 'Bank Muamalat (VA)';
+    let studentName = opts.studentName || bill.studentIdName || '';
+    if (!studentName && bill.studentId) {
+      const student = await this.getStudent(bill.studentId);
+      studentName = student?.name || bill.studentId;
     }
+    const catLabel = bill.ledgerCategory || bill.category || 'SPP';
+    const periodLabel = [bill.month, bill.academicYear].filter(Boolean).join(' ');
+    const desc = `Pembayaran ${catLabel}${periodLabel ? ' ' + periodLabel : ''}${newStatus === 'Dicicil' ? ' (Angsuran)' : ''} - ${studentName || 'Siswa'}`.trim();
+    const resolvedAcc = AppConfig.resolveFinanceAccounts ? AppConfig.resolveFinanceAccounts({ type: 'income', category: catLabel, method }) : null;
+    const contraAcc = resolvedAcc ? resolvedAcc.credit : { code: '4-1010', name: 'Pendapatan SPP Siswa' };
+    const lRef = db.ref('finance/ledger').push();
+    const ledgerKey = lRef.key;
+    const ledgerEntry = {
+      id: ledgerKey,
+      type: 'income',
+      category: catLabel,
+      accountCode: contraAcc.code,
+      accountName: contraAcc.name,
+      description: desc,
+      amount: payAmount,
+      date: payDate,
+      method,
+      refNo: opts.refNo || `${catLabel.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4) || 'TAG'}-${String(Date.now()).slice(-6)}`,
+      sourceBillId: id,
+      vaNumber: bill.vaNumber || '',
+      createdAt: firebase.database.ServerValue.TIMESTAMP
+    };
+    const updates = {
+      [`finance/student_bills/${id}/paidAmount`]: newPaid,
+      [`finance/student_bills/${id}/remainingAmount`]: newRemaining,
+      [`finance/student_bills/${id}/status`]: newStatus,
+      [`finance/student_bills/${id}/paymentDate`]: payDate,
+      [`finance/student_bills/${id}/ledgerEntryId`]: bill.ledgerEntryId || ledgerKey,
+      [`finance/student_bills/${id}/installments/${ledgerKey}`]: {
+        amount: payAmount,
+        paymentDate: payDate,
+        method,
+        refNo: ledgerEntry.refNo,
+        ledgerEntryId: ledgerKey,
+        createdAt: Date.now()
+      },
+      [`finance/ledger/${ledgerKey}`]: ledgerEntry
+    };
     await db.ref().update(updates);
     return ledgerKey;
   },
