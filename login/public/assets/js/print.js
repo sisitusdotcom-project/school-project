@@ -49,10 +49,12 @@ function _escPrint(val) {
   return (window.AppConfig && AppConfig.escapeHtml) ? AppConfig.escapeHtml(val) : String(val || '');
 }
 function _normSubjectCategory(cat) {
-  const c = (cat || '').toLowerCase();
+  if (window.AppConfig && AppConfig.getSubjectCategoryMeta) {
+    return AppConfig.getSubjectCategoryMeta(cat).reportGroup;
+  }
+  const c = String(cat || '').toLowerCase().replace(/[\s-]+/g, '_');
   if (c === 'agama') return 'Agama';
-  if (c === 'standar' || c === 'umum') return 'Umum';
-  if (c === 'lokal' || c === 'muatan lokal') return 'Muatan Lokal';
+  if (c === 'lokal' || c === 'muatan_lokal' || c === 'mulok') return 'Muatan Lokal';
   if (c === 'kekhasan') return 'Kekhasan';
   return 'Umum';
 }

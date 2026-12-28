@@ -1670,10 +1670,23 @@ const DB = {
     const snap = await db.ref('subjects').orderByChild('order').once('value');
     return snap.val() || {};
   },
-  async saveSubject(id, data) {
+  async saveSubject(id, data = {}) {
     if (!isDBReady()) return null;
+    const payload = { ...data };
+    if (typeof AppConfig !== 'undefined') {
+      if (payload.category !== undefined && AppConfig.normalizeSubjectCategory) {
+        payload.category = AppConfig.normalizeSubjectCategory(payload.category);
+      }
+      if ((payload.code !== undefined || payload.name) && AppConfig.normalizeSubjectCode && AppConfig.resolveSubjectCode) {
+        payload.code = AppConfig.normalizeSubjectCode(payload.code) || AppConfig.resolveSubjectCode({ name: payload.name, code: payload.code });
+      }
+    }
     const ref = id ? db.ref(`subjects/${id}`) : db.ref('subjects').push();
-    await ref.set(data);
+    if (id) {
+      await ref.update(payload);
+    } else {
+      await ref.set({ id: ref.key, active: true, ...payload });
+    }
     return ref.key;
   },
   async deleteSubject(id) {
@@ -2440,8 +2453,6 @@ const DB = {
       position: data.position || existingEmp.position || existingUser.jabatan || 'Guru',
       employmentStatus: data.employmentStatus || existingEmp.employmentStatus || 'GTY',
       golongan: data.golongan !== undefined ? data.golongan : (existingEmp.golongan || ''),
-      functionalSalary: data.functionalSalary !== undefined ? Number(data.functionalSalary || 0) : (existingEmp.functionalSalary || 0),
-      structuralSalary: data.structuralSalary !== undefined ? Number(data.structuralSalary || 0) : (existingEmp.structuralSalary || 0),
       birthPlace: AppConfig.normalizePlaceName ? AppConfig.normalizePlaceName(data.birthPlace !== undefined ? data.birthPlace : (existingEmp.birthPlace || '')) : (data.birthPlace !== undefined ? data.birthPlace : (existingEmp.birthPlace || '')),
       birthDate: data.birthDate !== undefined ? data.birthDate : (existingEmp.birthDate || ''),
       phone: data.phone !== undefined ? data.phone : (existingEmp.phone || ''),
@@ -3092,8 +3103,6 @@ const DB = {
       if (dirExists) {
         const dirUpdates = {};
         dirUpdates[`personnel/directory/${empId}/golongan`] = payload.golongan;
-        dirUpdates[`personnel/directory/${empId}/functionalSalary`] = payload.functionalSalary;
-        dirUpdates[`personnel/directory/${empId}/structuralSalary`] = payload.structuralSalary;
         dirUpdates[`personnel/directory/${empId}/updatedAt`] = nowIso;
         await db.ref().update(dirUpdates).catch(() => {});
       }

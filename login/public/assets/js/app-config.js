@@ -1261,6 +1261,11 @@
     const getPeriodPathKey = (y, s) => S.getPeriodPathKey(y, s);
     const getSemesterDateRange = (y, s) => S.getSemesterDateRange(y, s);
     const getAcademicScorePredicate = (sc) => S.getAcademicScorePredicate(sc);
+    const SUBJECT_CATEGORIES = S.SUBJECT_CATEGORIES || {};
+    const normalizeSubjectCategory = (c) => S.normalizeSubjectCategory(c);
+    const getSubjectCategoryMeta = (c) => S.getSubjectCategoryMeta(c);
+    const normalizeSubjectCode = (c) => S.normalizeSubjectCode(c);
+    const resolveSubjectCode = (s) => S.resolveSubjectCode(s);
     const resolveRaporSubjects = (subs, cls, grades, opts) => S.resolveRaporSubjects(subs, cls, grades, opts);
     const normalizeNis = (v) => S.normalizeNis(v);
     const getStudentUid = (v) => S.getStudentUid(v);
@@ -1398,6 +1403,11 @@
         const maxDay = new Date(year, monthIdx + 1, 0).getDate();
         const refDate = new Date(year, monthIdx, Math.min(endDay, maxDay));
         return getPayrollCutoffRange(refDate, rulesOrSettings);
+    }
+    function getDefaultSalaryPeriodKey(refDate = null) {
+        const d = refDate ? new Date(refDate) : new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
     }
     function summarizePayrollAttendanceRange(options = {}) {
         const opts = options || {};
@@ -2578,6 +2588,7 @@
         accreditation: 'Terakreditasi "B"',
         address: 'Jl. H. Syukur No. 65, Sedati Gede, Kec. Sedati, Sidoarjo 61253',
         shortAddress: 'Jl. H. Syukur No. 65, Sedati',
+        city: 'Sedati',
         phone: '0859-6439-9398',
         website: 'musada.sch.id',
         email: 'sdmusada16@gmail.com',
@@ -2643,8 +2654,93 @@
         const label = (kepsekUser?.nbm || kepsekDir?.nbm || finNbm || idNum === SCHOOL_PROFILE.headmasterNbm) ? 'NBM' : (kepsekUser?.nuptk || kepsekDir?.nuptk ? 'NUPTK' : 'NBM');
         return { name, nbm: idNum || '-', label };
     }
+    function getUnitLeaderProfile(unitCode = '', usersMap = null, dirMap = null, settings = {}) {
+        const code = String(unitCode || '').trim();
+        const usersList = usersMap ? (Array.isArray(usersMap) ? usersMap : Object.values(usersMap)) : [];
+        const dirList = dirMap ? (Array.isArray(dirMap) ? dirMap : Object.values(dirMap)) : [];
+        const roleTitle = UNIT_LABELS[code] || code || 'Pejabat Terkait';
+        const leaderUser = code
+            ? usersList.find((u) => u && u.isActive !== false && normalizeAssignments(u.assignments).includes(code)) || null
+            : null;
+        const leaderDir = (leaderUser ? dirList.find((e) => e && e.userId === leaderUser.id && e.status !== 'Nonaktif') : null)
+            || dirList.find((e) => e && e.status !== 'Nonaktif' && String(e.structuralAmanah || '').trim().toLowerCase() === roleTitle.toLowerCase())
+            || null;
+        const settingsName = code === 'WAKA_KEUANGAN'
+            ? String(settings?.wakaKeuanganName || '').trim()
+            : (code === 'WAKA_KESISWAAN' ? String(settings?.wakaKesiswaanName || '').trim() : '');
+        const name = leaderDir?.name || leaderUser?.name || settingsName || roleTitle;
+        const nbm = resolveEmployeeNbm(leaderUser, leaderDir, code === 'WAKA_KESISWAAN' ? (settings?.wakaKesiswaanNbm || '') : '');
+        const idNum = String(nbm || '').trim();
+        const label = (leaderUser?.nbm || leaderDir?.nbm) ? 'NBM' : ((leaderUser?.nuptk || leaderDir?.nuptk) ? 'NUPTK' : 'NBM');
+        return { name, nbm: idNum || '-', label, roleTitle };
+    }
+    function formatDateLongId(dateInput = new Date()) {
+        const d = dateInput instanceof Date ? dateInput : (parseLocalDateStr(dateInput) || new Date(dateInput));
+        if (!(d instanceof Date) || isNaN(d.getTime())) return '';
+        const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+        return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
+    }
+    function getOfficialSignaturesHtml({ left = {}, right = {}, dateText = '', city = '', customClass = '' } = {}) {
+        const cityLabel = String(city || SCHOOL_PROFILE.city || 'Sedati').trim();
+        const resolvedDate = String(dateText || formatDateLongId(new Date())).trim();
+        const renderBox = (signer = {}, isRight = false) => {
+            const topLine = isRight
+                ? `${escapeHtml(cityLabel)}, ${escapeHtml(resolvedDate)}`
+                : escapeHtml(signer.topLine || 'Mengetahui,');
+            const roleLine = escapeHtml(signer.role || (isRight ? 'Pejabat Terkait' : 'Kepala Sekolah'));
+            const nameLine = escapeHtml(signer.name || '-');
+            const nbmVal = String(signer.nbm || '').trim();
+            const idLabel = escapeHtml(signer.label || 'NBM');
+            const subLine = nbmVal && nbmVal !== '-'
+                ? `${idLabel}: ${escapeHtml(nbmVal)}`
+                : (signer.subLine ? escapeHtml(signer.subLine) : 'SD Muhammadiyah 1 Sedati');
+            return `<div class="salary-slip-sig-box"><span>${topLine}</span><br><strong>${roleLine}</strong><div class="salary-slip-sig-space"></div><strong>${nameLine}</strong><br><small class="text-muted">${subLine}</small></div>`;
+        };
+        const cls = customClass ? ` ${escapeHtml(customClass)}` : '';
+        return `<div class="salary-slip-signatures${cls}">${renderBox(left, false)}${renderBox(right, true)}</div>`;
+    }
+    function getOfficialPrintDocumentHtml({ title = '', subtitle = '', bodyHtml = '', signaturesHtml = '', kopOptions = {} } = {}) {
+        const baseHref = typeof window !== 'undefined' && window.location ? window.location.href : '';
+        const kopHtml = getOfficialKopHtml({ customClass: 'salary-slip-brand', showDivider: false, ...(kopOptions || {}) });
+        const subHtml = subtitle ? `<p class="official-print-sub">${escapeHtml(subtitle)}</p>` : '';
+        return `<!doctype html><html lang="id"><head><meta charset="utf-8">${baseHref ? `<base href="${escapeHtml(baseHref)}">` : ''}<title>${escapeHtml(title)}</title><link rel="stylesheet" href="assets/css/base.css"><link rel="stylesheet" href="assets/css/components.css"></head><body class="official-print-body"><main class="official-print-sheet">${kopHtml}<div class="official-print-header"><h2 class="official-print-title">${escapeHtml(title)}</h2>${subHtml}</div>${bodyHtml}${signaturesHtml}</main></body></html>`;
+    }
+    function openOfficialPrintWindow({ title = '', subtitle = '', bodyHtml = '', signaturesHtml = '', kopOptions = {} } = {}) {
+        if (typeof window === 'undefined' || !window.open) return false;
+        const win = window.open('', '_blank');
+        if (!win) {
+            alert('Izinkan pop-up browser untuk mencetak dokumen resmi.');
+            return false;
+        }
+        const docHtml = getOfficialPrintDocumentHtml({ title, subtitle, bodyHtml, signaturesHtml, kopOptions });
+        let printed = false;
+        const triggerPrint = () => {
+            if (printed) return;
+            printed = true;
+            win.focus();
+            win.print();
+        };
+        win.document.open();
+        win.document.write(docHtml);
+        win.document.close();
+        win.onload = triggerPrint;
+        setTimeout(triggerPrint, 450);
+        return true;
+    }
     function formatReportDateId(rawDate = '', year = '', sem = '', finalization = null) {
-        const candidate = String(finalization?.reportDate || rawDate || '').trim();
+        const rawInput = finalization?.reportDate || rawDate;
+        let candidate = '';
+        if (rawInput instanceof Date && !isNaN(rawInput.getTime())) {
+            candidate = getLocalDateStr(rawInput);
+        } else {
+            const rawStr = String(rawInput || '').trim();
+            if (/^\d{4}-\d{2}-\d{2}/.test(rawStr)) {
+                candidate = rawStr.slice(0, 10);
+            } else if (rawStr) {
+                const parsed = new Date(rawStr);
+                candidate = !isNaN(parsed.getTime()) && /(gmt|utc|\d{4}-\d{2}-\d{2}t)/i.test(rawStr) ? getLocalDateStr(parsed) : rawStr;
+            }
+        }
         if (candidate && /^\d{4}-\d{2}-\d{2}$/.test(candidate)) {
             const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
             const [yStr, mStr, dStr] = candidate.split('-');
@@ -2843,6 +2939,11 @@
         getPeriodPathKey,
         getSemesterDateRange,
         getAcademicScorePredicate,
+        SUBJECT_CATEGORIES,
+        normalizeSubjectCategory,
+        getSubjectCategoryMeta,
+        normalizeSubjectCode,
+        resolveSubjectCode,
         resolveRaporSubjects,
         normalizeNis,
         getStudentUid,
@@ -2921,6 +3022,7 @@
         getPayrollCutoffConfig,
         getPayrollCutoffRange,
         getPayrollCutoffRangeFromPeriodKey,
+        getDefaultSalaryPeriodKey,
         DEFAULT_PAYROLL_CONFIG: S.DEFAULT_PAYROLL_CONFIG || {},
         normalizePayrollConfig: S.normalizePayrollConfig || ((x) => x || {}),
         resolveEmployeeSalaryGroup: S.resolveEmployeeSalaryGroup || (() => 'gtk'),
@@ -2934,6 +3036,11 @@
         getStudentClassRank,
         resolveEmployeeNbm,
         getHeadmasterProfile,
+        getUnitLeaderProfile,
+        formatDateLongId,
+        getOfficialSignaturesHtml,
+        getOfficialPrintDocumentHtml,
+        openOfficialPrintWindow,
         formatReportDateId,
         resolveSalarySlipData,
         ATTENDANCE_MOTIVATIONS,

@@ -142,9 +142,12 @@ const LegerModule = {
   },
   async loadData(ctx) {
     const { classId, year, semester, classes, classList, subjects, users, characters, statsContainer, sheetContainer } = ctx;
+    this.currentSort = 'no';
+    this.currentFilter = '';
     sheetContainer.innerHTML = '<div class="loader-wrap"><div class="loader"></div></div>';
     statsContainer.innerHTML = '';
-    const currentClass = (classes && classes[classId]) || (classList && classList.find(c => c.id === classId));
+    const rawClass = (classes && classes[classId]) || (classList && classList.find(c => c.id === classId));
+    const currentClass = rawClass ? { ...rawClass, id: rawClass.id || classId } : null;
     if (!currentClass) {
       sheetContainer.innerHTML = '<div class="card"><p class="text-danger">Data kelas tidak ditemukan.</p></div>';
       return;
@@ -189,6 +192,7 @@ const LegerModule = {
       ? AppConfig.getHeadmasterProfile(settings, users, directoryObj, finalization)
       : { name: AppConfig.SCHOOL_PROFILE.headmaster, nbm: AppConfig.SCHOOL_PROFILE.headmasterNbm, label: 'NBM' };
     const reportDateLabel = AppConfig.formatReportDateId ? AppConfig.formatReportDateId(settings?.reportDate, year, semester, finalization) : new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+    const isCurrentPeriod = settings && String(year) === String(settings.currentAcademicYear || '') && String(semester) === String(settings.currentSemester || '');
     const processedStudents = studentList.map((st, idx) => {
       const sId = st.id || st.nis;
       const grades = allAcademicGrades[sId] || (st.nis ? allAcademicGrades[st.nis] : null) || {};
@@ -200,8 +204,9 @@ const LegerModule = {
         const raw = entry?.score;
         const val = (raw !== null && raw !== undefined && String(raw).trim() !== '') ? Number(raw) : NaN;
         if (Number.isFinite(val) && val >= 0) {
-          subjectScores[sub.id] = val;
-          totalScore += val;
+          const rounded = Math.round(val);
+          subjectScores[sub.id] = rounded;
+          totalScore += rounded;
           scoredCount++;
         } else {
           subjectScores[sub.id] = null;
@@ -221,10 +226,22 @@ const LegerModule = {
       });
       const avgChar = countChar > 0 ? (totalChar / countChar) : null;
       const stuEks = extracurriculars[sId] || (st.nis ? extracurriculars[st.nis] : null) || {};
-      const eksList = Object.entries(stuEks).map(([k, v]) => {
+      const eksMap = new Map();
+      if (isCurrentPeriod) {
+        Object.entries(eksMaster).forEach(([eksId, x]) => {
+          if (x && x.students && (x.students[sId] || (st.nis && x.students[st.nis]))) {
+            eksMap.set(eksId, { id: eksId });
+          }
+        });
+      }
+      Object.entries(stuEks).forEach(([eksId, v]) => {
+        if (v && (v.score || v.predicate || v.description)) eksMap.set(eksId, v);
+      });
+      const eksList = Array.from(eksMap.entries()).map(([k, v]) => {
         const master = eksMaster[k];
         const name = (master && master.name) || v?.name || v?.ekskulName || k;
-        const pred = (AppConfig.normalizeEkstraGrade && AppConfig.normalizeEkstraGrade(v?.score || v?.predicate)) || v?.score || v?.predicate || '-';
+        const rawPred = v?.score || v?.predicate;
+        const pred = rawPred ? ((AppConfig.normalizeEkstraGrade && AppConfig.normalizeEkstraGrade(rawPred)) || rawPred) : '-';
         return `${name} (${pred})`;
       }).join(', ');
       const att = attendances[sId] || (st.nis ? attendances[st.nis] : null) || {};
@@ -373,14 +390,22 @@ const LegerModule = {
     if (!d) return;
     const { currentClass, activeSubjects, students, subjectMetrics, walasUser, kepsekUser, reportDateLabel, year, semester, meta } = d;
     const phase = AppConfig.getClassPhase ? AppConfig.getClassPhase(currentClass) : 'Fase Fondasi';
+    const cityLabel = (AppConfig.SCHOOL_PROFILE && AppConfig.SCHOOL_PROFILE.city) || 'Sedati';
     const dateFormatted = reportDateLabel || new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
-    const subjectThCols = activeSubjects.map(sub => `<th class="leger-th-sub" title="${AppConfig.escapeHtml(sub.name)}">${AppConfig.escapeHtml(this.abbreviateSubject(sub.name))}</th>`).join('');
+    const subjectThCols = activeSubjects.map(sub => {
+      const code = AppConfig.resolveSubjectCode ? AppConfig.resolveSubjectCode(sub) : (sub.code || sub.name);
+      return `<th class="leger-th-sub" title="${AppConfig.escapeHtml(sub.name)}">${AppConfig.escapeHtml(code)}</th>`;
+    }).join('');
+    const legendItems = activeSubjects.map(sub => {
+      const code = AppConfig.resolveSubjectCode ? AppConfig.resolveSubjectCode(sub) : (sub.code || sub.name);
+      return `<span class="leger-legend-item"><strong>${AppConfig.escapeHtml(code)}</strong>: ${AppConfig.escapeHtml(sub.name)}</span>`;
+    }).join('');
     container.innerHTML = `
       <section class="card section-spacer leger-sheet">
         ${AppConfig.getOfficialKopHtml({ customClass: 'leger-kop', showDivider: false })}
         <div class="leger-title-box">
           <h2 class="leger-title">BUKU LEGER NILAI HASIL BELAJAR PESERTA DIDIK</h2>
-          <p class="leger-subtitle">Tahun Ajaran ${AppConfig.escapeHtml(year)} · Semester ${semester === '1' ? '1 (Ganjil)' : '2 (Genap)'} · Kurikulum Merdeka</p>
+          <p class="leger-subtitle">Tahun Ajaran ${AppConfig.escapeHtml(year)} · Semester ${semester === '1' ? '1 (Ganjil)' : '2 (Genap)'}</p>
         </div>
         <div class="leger-meta-grid">
           <div class="leger-meta-item">
@@ -484,6 +509,10 @@ const LegerModule = {
             </tfoot>
           </table>
         </div>
+        <div class="leger-legend">
+          <span class="leger-legend-title">Keterangan Kode Mapel:</span>
+          <div class="leger-legend-list">${legendItems}</div>
+        </div>
         <div class="leger-signatures">
           <div class="leger-sig-box">
             <p class="leger-sig-title">Mengetahui,</p>
@@ -493,7 +522,7 @@ const LegerModule = {
             <p class="leger-sig-nbm">${AppConfig.escapeHtml(kepsekUser.label || 'NBM')}: ${AppConfig.escapeHtml(kepsekUser.nbm || '-')}</p>
           </div>
           <div class="leger-sig-box">
-            <p class="leger-sig-title">Sidoarjo, ${dateFormatted}</p>
+            <p class="leger-sig-title">${AppConfig.escapeHtml(cityLabel)}, ${dateFormatted}</p>
             <p class="leger-sig-role">Wali Kelas ${AppConfig.escapeHtml(currentClass.name)}</p>
             <div class="leger-sig-spacer"></div>
             <p class="leger-sig-name">${AppConfig.escapeHtml(walasUser.name || '-')}</p>
@@ -530,61 +559,46 @@ const LegerModule = {
       `;
     }).join('');
   },
+  getFilteredSortedStudents() {
+    if (!this.currentData) return [];
+    const key = this.currentSort || 'no';
+    const q = (this.currentFilter || '').toLowerCase();
+    const list = [...this.currentData.students].filter(st => {
+      if (!q) return true;
+      return String(st.name || '').toLowerCase().includes(q) || String(st.nis || '').toLowerCase().includes(q);
+    });
+    if (key === 'name') {
+      list.sort((a, b) => a.name.localeCompare(b.name, 'id'));
+    } else if (key === 'rank') {
+      list.sort((a, b) => (a.rank || 9999) - (b.rank || 9999) || (b.totalScore - a.totalScore) || a.name.localeCompare(b.name, 'id'));
+    } else if (key === 'nis') {
+      list.sort((a, b) => a.nis.localeCompare(b.nis));
+    } else {
+      list.sort((a, b) => a.initialNo - b.initialNo);
+    }
+    return list;
+  },
   applySort(key) {
     if (!this.currentData) return;
-    const { students, activeSubjects } = this.currentData;
-    const sorted = [...students];
-    if (key === 'name') {
-      sorted.sort((a, b) => a.name.localeCompare(b.name, 'id'));
-    } else if (key === 'rank') {
-      sorted.sort((a, b) => (a.rank || 9999) - (b.rank || 9999) || (b.totalScore - a.totalScore) || a.name.localeCompare(b.name, 'id'));
-    } else if (key === 'nis') {
-      sorted.sort((a, b) => a.nis.localeCompare(b.nis));
-    } else {
-      sorted.sort((a, b) => a.initialNo - b.initialNo);
-    }
+    this.currentSort = key || 'no';
+    const sorted = this.getFilteredSortedStudents();
     const tbody = document.getElementById('leger-table-body');
     if (tbody) {
-      tbody.innerHTML = this.buildTableRows(sorted, activeSubjects);
-      const q = document.getElementById('leger-search')?.value || '';
-      if (q) this.applyFilter(q);
+      tbody.innerHTML = this.buildTableRows(sorted, this.currentData.activeSubjects);
     }
   },
   applyFilter(query) {
-    const q = query.toLowerCase();
-    const rows = document.querySelectorAll('#leger-table-body .leger-row');
-    rows.forEach(r => {
-      const name = r.dataset.name || '';
-      const nis = r.dataset.nis || '';
-      const match = !q || name.includes(q) || nis.includes(q);
-      r.classList.toggle('hidden', !match);
-    });
+    this.currentFilter = String(query || '').trim();
+    const tbody = document.getElementById('leger-table-body');
+    if (tbody && this.currentData) {
+      tbody.innerHTML = this.buildTableRows(this.getFilteredSortedStudents(), this.currentData.activeSubjects);
+    }
   },
   toggleColClass(cls, show) {
     const cells = document.querySelectorAll(`.${cls}`);
     cells.forEach(el => {
       el.classList.toggle('hidden', !show);
     });
-  },
-  abbreviateSubject(name = '') {
-    const clean = name.trim();
-    if (clean.toLowerCase().includes('islam') || clean.toLowerCase().includes('agama')) return 'PAI';
-    if (clean.toLowerCase().includes('pancasila') || clean.toLowerCase().includes('ppkn')) return 'PKN';
-    if (clean.toLowerCase().includes('bahasa indonesia')) return 'BIN';
-    if (clean.toLowerCase().includes('matematika')) return 'MAT';
-    if (clean.toLowerCase().includes('ipas') || clean.toLowerCase().includes('alam')) return 'IPAS';
-    if (clean.toLowerCase().includes('jasmani') || clean.toLowerCase().includes('pjok') || clean.toLowerCase().includes('olahraga')) return 'PJOK';
-    if (clean.toLowerCase().includes('seni') || clean.toLowerCase().includes('rupa') || clean.toLowerCase().includes('musik')) return 'SENI';
-    if (clean.toLowerCase().includes('inggris')) return 'BING';
-    if (clean.toLowerCase().includes('jawa')) return 'BJAW';
-    if (clean.toLowerCase().includes('arab')) return 'BARB';
-    if (clean.toLowerCase().includes('kemuhammadiyahan') || clean.toLowerCase().includes('aik')) return 'AIK';
-    if (clean.toLowerCase().includes('al-qur')) return 'QUR';
-    if (clean.toLowerCase().includes('aqidah') || clean.toLowerCase().includes('akhlak')) return 'AQD';
-    if (clean.toLowerCase().includes('fiqih') || clean.toLowerCase().includes('syari')) return 'FQH';
-    if (clean.toLowerCase().includes('tarikh') || clean.toLowerCase().includes('sejarah')) return 'TRK';
-    if (clean.toLowerCase().includes('baca tulis') || clean.toLowerCase().includes('btq')) return 'BTQ';
-    return clean.slice(0, 5).toUpperCase();
   },
   exportExcel() {
     if (!window.XLSX) {
@@ -596,18 +610,31 @@ const LegerModule = {
       alert('Tidak ada data leger untuk diunduh.');
       return;
     }
-    const { currentClass, activeSubjects, students, subjectMetrics, walasUser, kepsekUser, reportDateLabel, year, semester, meta } = d;
+    const { currentClass, activeSubjects, subjectMetrics, walasUser, kepsekUser, reportDateLabel, year, semester, meta } = d;
+    const students = this.getFilteredSortedStudents();
+    const showChar = document.getElementById('toggle-col-char')?.checked !== false;
+    const showEks = document.getElementById('toggle-col-ekskul')?.checked !== false;
+    const showAtt = document.getElementById('toggle-col-att')?.checked !== false;
+    const showNote = document.getElementById('toggle-col-note')?.checked !== false;
+    const cityLabel = (AppConfig.SCHOOL_PROFILE && AppConfig.SCHOOL_PROFILE.city) || 'Sedati';
     const aoa = [
       ...AppConfig.getOfficialKopAoa('BUKU LEGER NILAI HASIL BELAJAR PESERTA DIDIK (E-RAPOR)'),
       [''],
       ['Rombongan Belajar:', currentClass.name, '', 'Tahun Ajaran:', year],
-      ['Fase / Kurikulum:', AppConfig.getClassPhase ? AppConfig.getClassPhase(currentClass) : 'Fase Merdeka', '', 'Semester:', semester === '1' ? '1 (Ganjil)' : '2 (Genap)'],
+      ['Fase Belajar:', AppConfig.getClassPhase ? AppConfig.getClassPhase(currentClass) : 'Fase Fondasi', '', 'Semester:', semester === '1' ? '1 (Ganjil)' : '2 (Genap)'],
       ['Wali Kelas:', walasUser.name || '-', '', 'Kepala Sekolah:', kepsekUser.name],
       []
     ];
     const headerRow1 = ['No', 'NIS', 'NISN', 'Nama Peserta Didik', 'L/P'];
-    activeSubjects.forEach(s => headerRow1.push(s.name));
-    headerRow1.push('Jumlah', 'Rata-rata', 'Peringkat', 'Karakter (P3)', 'Ekstrakurikuler', 'Sakit', 'Izin', 'Alpa', 'Catatan / Keputusan');
+    activeSubjects.forEach(s => {
+      const code = AppConfig.resolveSubjectCode ? AppConfig.resolveSubjectCode(s) : (s.code || s.name);
+      headerRow1.push(`${code} (${s.name})`);
+    });
+    headerRow1.push('Jumlah', 'Rata-rata', 'Peringkat');
+    if (showChar) headerRow1.push('Karakter (P3)');
+    if (showEks) headerRow1.push('Ekstrakurikuler');
+    if (showAtt) headerRow1.push('Sakit', 'Izin', 'Alpa');
+    if (showNote) headerRow1.push('Catatan / Keputusan');
     aoa.push(headerRow1);
     students.forEach((st, idx) => {
       const row = [
@@ -623,37 +650,48 @@ const LegerModule = {
       row.push(
         st.totalScore > 0 ? st.totalScore : '',
         st.avgScore > 0 ? Number(st.avgScore.toFixed(2)) : '',
-        st.rank || '',
-        st.avgChar !== null ? AppConfig.numericToCharacterGrade(st.avgChar) : '',
-        st.ekskulText,
-        st.sick,
-        st.permitted,
-        st.unexcused,
-        st.decisionText
+        st.rank || ''
       );
+      if (showChar) row.push(st.avgChar !== null ? AppConfig.numericToCharacterGrade(st.avgChar) : '');
+      if (showEks) row.push(st.ekskulText);
+      if (showAtt) row.push(st.sick, st.permitted, st.unexcused);
+      if (showNote) row.push(st.decisionText);
       aoa.push(row);
     });
+    const appendSummaryRow = (label, mapValuesFn) => {
+      const r = [label, '', '', '', ''];
+      activeSubjects.forEach(sub => r.push(mapValuesFn(sub)));
+      return r;
+    };
+    const appendTrailingBlanks = (r, { total = '', avg = '', rank = '', sick = '', perm = '', unexc = '' } = {}) => {
+      r.push(total, avg, rank);
+      if (showChar) r.push('');
+      if (showEks) r.push('');
+      if (showAtt) r.push(sick, perm, unexc);
+      if (showNote) r.push('');
+      return r;
+    };
     aoa.push([]);
-    const sumRow = ['JUMLAH NILAI', '', '', '', ''];
-    activeSubjects.forEach(sub => sumRow.push(subjectMetrics[sub.id]?.sum || 0));
-    sumRow.push(students.reduce((acc, s) => acc + s.totalScore, 0), '', '', '', '', meta.totalSick, meta.totalPermitted, meta.totalUnexcused, '');
-    aoa.push(sumRow);
-    const avgRow = ['RATA-RATA KELAS', '', '', '', ''];
-    activeSubjects.forEach(sub => avgRow.push(subjectMetrics[sub.id]?.count > 0 ? Number(subjectMetrics[sub.id].avg.toFixed(1)) : ''));
-    avgRow.push('', Number(meta.classAvg.toFixed(2)), '', '', '', '', '', '', '');
-    aoa.push(avgRow);
-    const maxRow = ['NILAI TERTINGGI', '', '', '', ''];
-    activeSubjects.forEach(sub => maxRow.push(subjectMetrics[sub.id]?.count > 0 ? subjectMetrics[sub.id].max : ''));
-    maxRow.push(meta.maxTotal, '', meta.scoredStudentsCount > 0 ? 1 : '', '', '', '', '', '', '');
-    aoa.push(maxRow);
-    const minRow = ['NILAI TERENDAH', '', '', '', ''];
-    activeSubjects.forEach(sub => minRow.push(subjectMetrics[sub.id]?.count > 0 ? subjectMetrics[sub.id].min : ''));
-    minRow.push(meta.minTotal, '', meta.maxRank > 0 ? meta.maxRank : '', '', '', '', '', '', '');
-    aoa.push(minRow);
+    aoa.push(appendTrailingBlanks(
+      appendSummaryRow('JUMLAH NILAI', (sub) => subjectMetrics[sub.id]?.sum || 0),
+      { total: d.students.reduce((acc, s) => acc + s.totalScore, 0), sick: meta.totalSick, perm: meta.totalPermitted, unexc: meta.totalUnexcused }
+    ));
+    aoa.push(appendTrailingBlanks(
+      appendSummaryRow('RATA-RATA KELAS', (sub) => (subjectMetrics[sub.id]?.count > 0 ? Number(subjectMetrics[sub.id].avg.toFixed(1)) : '')),
+      { avg: Number(meta.classAvg.toFixed(2)) }
+    ));
+    aoa.push(appendTrailingBlanks(
+      appendSummaryRow('NILAI TERTINGGI', (sub) => (subjectMetrics[sub.id]?.count > 0 ? subjectMetrics[sub.id].max : '')),
+      { total: meta.maxTotal, rank: meta.scoredStudentsCount > 0 ? 1 : '' }
+    ));
+    aoa.push(appendTrailingBlanks(
+      appendSummaryRow('NILAI TERENDAH', (sub) => (subjectMetrics[sub.id]?.count > 0 ? subjectMetrics[sub.id].min : '')),
+      { total: meta.minTotal, rank: meta.maxRank > 0 ? meta.maxRank : '' }
+    ));
     aoa.push([]);
     aoa.push([]);
     const dateFormatted = reportDateLabel || new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
-    aoa.push(['Mengetahui,', '', '', '', '', '', '', `Sidoarjo, ${dateFormatted}`]);
+    aoa.push(['Mengetahui,', '', '', '', '', '', '', `${cityLabel}, ${dateFormatted}`]);
     aoa.push(['Kepala SD Muhammadiyah 1 Sedati', '', '', '', '', '', '', `Wali Kelas ${currentClass.name}`]);
     aoa.push([]);
     aoa.push([]);
@@ -668,18 +706,12 @@ const LegerModule = {
       { wch: 30 },
       { wch: 6 }
     ];
-    activeSubjects.forEach(() => colWidths.push({ wch: 12 }));
-    colWidths.push(
-      { wch: 10 },
-      { wch: 10 },
-      { wch: 8 },
-      { wch: 14 },
-      { wch: 30 },
-      { wch: 8 },
-      { wch: 8 },
-      { wch: 8 },
-      { wch: 25 }
-    );
+    activeSubjects.forEach(() => colWidths.push({ wch: 16 }));
+    colWidths.push({ wch: 10 }, { wch: 10 }, { wch: 10 });
+    if (showChar) colWidths.push({ wch: 14 });
+    if (showEks) colWidths.push({ wch: 30 });
+    if (showAtt) colWidths.push({ wch: 8 }, { wch: 8 }, { wch: 8 });
+    if (showNote) colWidths.push({ wch: 25 });
     ws['!cols'] = colWidths;
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Leger Rapor');

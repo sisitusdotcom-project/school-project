@@ -11593,6 +11593,37 @@ td[colspan]>.text-muted {
         font-size: 9.5px !important
     }
 }
+.sub-code-badge {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    background: #f1f5f9;
+    color: #334155;
+    border: 1px solid #cbd5e1
+}
+.leger-legend {
+    margin-top: 10px;
+    padding: 8px 12px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    font-size: 11.5px;
+    color: #475569
+}
+.leger-legend-title {
+    display: block;
+    font-weight: 700;
+    color: #1e293b;
+    margin-bottom: 4px
+}
+.leger-legend-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px
+}
+.leger-legend-item {
+    white-space: nowrap
+}
 @media print {
     @page {
         size: A4 landscape;
@@ -11854,6 +11885,27 @@ td[colspan]>.text-muted {
         border-top: 1pt solid #000 !important;
         border-bottom: 1pt solid #000 !important
     }
+    .leger-legend {
+        margin-top: 2mm !important;
+        padding: 1.5mm 2.5mm !important;
+        background: #fff !important;
+        border: 0.5pt solid #94a3b8 !important;
+        border-radius: 0 !important;
+        font-size: 6pt !important;
+        color: #111 !important;
+        page-break-inside: avoid !important
+    }
+    .leger-legend-title {
+        display: inline !important;
+        margin-right: 2mm !important;
+        color: #000 !important
+    }
+    .leger-legend-list {
+        display: inline !important
+    }
+    .leger-legend-item {
+        margin-right: 2.5mm !important
+    }
     .leger-signatures {
         display: flex !important;
         flex-direction: row !important;
@@ -12071,6 +12123,81 @@ td[colspan]>.text-muted {
     .official-kop-divider {
         border-bottom: 1.5pt double #000 !important;
         margin: 1.5mm 0 !important
+    }
+}
+.official-print-body {
+    background: #fff;
+    color: #0f172a;
+    margin: 0;
+    padding: 16px
+}
+.official-print-sheet {
+    max-width: 1080px;
+    margin: 0 auto;
+    background: #fff
+}
+.official-print-header {
+    text-align: center;
+    margin: 10px 0 14px
+}
+.official-print-title {
+    margin: 0 0 4px 0;
+    font-size: 14px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    color: #0f172a
+}
+.official-print-sub {
+    margin: 0;
+    font-size: 11.5px;
+    color: #475569
+}
+.official-print-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 14px;
+    font-size: 11px
+}
+.official-print-table th,
+.official-print-table td {
+    border: 1px solid #cbd5e1;
+    padding: 5px 6px
+}
+.official-print-table th {
+    background: #f1f5f9;
+    font-weight: 700;
+    color: #0f172a;
+    text-align: left
+}
+.official-print-table .r {
+    text-align: right
+}
+.official-print-table .c {
+    text-align: center
+}
+.official-print-table tr.tot td {
+    font-weight: 700;
+    background: #f8fafc
+}
+@media print {
+    .official-print-body {
+        padding: 0 !important
+    }
+    .official-print-sheet {
+        max-width: 100% !important
+    }
+    .official-print-table thead {
+        display: table-header-group
+    }
+    .official-print-table tr {
+        page-break-inside: avoid;
+        break-inside: avoid
+    }
+    .official-print-table th,
+    .official-print-table td {
+        border-color: #334155 !important;
+        padding: 3.5px 5px !important
     }
 }
 .attendance-history-header {
@@ -13697,6 +13824,7 @@ td[colspan]>.text-muted {
     border: 1px solid var(--border-color, #e2e8f0);
     border-radius: var(--radius-md, 10px)
 }
+.pay-shell > *,
 .pay-toolbar > *,
 .pay-kpi-grid > *,
 .pay-config-grid > *,
@@ -13794,16 +13922,17 @@ td[colspan]>.text-muted {
 }
 .pay-table-wrap {
     width: 100%;
+    max-width: 100%;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     border: 1px solid var(--border-color, #e2e8f0);
     border-radius: 8px
 }
 .pay-table {
-    width: 100%;
+    width: max-content;
+    min-width: 100%;
     border-collapse: collapse;
-    font-size: 12.5px;
-    min-width: 980px
+    font-size: 12.5px
 }
 .pay-table th {
     background: #f8fafc;
@@ -13811,14 +13940,15 @@ td[colspan]>.text-muted {
     font-weight: 700;
     font-size: 11.5px;
     text-align: left;
-    padding: 8px 8px;
+    padding: 8px 10px;
     border-bottom: 2px solid #e2e8f0;
     white-space: nowrap
 }
 .pay-table td {
-    padding: 7px 8px;
+    padding: 7px 10px;
     border-bottom: 1px solid #f1f5f9;
-    vertical-align: middle
+    vertical-align: middle;
+    white-space: nowrap
 }
 .pay-table tr:hover td {
     background: #f8fafc
@@ -13829,21 +13959,27 @@ td[colspan]>.text-muted {
 .pay-table .text-center {
     text-align: center
 }
+.pay-table .badge {
+    white-space: nowrap
+}
 .pay-emp-name {
     font-weight: 700;
     color: #0f172a;
     margin: 0;
-    font-size: 12.5px
+    font-size: 12.5px;
+    white-space: nowrap
 }
 .pay-emp-sub {
     font-size: 11px;
     color: #64748b;
-    margin: 1px 0 0 0
+    margin: 1px 0 0 0;
+    white-space: nowrap
 }
 .pay-cell-sub {
     display: block;
     font-size: 10.5px;
-    color: #64748b
+    color: #64748b;
+    white-space: nowrap
 }
 .pay-inline-num {
     width: 58px;
@@ -13935,23 +14071,91 @@ td[colspan]>.text-muted {
     min-width: 0
 }
 @media (max-width: 768px) {
+    .pay-shell .card {
+        padding: 14px;
+        overflow: hidden
+    }
+    .pay-shell .card-header {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px
+    }
+    .pay-shell .card-title {
+        white-space: normal;
+        overflow: visible;
+        text-overflow: unset;
+        line-height: 1.35;
+        font-size: 14.5px
+    }
+    .pay-shell .card-header > .btn {
+        width: 100%;
+        justify-content: center
+    }
+    .pay-actions-bar {
+        width: 100%;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px
+    }
+    .pay-actions-bar > .btn {
+        flex: 1 1 100%;
+        justify-content: center
+    }
     .pay-toolbar {
-        padding: 12px
+        flex-direction: column;
+        align-items: stretch;
+        padding: 12px;
+        gap: 10px
+    }
+    .pay-period-controls {
+        flex-wrap: wrap;
+        width: 100%
+    }
+    .pay-period-input {
+        flex: 1;
+        min-width: 0
     }
     .pay-tabs {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 6px
     }
     .pay-tab-btn {
-        flex: 1 1 calc(50% - 6px);
+        flex-direction: column;
+        align-items: center;
         justify-content: center;
-        padding: 8px 10px;
-        font-size: 12px
+        text-align: center;
+        gap: 4px;
+        padding: 10px 8px;
+        font-size: 11.5px;
+        line-height: 1.25;
+        min-width: 0
+    }
+    .pay-tab-btn i {
+        font-size: 18px
     }
     .pay-kpi-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr))
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px
     }
+    .pay-kpi-card--highlight {
+        grid-column: 1 / -1
+    }
+    .pay-filter-bar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px
+    }
+    .pay-search-input,
+    .pay-select-sm {
+        width: 100%;
+        min-width: 0
+    }
+    .pay-config-grid,
+    .pay-ekstra-box,
     .pay-modal-grid {
-        grid-template-columns: 1fr
+        grid-template-columns: 1fr;
+        gap: 10px
     }
     .pay-slip-toolbar {
         flex-direction: column;

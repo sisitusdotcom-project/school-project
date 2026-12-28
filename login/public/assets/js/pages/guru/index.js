@@ -4482,16 +4482,18 @@ Router.setTitle('Slip Gaji Pribadi', 'Rincian gaji dan rekap tunjangan bulanan r
 const user = Auth.userData || Auth.currentUser || {};
 const uid = (Auth.currentUser && Auth.currentUser.uid) || user.uid;
 const today = new Date();
-const [directoryData, salariesData, settings, payrollConfig, payrollProfiles, ekstraAssignments] = await Promise.all([
+const [directoryData, salariesData, settings, payrollConfig, payrollProfiles, ekstraAssignments, allUsersData] = await Promise.all([
 DB._readCollection ? DB._readCollection('personnel/directory', {}) : Promise.resolve({}),
 DB._readCollection ? DB._readCollection('finance/salaries', {}) : Promise.resolve({}),
 DB.getSettings(),
 DB.getPayrollConfig ? DB.getPayrollConfig().catch(() => ({})) : Promise.resolve({}),
 DB.getPayrollProfiles ? DB.getPayrollProfiles().catch(() => ({})) : Promise.resolve({}),
-DB.getEkstraAssignments ? DB.getEkstraAssignments().catch(() => ({})) : Promise.resolve({})
+DB.getEkstraAssignments ? DB.getEkstraAssignments().catch(() => ({})) : Promise.resolve({}),
+DB.getAllUsers ? DB.getAllUsers().catch(() => ({})) : Promise.resolve({})
 ]);
-const cutoff = reqPeriodKey && AppConfig.getPayrollCutoffRangeFromPeriodKey
-? AppConfig.getPayrollCutoffRangeFromPeriodKey(reqPeriodKey, settings?.attendanceRules)
+const targetPeriodKey = reqPeriodKey || (AppConfig.getDefaultSalaryPeriodKey ? AppConfig.getDefaultSalaryPeriodKey(today) : '');
+const cutoff = AppConfig.getPayrollCutoffRangeFromPeriodKey
+? AppConfig.getPayrollCutoffRangeFromPeriodKey(targetPeriodKey, settings?.attendanceRules)
 : AppConfig.getPayrollCutoffRange(today, settings?.attendanceRules);
 const [rangeAttData, ekstraAttRange] = await Promise.all([
 DB.getTeacherAttendanceRange(cutoff.startStr, cutoff.endStr),
@@ -4503,7 +4505,11 @@ const empProfile = dirList.find(d => d.userId === uid || (d.name && d.name.toLow
 const empId = empProfile.id || AppConfig.getGtkEmpId(uid);
 const payrollProfile = payrollProfiles[empId] || payrollProfiles[uid] || {};
 const salaryList = DB.toArray(salariesData);
-const matchedSalary = salaryList.find(s => (s.empId === empId || s.employeeId === uid || (empProfile.id && s.employeeId === empProfile.id)) && (!s.month || s.periodKey === cutoff.periodKey || s.month === cutoff.periodKey || s.month === cutoff.startStr.slice(0, 7))) || null;
+const matchedSalary = salaryList.find(s => {
+const samePerson = s.empId === empId || s.employeeId === uid || (empProfile.id && s.employeeId === empProfile.id);
+const recPeriod = s.periodKey || s.month || '';
+return samePerson && recPeriod === cutoff.periodKey;
+}) || null;
 const slipAtt = AppConfig.summarizePayrollAttendanceRange({
 startStr: cutoff.startStr,
 endStr: cutoff.endStr,
@@ -4561,6 +4567,14 @@ const incomeRowsHtml = (slip.incomeItems && slip.incomeItems.length)
 const deductionRowsHtml = (slip.deductionItems && slip.deductionItems.length)
 ? slip.deductionItems.map(it => `<tr><td>${AppConfig.escapeHtml(it.label)}</td><td class="text-right">Rp ${Number(it.amount || 0).toLocaleString('id-ID')}</td></tr>`).join('')
 : `<tr><td>${AppConfig.escapeHtml(slip.deductionLabel)}</td><td class="text-right">Rp ${slip.deductions.toLocaleString('id-ID')}</td></tr>`;
+const wakaKeu = AppConfig.getUnitLeaderProfile
+? AppConfig.getUnitLeaderProfile('WAKA_KEUANGAN', allUsersData, directoryData, settings)
+: { name: settings?.wakaKeuanganName || 'Waka Keuangan', nbm: '-', label: 'NBM', roleTitle: 'Waka Keuangan' };
+const slipSignaturesHtml = AppConfig.getOfficialSignaturesHtml ? AppConfig.getOfficialSignaturesHtml({
+left: { topLine: 'Penerima,', role: 'Pegawai Bersangkutan', name: slip.name, nbm: slip.nbm },
+right: { role: wakaKeu.roleTitle || 'Waka Keuangan', name: wakaKeu.name, nbm: wakaKeu.nbm, label: wakaKeu.label },
+dateText: `${cutoff.endDay || 28} ${cutoff.monthLabel}`
+}) : '';
 container.innerHTML = `
 <div class="salary-slip-actions pay-slip-toolbar">
 <div class="pay-period-controls">
@@ -4616,20 +4630,7 @@ ${deductionRowsHtml}
 </tr>
 </tbody>
 </table>
-<div class="salary-slip-signatures">
-<div class="salary-slip-sig-box">
-<span>Penerima,</span>
-<div class="salary-slip-sig-space"></div>
-<strong>${AppConfig.escapeHtml(slip.name)}</strong>
-<br><small class="text-muted">NBM: ${AppConfig.escapeHtml(slip.nbm)}</small>
-</div>
-<div class="salary-slip-sig-box">
-<span>Sedati, ${cutoff.endDay || 28} ${cutoff.monthLabel}<br>Waka Keuangan / Bendahara</span>
-<div class="salary-slip-sig-space"></div>
-<strong>${AppConfig.escapeHtml(settings?.wakaKeuanganName || 'Bendahara Keuangan')}</strong>
-<br><small class="text-muted">SD Muhammadiyah 1 Sedati</small>
-</div>
-</div>
+${slipSignaturesHtml}
 </div>
 `;
 const monthSel = document.getElementById('slip-period-month');

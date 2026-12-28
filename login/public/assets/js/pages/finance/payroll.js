@@ -78,8 +78,8 @@ const FinancePayrollModule = {
   },
   async _loadContext(periodKeyInput = '') {
     const settings = await DB.getSettings();
-    const defaultCutoff = AppConfig.getPayrollCutoffRange(new Date(), settings?.attendanceRules);
-    const periodKey = /^\d{4}-\d{2}$/.test(periodKeyInput) ? periodKeyInput : defaultCutoff.periodKey;
+    const defaultKey = AppConfig.getDefaultSalaryPeriodKey ? AppConfig.getDefaultSalaryPeriodKey(new Date()) : AppConfig.getPayrollCutoffRange(new Date(), settings?.attendanceRules).periodKey;
+    const periodKey = /^\d{4}-\d{2}$/.test(periodKeyInput) ? periodKeyInput : defaultKey;
     const cutoff = AppConfig.getPayrollCutoffRangeFromPeriodKey(periodKey, settings?.attendanceRules);
     const [usersMap, dirMap, payrollConfig, profilesMap, periodsMap, savedSalaries, payeesMap, ekstraAssignMap, ekskulsMap, rangeAttData, ekstraAttRange] = await Promise.all([
       DB.getAllUsers(),
@@ -870,7 +870,12 @@ const FinancePayrollModule = {
           </td>
           <td class="text-right"><strong class="pay-net-val" data-eks-total="${this._esc(l.lineId)}">${this._rp(l.totalAmount)}</strong></td>
           <td class="action-cell">
-            ${l.lineId.startsWith('MAN_') ? `<button type="button" class="btn btn-danger btn-sm" data-del-eks-line="${this._esc(l.lineId)}" title="Hapus Baris"><i class="ph ph-trash"></i></button>` : ''}
+            ${l.lineId.startsWith('MAN_')
+              ? `<button type="button" class="btn btn-danger btn-sm" data-del-eks-line="${this._esc(l.lineId)}" title="Hapus Baris Tambahan"><i class="ph ph-trash"></i></button>`
+              : `<div class="pay-actions-bar">
+                  <button type="button" class="btn btn-outline btn-sm" data-zero-eks-line="${this._esc(l.lineId)}" title="Nol-kan Honor Bulan Ini (0 Sesi)"><i class="ph ph-prohibit"></i></button>
+                  <button type="button" class="btn btn-outline btn-sm" data-reset-eks-line="${this._esc(l.lineId)}" title="Kembalikan ke Hitungan Otomatis (${l.autoSessions || 0} Sesi)"><i class="ph ph-arrow-counter-clockwise"></i></button>
+                </div>`}
           </td>
         </tr>
       `;
@@ -999,6 +1004,21 @@ const FinancePayrollModule = {
         this._paint(container, ctx);
       });
     });
+    const updateEkstraRowInputs = (line) => {
+      const tr = container.querySelector(`tr[data-eks-line="${line.lineId}"]`);
+      if (tr) {
+        const sInp = tr.querySelector('[data-eks-field="sessions"]');
+        const tInp = tr.querySelector('[data-eks-field="transportDays"]');
+        const subInp = tr.querySelector('[data-eks-field="substituteHonor"]');
+        if (sInp) sInp.value = line.sessions;
+        if (tInp) tInp.value = line.transportDays;
+        if (subInp) subInp.value = line.substituteHonor || 0;
+      }
+      const trEl = container.querySelector(`[data-eks-tr="${line.lineId}"]`);
+      if (trEl) trEl.textContent = this._rp(line.transportTotal);
+      const totEl = container.querySelector(`[data-eks-total="${line.lineId}"]`);
+      if (totEl) totEl.textContent = this._rp(line.totalAmount);
+    };
     const refreshEkstraKpis = () => {
       const intTot = this._state.ekstraRows.filter((l) => l.isInternalMain).reduce((a, b) => a + Number(b.totalAmount || 0), 0);
       const extTot = this._state.ekstraRows.filter((l) => !l.isInternalMain).reduce((a, b) => a + Number(b.totalAmount || 0), 0);
@@ -1010,6 +1030,35 @@ const FinancePayrollModule = {
       setTxt('#eks-kpi-external', this._rp(extTot));
       setTxt('#eks-kpi-total', this._rp(intTot + extTot));
     };
+    container.querySelectorAll('[data-zero-eks-line]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const line = this._state.ekstraRows.find((x) => x.lineId === btn.dataset.zeroEksLine);
+        if (!line) return;
+        line.sessions = 0;
+        line.transportDays = 0;
+        line.substituteHonor = 0;
+        line.honorTotal = 0;
+        line.transportTotal = 0;
+        line.totalAmount = 0;
+        updateEkstraRowInputs(line);
+        refreshEkstraKpis();
+      });
+    });
+    container.querySelectorAll('[data-reset-eks-line]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const line = this._state.ekstraRows.find((x) => x.lineId === btn.dataset.resetEksLine);
+        if (!line) return;
+        const autoSess = Number(line.autoSessions || 0);
+        const asg = line.assignmentId ? (ctx.ekstraAssignMap[line.assignmentId] || {}) : {};
+        line.sessions = autoSess > 0 ? autoSess : Number(asg.defaultSessions || (line.lineId.startsWith('SUB_') ? 1 : 0));
+        line.transportDays = (asg.transportEligible || line.transportEligible) ? line.sessions : 0;
+        line.honorTotal = line.sessions * Number(line.ratePerSession || 0);
+        line.transportTotal = line.transportDays * Number(line.transportRate || ctx.payrollConfig.rates.ekskulTransportRate || 0);
+        line.totalAmount = line.honorTotal + line.transportTotal + Number(line.substituteHonor || 0);
+        updateEkstraRowInputs(line);
+        refreshEkstraKpis();
+      });
+    });
     container.querySelectorAll('[data-eks-field]').forEach((inp) => {
       inp.addEventListener('input', () => {
         const line = this._state.ekstraRows.find((x) => x.lineId === inp.dataset.lineId);
@@ -1087,8 +1136,8 @@ const FinancePayrollModule = {
             <p class="pay-emp-sub">${this._esc(d.structuralAmanah || d.position || '-')} · ${this._esc(grp.toUpperCase())}</p>
           </td>
           <td class="text-center">${this._esc(p.golongan || d.golongan || '-')}</td>
-          <td class="text-right">${this._rp(p.functionalSalary ?? d.functionalSalary ?? 0)}</td>
-          <td class="text-right">${this._rp(p.structuralSalary ?? d.structuralSalary ?? 0)}</td>
+          <td class="text-right">${this._rp(p.functionalSalary ?? 0)}</td>
+          <td class="text-right">${this._rp(p.structuralSalary ?? 0)}</td>
           <td class="text-center">${p.maxTeachingLoad || 0} / ${p.actualTeachingLoad || 0}</td>
           <td class="text-right">${this._rp(fam)}</td>
           <td class="text-right">${this._rp(p.bpjsDeduction || 0)}</td>
@@ -1376,7 +1425,7 @@ const FinancePayrollModule = {
                 </div>
                 <div class="form-group">
                   <label>Gaji Fungsional (Rp)</label>
-                  <input type="number" min="0" id="prof-functionalSalary" value="${Number(prof.functionalSalary ?? emp.functionalSalary ?? 0)}">
+                  <input type="number" min="0" id="prof-functionalSalary" value="${Number(prof.functionalSalary ?? 0)}">
                 </div>
                 <div class="form-group">
                   <label>Bantuan Preset Struktural</label>
@@ -1387,7 +1436,7 @@ const FinancePayrollModule = {
                 </div>
                 <div class="form-group">
                   <label>Gaji Struktural / Tugas (Rp)</label>
-                  <input type="number" min="0" id="prof-structuralSalary" value="${Number(prof.structuralSalary ?? emp.structuralSalary ?? 0)}">
+                  <input type="number" min="0" id="prof-structuralSalary" value="${Number(prof.structuralSalary ?? 0)}">
                 </div>
                 <div class="form-group">
                   <label>Beban Maksimal Mengajar (JP)</label>
@@ -1790,6 +1839,11 @@ const FinancePayrollModule = {
                 <thead><tr><th>Rincian Potongan</th><th class="text-right">Nominal (Rp)</th></tr></thead>
                 <tbody>${dedHtml}<tr class="salary-slip-total-row"><td><strong>TOTAL GAJI BERSIH (TAKE HOME PAY)</strong></td><td class="text-right"><strong>${this._rp(slip.netSalary)}</strong></td></tr></tbody>
               </table>
+              ${AppConfig.getOfficialSignaturesHtml({
+                left: { topLine: 'Penerima,', role: 'Pegawai Bersangkutan', name: slip.name, nbm: slip.nbm },
+                right: { role: 'Waka Keuangan', ...(AppConfig.getUnitLeaderProfile('WAKA_KEUANGAN', ctx.usersMap, ctx.dirMap, ctx.settings)) },
+                dateText: `${ctx.cutoff.endDay || 28} ${ctx.cutoff.monthLabel}`
+              })}
             </div>
           </div>
           <div class="modal-footer">
@@ -1868,17 +1922,20 @@ const FinancePayrollModule = {
     XLSX.writeFile(wb, `Rekap_Gaji_Musada_${ctx.periodKey}.xlsx`);
   },
   _printDocument(title, bodyHtml, ctx) {
-    const win = window.open('', '_blank');
-    if (!win) {
-      alert('Izinkan pop-up browser untuk mencetak rekap penggajian.');
-      return;
-    }
     const kepsek = AppConfig.getHeadmasterProfile(ctx.settings, ctx.usersMap, ctx.dirMap);
-    const wakaKeu = ctx.settings?.wakaKeuanganName || 'Waka Keuangan';
-    win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${this._esc(title)}</title><style>body{font-family:Arial,sans-serif;font-size:11px;color:#111;margin:20px}h2{margin:0 0 4px 0;font-size:15px}p{margin:0 0 12px 0;color:#444}table{width:100%;border-collapse:collapse;margin-bottom:16px}th,td{border:1px solid #cbd5e1;padding:5px 6px}th{background:#f1f5f9;text-align:left}.r{text-align:right}.c{text-align:center}.tot{font-weight:bold;background:#f8fafc}.sig{display:flex;justify-content:space-between;margin-top:24px;text-align:center}.sig div{width:220px}.sp{height:55px}</style></head><body><h2>${this._esc(title)}</h2><p>Periode Cutoff: ${this._esc(ctx.cutoff.monthLabel)} (${this._esc(ctx.cutoff.cutoffLabel)})</p>${bodyHtml}<div class="sig"><div><span>Mengetahui,<br>Kepala Sekolah</span><div class="sp"></div><strong>${this._esc(kepsek.name)}</strong><br><small>NBM: ${this._esc(kepsek.nbm)}</small></div><div><span>Sedati, ${this._esc(AppConfig.formatReportDateId ? AppConfig.formatReportDateId(new Date()) : ctx.cutoff.endStr)}<br>Waka Keuangan</span><div class="sp"></div><strong>${this._esc(wakaKeu)}</strong></div></div></body></html>`);
-    win.document.close();
-    win.focus();
-    win.print();
+    const wakaKeu = AppConfig.getUnitLeaderProfile('WAKA_KEUANGAN', ctx.usersMap, ctx.dirMap, ctx.settings);
+    const sigHtml = AppConfig.getOfficialSignaturesHtml({
+      left: { role: 'Kepala Sekolah', name: kepsek.name, nbm: kepsek.nbm, label: kepsek.label },
+      right: { role: wakaKeu.roleTitle || 'Waka Keuangan', name: wakaKeu.name, nbm: wakaKeu.nbm, label: wakaKeu.label },
+      dateText: AppConfig.formatDateLongId(new Date())
+    });
+    const tableBody = String(bodyHtml || '').replace(/<table>/g, '<table class="official-print-table">');
+    AppConfig.openOfficialPrintWindow({
+      title,
+      subtitle: `Periode Cutoff: ${ctx.cutoff.monthLabel} (${ctx.cutoff.cutoffLabel})`,
+      bodyHtml: tableBody,
+      signaturesHtml: sigHtml
+    });
   },
   _printRecap(ctx) {
     const rows = Object.values(this._state.draftRows);

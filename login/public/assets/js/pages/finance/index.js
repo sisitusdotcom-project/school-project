@@ -38,10 +38,9 @@ const FinancePages = {
     const kepsekProfile = AppConfig.getHeadmasterProfile
       ? AppConfig.getHeadmasterProfile(settings, allUsersData, dirData)
       : { name: AppConfig.SCHOOL_PROFILE?.headmaster || 'Kepala Sekolah', nbm: AppConfig.SCHOOL_PROFILE?.headmasterNbm || '-', label: 'NBM' };
-    const kepsekName = kepsekProfile.name;
-    const kepsekNBM = kepsekProfile.nbm;
-    const kepsekIdLabel = kepsekProfile.label || 'NBM';
-    const wakaKeuanganName = settings?.wakaKeuanganName || 'Ainaini Ratna Noeri, M.Pd.';
+    const wakaKeuProfile = AppConfig.getUnitLeaderProfile
+      ? AppConfig.getUnitLeaderProfile('WAKA_KEUANGAN', allUsersData, dirData, settings)
+      : { name: settings?.wakaKeuanganName || 'Waka Keuangan', nbm: '-', label: 'NBM', roleTitle: 'Waka Keuangan' };
     let activeTab = 'summary';
     let selectedMonth = currentMonth;
     const money = (val) => 'Rp ' + Number(val || 0).toLocaleString('id-ID');
@@ -648,24 +647,12 @@ const FinancePages = {
         </div>
       `;
     };
-    const renderSignatures = () => `
-      <div class="salary-slip-signatures fin-print-signatures">
-        <div class="salary-slip-sig-box fin-print-sig-box">
-          <span>Mengetahui,</span><br>
-          <strong>Kepala Sekolah</strong>
-          <div class="salary-slip-sig-space fin-print-sig-space"></div>
-          <strong>${esc(kepsekName)}</strong><br>
-          <small class="text-muted">${esc(kepsekIdLabel)}: ${esc(kepsekNBM)}</small>
-        </div>
-        <div class="salary-slip-sig-box fin-print-sig-box">
-          <span>Sedati, ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</span><br>
-          <strong>Waka Keuangan</strong>
-          <div class="salary-slip-sig-space fin-print-sig-space"></div>
-          <strong>${esc(wakaKeuanganName)}</strong><br>
-          <small class="text-muted">SD Muhammadiyah 1 Sedati</small>
-        </div>
-      </div>
-    `;
+    const renderSignatures = () => (AppConfig.getOfficialSignaturesHtml ? AppConfig.getOfficialSignaturesHtml({
+      left: { role: 'Kepala Sekolah', name: kepsekProfile.name, nbm: kepsekProfile.nbm, label: kepsekProfile.label || 'NBM' },
+      right: { role: wakaKeuProfile.roleTitle || 'Waka Keuangan', name: wakaKeuProfile.name, nbm: wakaKeuProfile.nbm, label: wakaKeuProfile.label || 'NBM' },
+      dateText: AppConfig.formatDateLongId ? AppConfig.formatDateLongId(today) : today.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }),
+      customClass: 'fin-print-signatures'
+    }) : '');
     const renderModals = () => {
       const rkasOpts = rkasList.map(r => `<option value="${r.id}">[${esc(r.code || '-')}] ${esc(r.component)}</option>`).join('');
       return `

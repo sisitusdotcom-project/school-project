@@ -376,8 +376,6 @@
         t('position', 'Posisi / Tugas Mengajar', { required: true }),
         sel('employmentStatus', 'Status Kepegawaian', ['GTP', 'GTTP', 'GTY', 'GTT', 'PNS', 'PTY', 'Honorer', 'Tendik', 'Magang'], { required: true }),
         t('golongan', 'Golongan Kepegawaian (III/c, III/b, Magang, dll.)'),
-        num('functionalSalary', 'Gaji Fungsional (Rp)', { default: 0 }),
-        num('structuralSalary', 'Gaji Struktural (Rp)', { default: 0 }),
         t('birthPlace', 'Tempat Lahir'),
         date('birthDate', 'Tanggal Lahir'),
         t('phone', 'No. HP / WA'),

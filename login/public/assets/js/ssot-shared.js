@@ -462,6 +462,48 @@
       defaultCp
     };
   }
+  const SUBJECT_CATEGORIES = Object.freeze({
+    agama: Object.freeze({ key: 'agama', label: 'Agama', reportGroup: 'Agama', badgeClass: 'badge-success', order: 1 }),
+    standar: Object.freeze({ key: 'standar', label: 'Umum', reportGroup: 'Umum', badgeClass: 'badge-primary', order: 2 }),
+    lokal: Object.freeze({ key: 'lokal', label: 'Muatan Lokal', reportGroup: 'Muatan Lokal', badgeClass: 'badge-warning', order: 3 }),
+    kekhasan: Object.freeze({ key: 'kekhasan', label: 'Kekhasan', reportGroup: 'Kekhasan', badgeClass: 'badge-danger', order: 4 })
+  });
+  function normalizeSubjectCategory(rawCategory = '') {
+    const clean = String(rawCategory || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+    if (clean === 'agama') return 'agama';
+    if (clean === 'lokal' || clean === 'muatan_lokal' || clean === 'mulok') return 'lokal';
+    if (clean === 'kekhasan') return 'kekhasan';
+    return 'standar';
+  }
+  function getSubjectCategoryMeta(rawCategory = '') {
+    return SUBJECT_CATEGORIES[normalizeSubjectCategory(rawCategory)] || SUBJECT_CATEGORIES.standar;
+  }
+  function normalizeSubjectCode(rawCode = '') {
+    return String(rawCode || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+  }
+  function resolveSubjectCode(subjectOrName = '') {
+    if (subjectOrName && typeof subjectOrName === 'object') {
+      const explicitCode = normalizeSubjectCode(subjectOrName.code);
+      if (explicitCode) return explicitCode;
+    }
+    const rawName = (subjectOrName && typeof subjectOrName === 'object') ? (subjectOrName.name || subjectOrName.id || '') : String(subjectOrName || '');
+    const clean = String(rawName || '').trim();
+    if (!clean) return 'MPL';
+    const parenMatch = clean.match(/\(([A-Za-z0-9]{2,6})\)/);
+    if (parenMatch && parenMatch[1] === parenMatch[1].toUpperCase()) {
+      return normalizeSubjectCode(parenMatch[1]);
+    }
+    const stopWords = new Set(['dan', 'atau', 'di', 'ke', 'dari', 'pada', 'the', 'of', 'for', 'and', 'with']);
+    const words = clean.replace(/[()\/&'’.,-]+/g, ' ').trim().split(/\s+/).filter(Boolean).filter((w) => !stopWords.has(w.toLowerCase()));
+    if (!words.length) return normalizeSubjectCode(clean).slice(0, 5) || 'MPL';
+    if (words.length === 1) return normalizeSubjectCode(words[0]).slice(0, 5) || 'MPL';
+    if (words.length === 2) {
+      const c1 = normalizeSubjectCode(words[0]).slice(0, 2);
+      const c2 = normalizeSubjectCode(words[1]).slice(0, 3);
+      return (c1 + c2).slice(0, 5);
+    }
+    return words.map((w) => normalizeSubjectCode(w)[0] || '').join('').slice(0, 5) || 'MPL';
+  }
   function resolveRaporSubjects(allSubjects = {}, classObj = {}, classGrades = {}, options = {}) {
     const list = Array.isArray(allSubjects)
       ? allSubjects
@@ -648,8 +690,8 @@
     const isEkskulOnly = salaryGroup === 'ekskul';
     const golongan = String(profile.golongan || employee.golongan || '').trim();
     const structuralRoleLabel = String(profile.structuralRoleLabel || employee.structuralAmanah || employee.position || user?.jabatan || '').trim();
-    const functionalSalary = Math.max(0, Number(mi.functionalSalary !== undefined && mi.functionalSalary !== '' ? mi.functionalSalary : (profile.functionalSalary !== undefined ? profile.functionalSalary : (employee.functionalSalary || 0))));
-    const structuralSalary = Math.max(0, Number(mi.structuralSalary !== undefined && mi.structuralSalary !== '' ? mi.structuralSalary : (profile.structuralSalary !== undefined ? profile.structuralSalary : (employee.structuralSalary || 0))));
+    const functionalSalary = Math.max(0, Number(mi.functionalSalary !== undefined && mi.functionalSalary !== '' ? mi.functionalSalary : (profile.functionalSalary ?? 0)));
+    const structuralSalary = Math.max(0, Number(mi.structuralSalary !== undefined && mi.structuralSalary !== '' ? mi.structuralSalary : (profile.structuralSalary ?? 0)));
     const maxTeachingLoad = Math.max(0, Number(mi.maxTeachingLoad !== undefined && mi.maxTeachingLoad !== '' ? mi.maxTeachingLoad : (profile.maxTeachingLoad || 0)));
     const actualTeachingLoad = Math.max(0, Number(mi.actualTeachingLoad !== undefined && mi.actualTeachingLoad !== '' ? mi.actualTeachingLoad : (profile.actualTeachingLoad || 0)));
     const excessHours = (maxTeachingLoad > 0 && actualTeachingLoad > maxTeachingLoad) ? (actualTeachingLoad - maxTeachingLoad) : 0;
@@ -826,6 +868,11 @@
     getSemesterDateRange,
     getAcademicScorePredicate,
     calculateGradeSummary,
+    SUBJECT_CATEGORIES,
+    normalizeSubjectCategory,
+    getSubjectCategoryMeta,
+    normalizeSubjectCode,
+    resolveSubjectCode,
     resolveRaporSubjects,
     normalizeNis,
     getStudentUid,

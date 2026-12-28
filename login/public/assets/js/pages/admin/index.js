@@ -708,18 +708,6 @@ document.getElementById('modal-cls').classList.add('active');
 });
 let activeClass = null;
 let editingSubjectTeachers = {};
-const categoryBadge = {
-'agama': 'badge-success',
-'standar': 'badge-primary',
-'lokal': 'badge-warning',
-'kekhasan': 'badge-danger'
-};
-const categoryLabel = {
-'agama': 'Agama',
-'standar': 'Umum',
-'lokal': 'Muatan Lokal',
-'kekhasan': 'Kekhasan'
-};
 const updateMapelAddDropdown = () => {
 const addSelect = document.getElementById('mapel-select-add');
 if (!addSelect) return;
@@ -731,7 +719,7 @@ addSelect.disabled = true;
 } else {
 addSelect.disabled = false;
 addSelect.innerHTML = '<option value="">Pilih Mata Pelajaran</option>' +
-availableToAdd.map(s => `<option value="${s.id}">[${categoryLabel[s.category] || s.category}] ${AppConfig.escapeHtml(s.name)}</option>`).join('');
+availableToAdd.map(s => `<option value="${s.id}">[${AppConfig.getSubjectCategoryMeta(s.category).label}] ${AppConfig.escapeHtml(s.name)} (${AppConfig.escapeHtml(AppConfig.resolveSubjectCode(s))})</option>`).join('');
 }
 };
 const renderMapelList = () => {
@@ -750,15 +738,19 @@ const meta = subArr.find(s => s.id === sid) || { id: sid, name: sid, category: '
 return {
 id: sid,
 name: meta.name || sid,
+code: AppConfig.resolveSubjectCode(meta),
 category: meta.category || 'standar',
 order: meta.order !== undefined ? meta.order : 99,
 teacherId: editingSubjectTeachers[sid] || ''
 };
 }).sort((a, b) => (a.order || 0) - (b.order || 0) || a.name.localeCompare(b.name));
-containerEl.innerHTML = activeSubjects.map(sub => `
+containerEl.innerHTML = activeSubjects.map(sub => {
+const catMeta = AppConfig.getSubjectCategoryMeta(sub.category);
+return `
 <div class="rombel-subject-item" data-item-sub="${sub.id}">
 <div class="rombel-subject-info">
-<span class="badge ${categoryBadge[sub.category] || 'badge-primary'}">${categoryLabel[sub.category] || sub.category}</span>
+<span class="badge ${catMeta.badgeClass}">${AppConfig.escapeHtml(catMeta.label)}</span>
+<span class="badge badge-neutral sub-code-badge">${AppConfig.escapeHtml(sub.code)}</span>
 <strong>${AppConfig.escapeHtml(sub.name)}</strong>
 </div>
 <div class="rombel-subject-controls">
@@ -773,7 +765,8 @@ ${isKurikulum ? `
 ` : ''}
 </div>
 </div>
-`).join('');
+`;
+}).join('');
 containerEl.querySelectorAll('.mapel-select-input').forEach(sel => {
 sel.onchange = (e) => {
 const sid = e.target.dataset.subId;
@@ -1167,24 +1160,17 @@ Router.setTitle('Pemetaan Mapel & Guru', 'Kelola struktur mata pelajaran kurikul
 const [subjects, classes, users] = await Promise.all([DB.getSubjects(), DB.getClasses(), DB.getAllUsers()]);
 const subArr = DB.toArray(subjects).sort((a, b) => (a.order || 0) - (b.order || 0));
 const classArr = DB.toArray(classes);
-const categoryLabel = {
-'agama': 'Agama',
-'standar': 'Umum',
-'lokal': 'Muatan Lokal',
-'kekhasan': 'Kekhasan'
-};
-const categoryBadge = {
-'agama': 'badge-success',
-'standar': 'badge-primary',
-'lokal': 'badge-warning',
-'kekhasan': 'badge-danger'
-};
 const renderTable = () => {
 const q = (document.getElementById('search-sub')?.value || '').toLowerCase();
-const filtered = subArr.filter(s => (s.name || '').toLowerCase().includes(q));
+const filtered = subArr.filter(s => {
+const subCode = AppConfig.resolveSubjectCode(s).toLowerCase();
+return (s.name || '').toLowerCase().includes(q) || subCode.includes(q);
+});
 const rows = filtered.length ? filtered.map(s => {
 const assignedTeachers = [...new Set(classArr.map(c => c.subjectTeachers && c.subjectTeachers[s.id]).filter(Boolean))];
 const assignedClassesCount = classArr.filter(c => c.subjectTeachers && c.subjectTeachers[s.id]).length;
+const catMeta = AppConfig.getSubjectCategoryMeta(s.category);
+const subCode = AppConfig.resolveSubjectCode(s);
 let mappingInfo = '<span class="text-muted">Mengikuti Wali Kelas</span>';
 if (s.id === 'SUB_BTQ' || assignedTeachers.includes('TIM_UMMI')) {
 mappingInfo = '<strong>16 Rombel</strong> <small class="text-muted">(14 Guru Ummi Terpetakan per Rombel &amp; Level)</small>';
@@ -1195,8 +1181,9 @@ mappingInfo = `<strong>${assignedClassesCount} Rombel</strong> <small class="tex
 return `
 <tr>
 <td>${s.order || '-'}</td>
+<td><span class="badge badge-neutral sub-code-badge">${AppConfig.escapeHtml(subCode)}</span></td>
 <td><strong>${AppConfig.escapeHtml(s.name)}</strong></td>
-<td><span class="badge ${categoryBadge[s.category] || 'badge-primary'}">${categoryLabel[s.category] || s.category}</span></td>
+<td><span class="badge ${catMeta.badgeClass}">${AppConfig.escapeHtml(catMeta.label)}</span></td>
 <td>${mappingInfo}</td>
 <td class="action-cell">
 <button class="btn btn-outline btn-sm" data-edit-sub="${s.id}"><i class="ph ph-pencil-simple"></i></button>
@@ -1204,7 +1191,7 @@ return `
 </td>
 </tr>
 `;
-}).join('') : '<tr><td colspan="5" class="text-center text-muted">Belum ada mata pelajaran.</td></tr>';
+}).join('') : '<tr><td colspan="6" class="text-center text-muted">Belum ada mata pelajaran.</td></tr>';
 const tbody = container.querySelector('#tbody-subjects');
 if (tbody) tbody.innerHTML = rows;
 container.querySelectorAll('[data-edit-sub]').forEach(btn => {
@@ -1243,7 +1230,7 @@ container.innerHTML = `
 </div>
 <div class="card">
 <div class="table-responsive">
-<table class="table"><thead><tr><th class="table-col-sm">No</th><th>Nama Mata Pelajaran</th><th>Kategori</th><th>Guru Pengampu Terpetakan</th><th class="table-col-md">Aksi</th></tr></thead>
+<table class="table"><thead><tr><th class="table-col-sm">No</th><th>Kode</th><th>Nama Mata Pelajaran</th><th>Kategori</th><th>Guru Pengampu Terpetakan</th><th class="table-col-md">Aksi</th></tr></thead>
 <tbody id="tbody-subjects"></tbody></table>
 </div>
 </div>
@@ -1252,6 +1239,18 @@ ${AdminPages._subjectModal()}
 renderTable();
 document.getElementById('search-sub').addEventListener('input', renderTable);
 document.getElementById('btn-add-sub').onclick = () => AdminPages._openSubjectModal(null, subArr.length + 1);
+const subNameInput = document.getElementById('sub-name');
+const subCodeInput = document.getElementById('sub-code');
+if (subCodeInput && subNameInput) {
+subCodeInput.addEventListener('input', () => {
+subCodeInput.dataset.manual = subCodeInput.value.trim() ? '1' : '';
+});
+subNameInput.addEventListener('input', () => {
+if (!subCodeInput.dataset.manual && !document.getElementById('sub-id').value) {
+subCodeInput.value = AppConfig.resolveSubjectCode({ name: subNameInput.value });
+}
+});
+}
 document.getElementById('form-sub').onsubmit = async (e) => {
 e.preventDefault();
 const submitBtn = e.target.querySelector('button[type="submit"]') || e.target.querySelector('.btn-primary');
@@ -1267,9 +1266,13 @@ if (!nameVal) {
 alert('Nama mata pelajaran wajib diisi.');
 return;
 }
+const rawCode = document.getElementById('sub-code')?.value || '';
+const codeVal = AppConfig.normalizeSubjectCode(rawCode) || AppConfig.resolveSubjectCode({ name: nameVal });
+const categoryVal = AppConfig.normalizeSubjectCategory(document.getElementById('sub-category').value);
 await DB.saveSubject(id, {
 name: nameVal,
-category: document.getElementById('sub-category').value,
+code: codeVal,
+category: categoryVal,
 order: parseInt(document.getElementById('sub-order').value) || 1
 });
 App.closeModal('modal-sub');
@@ -1286,6 +1289,10 @@ submitBtn.innerHTML = originalHtml;
 };
 },
 _subjectModal() {
+const catOptions = Object.values(AppConfig.SUBJECT_CATEGORIES || {})
+.sort((a, b) => (a.order || 0) - (b.order || 0))
+.map(c => `<option value="${c.key}">${AppConfig.escapeHtml(c.label)}</option>`)
+.join('');
 return `
 <div class="modal-overlay" id="modal-sub">
 <div class="modal">
@@ -1299,15 +1306,16 @@ return `
 <div class="form-group">
 <label>Kategori</label>
 <select id="sub-category" required>
-<option value="standar">Umum</option>
-<option value="agama">Agama</option>
-<option value="lokal">Muatan Lokal</option>
-<option value="kekhasan">Kekhasan</option>
+${catOptions || '<option value="standar">Umum</option><option value="agama">Agama</option><option value="lokal">Muatan Lokal</option><option value="kekhasan">Kekhasan</option>'}
 </select>
 </div>
 <div class="form-group">
 <label>Nama Mata Pelajaran</label>
 <input type="text" id="sub-name" required placeholder="Contoh: Matematika">
+</div>
+<div class="form-group">
+<label>Kode / Singkatan Leger (Maks 6 Huruf)</label>
+<input type="text" id="sub-code" maxlength="6" placeholder="Contoh: MTK (otomatis jika dikosongkan)">
 </div>
 <div class="form-group">
 <label>Urutan (Opsional)</label>
@@ -1325,8 +1333,14 @@ return `
 _openSubjectModal(existing = null, nextOrder = 1) {
 document.getElementById('sub-modal-title').innerText = existing ? 'Edit mata pelajaran' : 'Tambah mata pelajaran';
 document.getElementById('sub-id').value = existing ? existing.id : '';
-document.getElementById('sub-category').value = existing ? existing.category : 'standar';
+document.getElementById('sub-category').value = existing ? AppConfig.normalizeSubjectCategory(existing.category) : 'standar';
 document.getElementById('sub-name').value = existing ? existing.name : '';
+const codeInput = document.getElementById('sub-code');
+if (codeInput) {
+const existingCode = existing ? AppConfig.resolveSubjectCode(existing) : '';
+codeInput.value = existingCode;
+codeInput.dataset.manual = (existing && existing.code) ? '1' : '';
+}
 document.getElementById('sub-order').value = existing ? existing.order : nextOrder;
 document.getElementById('modal-sub').classList.add('active');
 },
@@ -1647,13 +1661,16 @@ const match = dirMap[u.id] || dirMap[cleanName];
 return (match && match.position) || u.position || (AppConfig.isPureGuruUmmi(u) ? 'Guru Ummi' : (u.role === 'tendik' ? 'Tenaga Kependidikan' : 'Guru'));
 };
 const calcCutoff = (refD) => AppConfig.getPayrollCutoffRange(refD, settings.attendanceRules);
+const defaultPeriodKey = AppConfig.getDefaultSalaryPeriodKey ? AppConfig.getDefaultSalaryPeriodKey(today) : '';
 const cutoffCfg = AppConfig.getPayrollCutoffConfig ? AppConfig.getPayrollCutoffConfig(settings.attendanceRules) : { startDay: 29, endDay: 28 };
 const hashQueryStr = window.location.hash.split('?')[1] || '';
 const hashParams = new URLSearchParams(hashQueryStr);
 const reqTab = hashParams.get('tab');
 const reqDate = hashParams.get('date');
 let activeTab = reqTab === 'daily' ? 'daily' : 'payroll';
-let currentCutoff = calcCutoff(today);
+let currentCutoff = (defaultPeriodKey && AppConfig.getPayrollCutoffRangeFromPeriodKey)
+? AppConfig.getPayrollCutoffRangeFromPeriodKey(defaultPeriodKey, settings.attendanceRules)
+: calcCutoff(today);
 let selectedDailyDate = (reqDate && /^\d{4}-\d{2}-\d{2}$/.test(reqDate)) ? reqDate : defaultDate;
 const renderContent = async () => {
 const [dailyAttData, rangeAttData] = await Promise.all([
@@ -1892,7 +1909,50 @@ URL.revokeObjectURL(url);
 }
 const btnPrint = document.getElementById('btn-print-recap');
 if (btnPrint) {
-btnPrint.onclick = () => window.print();
+btnPrint.onclick = () => {
+const kepsek = AppConfig.getHeadmasterProfile(settings, allUsers, directoryData);
+const wakaPers = AppConfig.getUnitLeaderProfile('WAKA_HUMAS_PERSONALIA', allUsers, directoryData, settings);
+const sigHtml = AppConfig.getOfficialSignaturesHtml({
+left: { role: 'Kepala Sekolah', name: kepsek.name, nbm: kepsek.nbm, label: kepsek.label },
+right: { role: 'Waka Humas & Personalia', name: wakaPers.name, nbm: wakaPers.nbm, label: wakaPers.label },
+dateText: AppConfig.formatDateLongId(new Date())
+});
+if (activeTab === 'daily') {
+const dailyTrs = teacherArr.map((g, i) => {
+const att = dailyAttData[g.id] || {};
+const isUmmi = AppConfig.isPureGuruUmmi(g);
+const sched = AppConfig.getAttendanceSchedule ? AppConfig.getAttendanceSchedule(settings.attendanceRules, isUmmi, selectedDailyDate, att) : null;
+const isOfficialDuty = att.status === 'official_duty' || att.leave_type === 'dinas';
+const status = att.time_in ? (att.time_out ? 'Selesai' : 'Datang') : (isOfficialDuty ? 'Tugas Dinas' : (att.status || (sched && sched.isOff ? 'Libur' : 'Belum hadir')));
+let ket = '-';
+if (att.time_in && sched) {
+const isLate = AppConfig.isAttendanceLate ? AppConfig.isAttendanceLate(att.time_in, sched, att) : false;
+if (att.appeal_status === 'approved') ket = 'Tepat Waktu (Dispensasi)';
+else if (att.appeal_status === 'rejected') ket = 'Terlambat (Banding Ditolak)';
+else ket = isLate ? 'Terlambat' : 'Tepat Waktu';
+}
+return `<tr><td class="c">${i + 1}</td><td>${AppConfig.escapeHtml(g.name)}</td><td>${AppConfig.escapeHtml(getEmployeeNbm(g))}</td><td>${AppConfig.escapeHtml(getEmployeePos(g))}</td><td class="c">${AppConfig.escapeHtml(status)}</td><td class="c">${AppConfig.escapeHtml(att.time_in || '-')}</td><td class="c">${AppConfig.escapeHtml(att.time_out || '-')}</td><td>${AppConfig.escapeHtml(ket)}</td></tr>`;
+}).join('');
+const bodyHtml = `<table class="official-print-table"><thead><tr><th class="c">No</th><th>Nama Pegawai</th><th>NBM / NUPTK</th><th>Jabatan</th><th class="c">Status</th><th class="c">Datang</th><th class="c">Pulang</th><th>Keterangan</th></tr></thead><tbody>${dailyTrs}</tbody></table>`;
+AppConfig.openOfficialPrintWindow({
+title: 'LAPORAN PRESENSI HARIAN GTK — SD MUHAMMADIYAH 1 SEDATI',
+subtitle: `Tanggal: ${AppConfig.formatDateLongId(selectedDailyDate)} · Total Pegawai: ${teacherArr.length} GTK`,
+bodyHtml,
+signaturesHtml: sigHtml
+});
+return;
+}
+const recapTrs = recapRows.map((r) => `<tr><td class="c">${r.idx}</td><td>${AppConfig.escapeHtml(r.name)}</td><td>${AppConfig.escapeHtml(r.nbm)}</td><td>${AppConfig.escapeHtml(r.position)}</td><td class="c">${r.workDays}</td><td class="c">${r.onTime}</td><td class="c">${r.late}</td><td class="c"><strong>${r.totalHadir}</strong></td><td class="c"><strong>${r.pct}%</strong></td></tr>`).join('');
+const bodyHtml = `<table class="official-print-table"><thead><tr><th class="c">No</th><th>Nama Pegawai</th><th>NBM / NUPTK</th><th>Jabatan</th><th class="c">Hari Kerja</th><th class="c">Tepat Waktu</th><th class="c">Terlambat</th><th class="c">Total Hadir</th><th class="c">% Disiplin</th></tr></thead><tbody>${recapTrs}</tbody></table>`;
+const periodStartTxt = AppConfig.formatDateLongId(currentCutoff.startStr) || currentCutoff.startStr;
+const periodEndTxt = AppConfig.formatDateLongId(currentCutoff.endStr) || currentCutoff.endStr;
+AppConfig.openOfficialPrintWindow({
+title: 'REKAPITULASI PRESENSI BAHAN PENGGAJIAN GTK — SD MUHAMMADIYAH 1 SEDATI',
+subtitle: `Periode Cutoff: ${periodStartTxt} s/d ${periodEndTxt} · Hari Kerja Efektif: ${workDaysDisplay} · Rata-rata Disiplin: ${avgPct}%`,
+bodyHtml,
+signaturesHtml: sigHtml
+});
+};
 }
 container.querySelectorAll('.btn-appeal-action').forEach(btn => {
 btn.onclick = async () => {
