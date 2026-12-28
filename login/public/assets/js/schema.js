@@ -28,7 +28,13 @@
         payments: 'finance/payments',
         studentBills: 'finance/student_bills',
         rkas: 'finance/rkas',
-        ledger: 'finance/ledger'
+        ledger: 'finance/ledger',
+        salaries: 'finance/salaries',
+        payrollConfig: 'finance/payroll_config',
+        payrollProfiles: 'finance/payroll_profiles',
+        payrollPeriods: 'finance/payroll_periods',
+        externalPayees: 'finance/external_payees',
+        ekstraAssignments: 'finance/ekstra_assignments'
       }
     },
     curriculum: {

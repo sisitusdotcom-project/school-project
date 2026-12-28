@@ -149,7 +149,7 @@ const App = {
       if (path === '#/personnel' || path.startsWith('#/personnel/') || path.startsWith('#/humas/')) return true;
     }
     if (role === AppConfig.ROLES.FINANCE || assignments.includes('WAKA_KEUANGAN') || assignments.includes('STAF_KEUANGAN')) {
-      if (path === '#/finance' || path.startsWith('#/finance/')) return true;
+      if (path === '#/finance' || path.startsWith('#/finance/') || path === '#/admin/attendance') return true;
     }
     if (role === AppConfig.ROLES.FACILITIES || assignments.includes('WAKA_SARPRAS') || assignments.includes('STAF_SARPRAS')) {
       if (path === '#/facilities' || path.startsWith('#/facilities/') || path.startsWith('#/sarpras/')) return true;
@@ -445,6 +445,7 @@ const App = {
           '#/ortu/dashboard': typeof OrtuPages !== 'undefined' ? OrtuPages.renderDashboard : null,
           '#/parent/report-card': typeof OrtuPages !== 'undefined' ? OrtuPages.renderReportCard : null,
           '#/finance': typeof FinancePages !== 'undefined' ? FinancePages.renderDashboard : null,
+          '#/finance/salaries': typeof FinancePayrollModule !== 'undefined' ? (c) => FinancePayrollModule.render(c) : null,
           '#/curriculum': typeof CurriculumPages !== 'undefined' ? CurriculumPages.renderDashboard : null,
           '#/curriculum/cocurricular': typeof CurriculumPages !== 'undefined' ? CurriculumPages.renderCocurricular : null,
           '#/curriculum/schedules': (c, p) => window.ScheduleManager?.render ? window.ScheduleManager.render(c, p || {}) : null,

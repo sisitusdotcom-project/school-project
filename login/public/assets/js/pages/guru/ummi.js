@@ -212,8 +212,23 @@ const UMMIPages = {
     const classArr = DB.toArray(ummiClasses);
     const levelRecommendations = [...new Set([...UMMI_LEVELS, ...classArr.map(c => String(c.level || '').trim()).filter(Boolean)])];
     const guruUmmi = DB.toArray(users).filter(u => AppConfig.isUserUmmi(u));
-    const studentArr = DB.toArray(allStudents);
     const classArrAll = DB.toArray(allClasses);
+    const mappingIndex = AppConfig.getUmmiMappingIndex(ummiClasses, allStudents, allClasses);
+    const studentArr = mappingIndex.activeStudents;
+    const unmappedStudents = mappingIndex.unmappedStudents;
+    const unmappedJournalHints = {};
+    if (unmappedStudents.length) {
+      await Promise.all(unmappedStudents.map(async (s) => {
+        try {
+          const snap = await db.ref(`ummi_journals/${s.id}`).limitToLast(1).once('value');
+          const val = snap.val();
+          if (val) {
+            const lastEntry = Object.values(val)[0];
+            if (lastEntry) unmappedJournalHints[s.id] = lastEntry;
+          }
+        } catch (err) {}
+      }));
+    }
     let totalSantriMapped = 0;
     const sessStats = { '1': { rombel: 0, santri: 0 }, '2': { rombel: 0, santri: 0 }, '3': { rombel: 0, santri: 0 } };
     classArr.forEach(c => {
@@ -244,7 +259,7 @@ const UMMIPages = {
       const tbody = container.querySelector('#ummi-mapping-tbody');
       if (!tbody) return;
       if (!filtered.length) {
-        tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">Tidak ada rombel ummi yang sesuai filter atau pencarian.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">Tidak ada rombel ummi yang sesuai filter atau pencarian.</td></tr>';
         return;
       }
       tbody.innerHTML = filtered.map((c, idx) => {
@@ -273,7 +288,7 @@ const UMMIPages = {
           const id = btn.dataset.mapStudents;
           const cls = classArr.find(c => c.id === id);
           if (!cls) return;
-          UMMIPages._openMappingStudentsModal(cls, studentArr, classArrAll, container);
+          UMMIPages._openMappingStudentsModal(cls, studentArr, classArrAll, container, mappingIndex, guruUmmi);
         };
       });
       tbody.querySelectorAll('[data-edit-ummi]').forEach(btn => {
@@ -304,6 +319,36 @@ const UMMIPages = {
     };
     const guruOptions = guruUmmi.map(g => `<option value="${g.id}">${AppConfig.escapeHtml(g.name)}</option>`).join('');
     const levelOptions = levelRecommendations.map(lvl => `<option value="${AppConfig.escapeHtml(lvl)}"></option>`).join('');
+    const sortedClassArrForQuick = [...classArr].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'id'));
+    const unmappedClassOpts = [...new Set(unmappedStudents.map((s) => s.classId).filter(Boolean))]
+      .map((cid) => `<option value="${cid}">${AppConfig.escapeHtml(mappingIndex.classMap[cid]?.name || cid)}</option>`)
+      .join('');
+    const unmappedPanelHtml = unmappedStudents.length ? `
+      <div class="card ummi-unmapped-panel">
+        <div class="ummi-unmapped-head">
+          <div>
+            <h3 class="card-title"><i class="ph ph-warning-circle"></i> Santri Aktif Belum Masuk Rombel Ummi (${unmappedStudents.length} Siswa)</h3>
+            <p class="text-muted">Deteksi otomatis seluruh siswa aktif yang belum terpetakan ke rombel guru mana pun. Pilih rombel tujuan lalu klik <strong>Masukkan</strong>.</p>
+          </div>
+          <span class="badge badge-warning">${unmappedStudents.length} Belum Terpetakan</span>
+        </div>
+        <div class="ummi-unmapped-filters">
+          <input type="search" id="unmapped-search-input" class="ummi-unmapped-search" placeholder="Cari nama santri / NIS...">
+          <select id="unmapped-class-filter" class="ummi-unmapped-select">
+            <option value="">Semua Kelas Formal (${unmappedStudents.length})</option>
+            ${unmappedClassOpts}
+          </select>
+        </div>
+        <div class="ummi-unmapped-list" id="ummi-unmapped-list"></div>
+      </div>
+    ` : `
+      <div class="panel-callout panel-callout--success section-spacer">
+        <div>
+          <h4 class="card-title info-banner"><i class="ph ph-check-circle"></i> Seluruh Santri Aktif Sudah Terpetakan (${studentArr.length} Santri)</h4>
+          <p class="soft-note">Semua santri aktif telah masuk ke dalam rombel mengaji Ummi. Sistem akan otomatis mendeteksi jika ada santri baru atau pindahan yang belum memiliki rombel.</p>
+        </div>
+      </div>
+    `;
     container.innerHTML = `
       <section class="card-grid section-spacer">
         <div class="card stat-card">
@@ -323,6 +368,7 @@ const UMMIPages = {
           <div><p class="stat-value">${sessStats['3'].rombel}</p><p class="stat-label text-muted">Sesi 3 · Kls 5-6 (${sessStats['3'].santri} Santri)</p></div>
         </div>
       </section>
+      ${unmappedPanelHtml}
       <div class="card toolbar-panel">
         <div class="toolbar-row">
           <div>
@@ -469,6 +515,111 @@ const UMMIPages = {
       };
     }
     renderTable();
+    if (unmappedStudents.length) {
+      const renderUnmappedList = () => {
+        const listEl = container.querySelector('#ummi-unmapped-list');
+        if (!listEl) return;
+        const q = String(container.querySelector('#unmapped-search-input')?.value || '').toLowerCase().trim();
+        const cf = container.querySelector('#unmapped-class-filter')?.value || '';
+        const list = unmappedStudents.filter((s) => {
+          if (cf && s.classId !== cf) return false;
+          if (q && !`${s.name || ''} ${s.nis || ''} ${s.nisn || ''}`.toLowerCase().includes(q)) return false;
+          return true;
+        });
+        if (!list.length) {
+          listEl.innerHTML = '<p class="text-muted text-center">Tidak ada santri belum terpetakan pada filter ini.</p>';
+          return;
+        }
+        listEl.innerHTML = list.map((s) => {
+          const formalCls = mappingIndex.classMap[s.classId];
+          const clsName = formalCls ? formalCls.name : (s.classId || '-');
+          const clsGrade = Number(formalCls?.grade) || parseInt(clsName || '', 10) || 0;
+          const targetSess = clsGrade >= 5 ? '3' : (clsGrade >= 3 ? '2' : '1');
+          const stuLvl = resolveUmmiLevel(s.ummiLevel, '') || s.ummiLevel || '';
+          const hint = unmappedJournalHints[s.id];
+          const hintClean = AppConfig.cleanPersonName(hint?.teacherName || '');
+          const orderedRombels = [...sortedClassArrForQuick].sort((a, b) => {
+            const sa = getUmmiClassSession(a) === targetSess ? 0 : 1;
+            const sb = getUmmiClassSession(b) === targetSess ? 0 : 1;
+            if (sa !== sb) return sa - sb;
+            const ma = stuLvl && doesUmmiRombelMatchLevel(a.level, stuLvl) ? 0 : 1;
+            const mb = stuLvl && doesUmmiRombelMatchLevel(b.level, stuLvl) ? 0 : 1;
+            if (ma !== mb) return ma - mb;
+            return String(a.name || '').localeCompare(String(b.name || ''), 'id');
+          });
+          let suggestedRombelId = '';
+          if (hint?.ummiClassId && ummiClasses[hint.ummiClassId]) {
+            suggestedRombelId = hint.ummiClassId;
+          } else if (hintClean) {
+            const byTeacher = orderedRombels.find((r) => {
+              const tObj = guruUmmi.find((g) => g.id === r.teacherId);
+              return AppConfig.cleanPersonName(tObj?.name || r.teacherName || '') === hintClean && getUmmiClassSession(r) === targetSess;
+            }) || orderedRombels.find((r) => {
+              const tObj = guruUmmi.find((g) => g.id === r.teacherId);
+              return AppConfig.cleanPersonName(tObj?.name || r.teacherName || '') === hintClean;
+            });
+            if (byTeacher) suggestedRombelId = byTeacher.id;
+          }
+          const rombelOpts = orderedRombels.map((r) => {
+            const tObj = guruUmmi.find((g) => g.id === r.teacherId);
+            const tLabel = tObj ? tObj.name : (r.teacherName || 'Tanpa Guru');
+            const isSameSess = getUmmiClassSession(r) === targetSess;
+            const prefix = isSameSess ? '★ ' : '';
+            return `<option value="${r.id}" ${r.id === suggestedRombelId ? 'selected' : ''}>${prefix}${AppConfig.escapeHtml(r.name)} · ${AppConfig.escapeHtml(r.level || '-')} (${AppConfig.escapeHtml(tLabel)})</option>`;
+          }).join('');
+          const lvlBadge = stuLvl
+            ? `<span class="badge badge-primary badge-sm">${AppConfig.escapeHtml(stuLvl)}</span>`
+            : '<span class="badge badge-warning badge-sm">Jilid Belum Diisi</span>';
+          const hintHtml = hint
+            ? `<span class="ummi-unmapped-hint"><i class="ph ph-clock-counter-clockwise"></i> Jurnal terakhir: ${AppConfig.escapeHtml(hint.teacherName || '-')} (${AppConfig.escapeHtml(hint.jilid || stuLvl || '-')})</span>`
+            : '';
+          return `
+            <div class="ummi-unmapped-item">
+              <div class="ummi-unmapped-info">
+                <p class="ummi-unmapped-name">${AppConfig.escapeHtml(s.name)}</p>
+                <div class="ummi-unmapped-meta">
+                  <span>${AppConfig.escapeHtml(clsName)} · NIS ${AppConfig.escapeHtml(s.nis || '-')}</span>
+                  ${lvlBadge}
+                  ${hintHtml}
+                </div>
+              </div>
+              <div class="ummi-unmapped-assign">
+                <select class="ummi-unmapped-rombel-sel" data-unmapped-target="${s.id}">
+                  <option value="">-- Pilih Rombel Guru Tujuan --</option>
+                  ${rombelOpts}
+                </select>
+                <button type="button" class="btn btn-primary btn-sm" data-quick-assign="${s.id}"><i class="ph ph-plus-circle"></i> Masukkan</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+        listEl.querySelectorAll('[data-quick-assign]').forEach((btn) => {
+          btn.onclick = async () => {
+            const sid = btn.dataset.quickAssign;
+            const sel = listEl.querySelector(`[data-unmapped-target="${sid}"]`);
+            const targetId = sel?.value || '';
+            if (!targetId) {
+              alert('Pilih rombel guru tujuan terlebih dahulu.');
+              return;
+            }
+            btn.disabled = true;
+            btn.innerHTML = '<i class="ph ph-spinner ph-spin"></i>';
+            try {
+              await DB.assignStudentToUmmiRombel(sid, targetId, { ummiClasses });
+              if (App.showToast) App.showToast('Santri berhasil ditambahkan ke rombel Ummi.', 'success');
+              await UMMIPages.renderUmmiMapping(container);
+            } catch (err) {
+              alert(err.message || 'Gagal memasukkan santri ke rombel.');
+              btn.disabled = false;
+              btn.innerHTML = '<i class="ph ph-plus-circle"></i> Masukkan';
+            }
+          };
+        });
+      };
+      container.querySelector('#unmapped-search-input')?.addEventListener('input', renderUnmappedList);
+      container.querySelector('#unmapped-class-filter')?.addEventListener('change', renderUnmappedList);
+      renderUnmappedList();
+    }
     document.getElementById('btn-add-ummi').onclick = () => {
       document.getElementById('ummi-modal-title').innerText = 'Tambah Rombel Ummi';
       document.getElementById('form-ummi').reset();
@@ -517,7 +668,7 @@ const UMMIPages = {
       }
     };
   },
-  _openMappingStudentsModal(cls, studentArr, classArr, container) {
+  _openMappingStudentsModal(cls, studentArr, classArr, container, mappingIndex = null, guruUmmi = []) {
     document.getElementById('modal-map-cls-id').value = cls.id;
     const sess = getUmmiClassSession(cls);
     const sessObj = UMMI_SESSIONS[sess] || UMMI_SESSIONS['1'];
@@ -525,6 +676,9 @@ const UMMIPages = {
     document.getElementById('modal-map-stu-sub').innerText = `${sessObj.short || sessObj.label} · Tingkat ${cls.level || 'Ummi'}`;
     const selectedMap = { ...(cls.students || {}) };
     const classMap = classArr.reduce((acc, c) => { acc[c.id] = c; return acc; }, {});
+    const studentRombelMap = mappingIndex?.studentRombelMap || {};
+    const activeStudentList = (studentArr || []).filter((s) => AppConfig.isActiveStudent(s));
+    const unmappedCount = activeStudentList.filter((s) => !studentRombelMap[s.id]).length;
     const updateCount = () => {
       const cnt = Object.keys(selectedMap).length;
       document.getElementById('modal-map-count').innerText = `${cnt} Terpilih`;
@@ -535,8 +689,9 @@ const UMMIPages = {
       const g = Number(c.grade) || parseInt(c.name || '', 10) || 0;
       return targetGradeNums.includes(g);
     }).map(c => c.id);
-    let classOptionsHtml = '<option value="">— Semua Kelas Formal (1 s/d 6) —</option>';
+    let classOptionsHtml = `<option value="__unmapped__">★ Belum Masuk Rombel Manapun (${unmappedCount} Siswa)</option>`;
     classOptionsHtml += `<option value="__session__" selected>★ Sesuai ${sessObj.short || sessObj.label}</option>`;
+    classOptionsHtml += '<option value="">— Semua Kelas Formal (1 s/d 6) —</option>';
     classArr.forEach(c => {
       classOptionsHtml += `<option value="${c.id}">${AppConfig.escapeHtml(c.name)}</option>`;
     });
@@ -544,9 +699,11 @@ const UMMIPages = {
     const renderList = () => {
       const filterClass = document.getElementById('modal-map-class-filter').value;
       const searchVal = document.getElementById('modal-map-search').value.toLowerCase().trim();
-      const filtered = studentArr.filter(s => {
-        if (filterClass === '__session__') {
-          if (!sessionMatchingClassIds.includes(s.classId)) return false;
+      const filtered = activeStudentList.filter(s => {
+        if (filterClass === '__unmapped__') {
+          if (studentRombelMap[s.id] && !selectedMap[s.id]) return false;
+        } else if (filterClass === '__session__') {
+          if (!sessionMatchingClassIds.includes(s.classId) && !selectedMap[s.id]) return false;
         } else if (filterClass && s.classId !== filterClass) {
           return false;
         }
@@ -556,6 +713,11 @@ const UMMIPages = {
           if (!matchName && !matchNis) return false;
         }
         return true;
+      }).sort((a, b) => {
+        const ca = selectedMap[a.id] ? 0 : (!studentRombelMap[a.id] ? 1 : 2);
+        const cb = selectedMap[b.id] ? 0 : (!studentRombelMap[b.id] ? 1 : 2);
+        if (ca !== cb) return ca - cb;
+        return String(a.name || '').localeCompare(String(b.name || ''), 'id');
       });
       const listCont = document.getElementById('modal-map-students-list');
       if (!filtered.length) {
@@ -569,11 +731,20 @@ const UMMIPages = {
         const curLvl = resolveUmmiLevel(s.ummiLevel, '') || s.ummiLevel || cls.level || 'Jilid';
         const idLabel = s.nis ? `NIS: ${s.nis}` : (s.nisn ? `NISN: ${s.nisn}` : '-');
         const lvlBadge = curLvl === 'Pasca' ? '<span class="badge badge-success badge-sm"><i class="ph ph-sparkle"></i> Pasca</span>' : `<strong class="text-primary">${AppConfig.escapeHtml(curLvl)}</strong>`;
+        const curRombel = studentRombelMap[s.id];
+        let rombelStatusBadge = '';
+        if (isChecked) {
+          rombelStatusBadge = '<span class="badge badge-success badge-sm">Di Rombel Ini</span>';
+        } else if (!curRombel) {
+          rombelStatusBadge = '<span class="badge badge-warning badge-sm">Belum Ada Rombel</span>';
+        } else {
+          rombelStatusBadge = `<span class="badge badge-outline badge-sm">Di: ${AppConfig.escapeHtml(curRombel.name || curRombel.id)}</span>`;
+        }
         return `
           <label class="eks-student-item">
-            <input type="checkbox" data-student-id="${s.id}" ${isChecked ? 'checked' : ''}>
+            <input type="checkbox" data-student-id="${s.id}" data-has-other="${curRombel && curRombel.id !== cls.id ? '1' : '0'}" ${isChecked ? 'checked' : ''}>
             <div class="eks-student-meta">
-              <span class="eks-student-name">${AppConfig.escapeHtml(s.name)}</span>
+              <span class="eks-student-name">${AppConfig.escapeHtml(s.name)} ${rombelStatusBadge}</span>
               <span class="eks-student-sub">${AppConfig.escapeHtml(className)} · ${idLabel} · ${lvlBadge}</span>
             </div>
           </label>
@@ -595,7 +766,10 @@ const UMMIPages = {
     document.getElementById('modal-map-class-filter').onchange = renderList;
     document.getElementById('modal-map-search').oninput = renderList;
     document.getElementById('btn-map-select-all').onclick = () => {
-      document.querySelectorAll('#modal-map-students-list input[type="checkbox"]').forEach(chk => {
+      const chks = [...document.querySelectorAll('#modal-map-students-list input[type="checkbox"]')];
+      const hasUnmapped = chks.some((chk) => chk.dataset.hasOther === '0');
+      chks.forEach(chk => {
+        if (hasUnmapped && chk.dataset.hasOther === '1' && !chk.checked) return;
         chk.checked = true;
         selectedMap[chk.dataset.studentId] = true;
       });
@@ -2052,6 +2226,7 @@ async renderUmmiClasses(container) {
           <div><p class="stat-value">${rejectedCount}</p><p class="stat-label text-muted">Perlu Pembinaan</p></div>
         </div>
       </section>
+      ${unmappedPanelHtml}
       <div class="card toolbar-panel">
         <div class="filter-pills" id="exam-status-filter-pills">
           <button type="button" class="filter-pill active" data-filter="all"><i class="ph ph-stack"></i> Semua (${examArr.length})</button>
@@ -3746,6 +3921,7 @@ async renderUmmiClasses(container) {
           <div><p class="stat-value">${sessStats['3']}</p><p class="stat-label text-muted">Sesi 3 · Kls 5-6</p></div>
         </div>
       </section>
+      ${unmappedPanelHtml}
       <div class="card toolbar-panel">
         <div class="toolbar-row">
           <div>
@@ -4053,17 +4229,9 @@ async renderUmmiClasses(container) {
       DB.getAllStudents(),
       DB.getSettings()
     ]);
-    const allStudentsArr = DB.toArray(allStudents).filter((s) => AppConfig.isActiveStudent(s));
     const ummiArr = DB.toArray(ummiClasses).sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'id'));
-    const enrolledIds = new Set();
-    ummiArr.forEach((u) => {
-      Object.keys(u.students || {}).forEach((sid) => {
-        if (u.students[sid]) enrolledIds.add(sid);
-      });
-    });
-    const unmappedStudents = allStudentsArr
-      .filter((s) => !enrolledIds.has(s.id))
-      .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'id'));
+    const mappingIdx = AppConfig.getUmmiMappingIndex(ummiClasses, allStudents, formalClasses);
+    const unmappedStudents = mappingIdx.unmappedStudents;
     const visibleRombels = isAdminOrKoord ? ummiArr : ummiArr.filter((u) => u.teacherId === uid);
     if (!visibleRombels.length && !(isAdminOrKoord && unmappedStudents.length)) {
       container.innerHTML = `<div class="card"><p class="text-muted">Belum ada rombel UMMI yang ditugaskan kepada Anda. Hubungi Koordinator UMMI untuk pemetaan rombel.</p></div>`;

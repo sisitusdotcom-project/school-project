@@ -775,8 +775,41 @@ const DB = {
     return newId;
   },
   async deleteUmmiClass(id) {
-    if (!isDBReady()) return;
-    await db.ref(`ummi_classes/${id}`).remove();
+    if (!isDBReady() || !id) return;
+    const clsStudents = await this._read(`ummi_classes/${id}/students`, {}).catch(() => ({}));
+    const updates = { [`ummi_classes/${id}`]: null };
+    Object.keys(clsStudents || {}).forEach((sid) => {
+      if (clsStudents[sid]) {
+        updates[`students/${sid}/ummiClassId`] = null;
+        updates[`students/${sid}/ummiClassName`] = null;
+        updates[`students/${sid}/ummiSession`] = null;
+      }
+    });
+    await db.ref().update(updates);
+  },
+  async assignStudentToUmmiRombel(studentId, targetRombelId = '', opts = {}) {
+    if (!isDBReady() || !studentId) return false;
+    const allUmmi = opts.ummiClasses || await this.getUmmiClasses().catch(() => ({}));
+    const targetCls = targetRombelId ? (allUmmi[targetRombelId] || await this._read(`ummi_classes/${targetRombelId}`, null)) : null;
+    const updates = {};
+    Object.entries(allUmmi || {}).forEach(([cid, cls]) => {
+      if (cid !== targetRombelId && cls && cls.students && cls.students[studentId]) {
+        updates[`ummi_classes/${cid}/students/${studentId}`] = null;
+      }
+    });
+    if (targetRombelId && targetCls) {
+      const sess = targetCls.session || (/kelas 3|kelas 4/i.test(targetCls.name || '') ? '2' : (/kelas 5|kelas 6/i.test(targetCls.name || '') ? '3' : '1'));
+      updates[`ummi_classes/${targetRombelId}/students/${studentId}`] = true;
+      updates[`students/${studentId}/ummiClassId`] = targetRombelId;
+      updates[`students/${studentId}/ummiClassName`] = targetCls.name || targetRombelId;
+      updates[`students/${studentId}/ummiSession`] = String(sess);
+    } else {
+      updates[`students/${studentId}/ummiClassId`] = null;
+      updates[`students/${studentId}/ummiClassName`] = null;
+      updates[`students/${studentId}/ummiSession`] = null;
+    }
+    await db.ref().update(updates);
+    return true;
   },
   async getUmmiJournals(studentId) {
     if (!isDBReady() || !studentId) return {};
@@ -3026,6 +3059,237 @@ const DB = {
     const ref = id ? db.ref(`finance/rkas/${id}`) : db.ref('finance/rkas').push();
     await ref.set(item);
     return ref.key;
+  },
+  async getPayrollConfig() {
+    const raw = await this._read('finance/payroll_config', {});
+    return AppConfig.normalizePayrollConfig ? AppConfig.normalizePayrollConfig(raw) : (raw || {});
+  },
+  async savePayrollConfig(cfg = {}) {
+    if (!isDBReady()) return null;
+    const normalized = AppConfig.normalizePayrollConfig ? AppConfig.normalizePayrollConfig(cfg) : cfg;
+    const payload = {
+      ...normalized,
+      updatedAt: new Date().toISOString()
+    };
+    await db.ref('finance/payroll_config').set(payload);
+    return payload;
+  },
+  async getPayrollProfiles() {
+    return this._readCollection('finance/payroll_profiles', {});
+  },
+  async savePayrollProfile(empId, data = {}) {
+    if (!isDBReady() || !empId) return null;
+    const existing = await this._read(`finance/payroll_profiles/${empId}`, {});
+    const nowIso = new Date().toISOString();
+    const payload = {
+      ...existing,
+      empId,
+      userId: data.userId !== undefined ? data.userId : (existing.userId || ''),
+      salaryGroup: data.salaryGroup || existing.salaryGroup || 'gtk',
+      payrollActive: data.payrollActive !== undefined ? Boolean(data.payrollActive) : (existing.payrollActive !== false),
+      golongan: data.golongan !== undefined ? String(data.golongan).trim() : (existing.golongan || ''),
+      structuralRoleLabel: data.structuralRoleLabel !== undefined ? String(data.structuralRoleLabel).trim() : (existing.structuralRoleLabel || ''),
+      functionalSalary: data.functionalSalary !== undefined ? Number(data.functionalSalary || 0) : Number(existing.functionalSalary || 0),
+      structuralSalary: data.structuralSalary !== undefined ? Number(data.structuralSalary || 0) : Number(existing.structuralSalary || 0),
+      maxTeachingLoad: data.maxTeachingLoad !== undefined ? Number(data.maxTeachingLoad || 0) : Number(existing.maxTeachingLoad || 0),
+      actualTeachingLoad: data.actualTeachingLoad !== undefined ? Number(data.actualTeachingLoad || 0) : Number(existing.actualTeachingLoad || 0),
+      overloadRateOverride: data.overloadRateOverride !== undefined ? Number(data.overloadRateOverride || 0) : Number(existing.overloadRateOverride || 0),
+      healthEligible: data.healthEligible !== undefined ? Boolean(data.healthEligible) : (existing.healthEligible !== false),
+      spouseCount: data.spouseCount !== undefined ? Number(data.spouseCount || 0) : Number(existing.spouseCount || 0),
+      childCount: data.childCount !== undefined ? Number(data.childCount || 0) : Number(existing.childCount || 0),
+      transportEligible: data.transportEligible !== undefined ? Boolean(data.transportEligible) : (existing.transportEligible !== false),
+      onTimeEligible: data.onTimeEligible !== undefined ? Boolean(data.onTimeEligible) : (existing.onTimeEligible !== false),
+      transportRateOverride: data.transportRateOverride !== undefined ? Number(data.transportRateOverride || 0) : Number(existing.transportRateOverride || 0),
+      onTimeRateOverride: data.onTimeRateOverride !== undefined ? Number(data.onTimeRateOverride || 0) : Number(existing.onTimeRateOverride || 0),
+      uigEligible: data.uigEligible !== undefined ? Boolean(data.uigEligible) : (existing.uigEligible !== false),
+      bpjsDeduction: data.bpjsDeduction !== undefined ? Number(data.bpjsDeduction || 0) : Number(existing.bpjsDeduction || 0),
+      defaultInstallment: data.defaultInstallment !== undefined ? Number(data.defaultInstallment || 0) : Number(existing.defaultInstallment || 0),
+      bankAccount: data.bankAccount !== undefined ? String(data.bankAccount).trim() : (existing.bankAccount || ''),
+      bankName: data.bankName !== undefined ? String(data.bankName).trim() : (existing.bankName || ''),
+      orderIndex: data.orderIndex !== undefined ? Number(data.orderIndex) : Number(existing.orderIndex ?? 999),
+      updatedAt: nowIso
+    };
+    await db.ref(`finance/payroll_profiles/${empId}`).set(payload);
+    if (String(empId).startsWith('EMP_')) {
+      const dirExists = await this._read(`personnel/directory/${empId}/id`, '');
+      if (dirExists) {
+        const dirUpdates = {};
+        dirUpdates[`personnel/directory/${empId}/golongan`] = payload.golongan;
+        dirUpdates[`personnel/directory/${empId}/functionalSalary`] = payload.functionalSalary;
+        dirUpdates[`personnel/directory/${empId}/structuralSalary`] = payload.structuralSalary;
+        dirUpdates[`personnel/directory/${empId}/updatedAt`] = nowIso;
+        await db.ref().update(dirUpdates).catch(() => {});
+      }
+    }
+    return payload;
+  },
+  async getPayrollSalaries(periodKey = '') {
+    const all = await this._readCollection('finance/salaries', {});
+    if (!periodKey) return all;
+    const filtered = {};
+    Object.entries(all || {}).forEach(([k, v]) => {
+      if (v && (v.periodKey === periodKey || v.month === periodKey)) filtered[k] = v;
+    });
+    return filtered;
+  },
+  async getPayrollPeriods() {
+    return this._readCollection('finance/payroll_periods', {});
+  },
+  async savePayrollBatch(periodKey, rows = [], periodMeta = {}) {
+    if (!isDBReady() || !periodKey) return false;
+    const nowIso = new Date().toISOString();
+    const existingPeriod = await this._read(`finance/payroll_periods/${periodKey}`, {});
+    const updates = {};
+    let totalGtk = 0;
+    let totalUmmi = 0;
+    let totalDeductions = 0;
+    let totalEkstra = 0;
+    let totalNet = 0;
+    rows.forEach((r) => {
+      if (!r || !r.empId) return;
+      const recId = `${periodKey}__${r.empId}`;
+      const record = {
+        ...r,
+        id: recId,
+        periodKey,
+        month: periodKey,
+        updatedAt: nowIso
+      };
+      updates[`finance/salaries/${recId}`] = record;
+      if (r.salaryGroup === 'ummi') totalUmmi += Number(r.netSalary || 0);
+      else if (r.salaryGroup === 'gtk') totalGtk += Number(r.netSalary || 0);
+      totalDeductions += Number(r.totalDeductions || r.deductions || 0);
+      totalEkstra += Number(r.ekstraHonor || 0) + Number(r.tahfidzHonor || 0);
+      totalNet += Number(r.netSalary || 0);
+    });
+    updates[`finance/payroll_periods/${periodKey}`] = {
+      ...existingPeriod,
+      ...periodMeta,
+      periodKey,
+      totalGtk,
+      totalUmmi,
+      totalDeductions,
+      totalEkstra,
+      totalNet,
+      employeeCount: rows.length,
+      updatedAt: nowIso
+    };
+    await db.ref().update(updates);
+    return true;
+  },
+  async bookPayrollToLedger(periodKey, periodData = {}, cfg = {}) {
+    if (!isDBReady() || !periodKey) return null;
+    const period = await this._read(`finance/payroll_periods/${periodKey}`, {});
+    const totalAmount = Number(periodData.totalDisbursement ?? periodData.totalNet ?? period?.totalNet ?? 0);
+    if (totalAmount <= 0) return null;
+    const bku = (cfg && cfg.bkuAccount) || AppConfig.DEFAULT_PAYROLL_CONFIG?.bkuAccount || {
+      category: 'Gaji & Honorarium GTK',
+      accountCode: '5-1010',
+      accountName: 'Beban Gaji, Tunjangan & Honorarium',
+      method: 'Transfer Bank'
+    };
+    const payDate = periodData.date || (AppConfig.getLocalDateStr ? AppConfig.getLocalDateStr() : new Date().toISOString().slice(0, 10));
+    const entry = {
+      type: 'expense',
+      category: bku.category || 'Gaji & Honorarium GTK',
+      accountCode: bku.accountCode || '5-1010',
+      accountName: bku.accountName || 'Beban Gaji, Tunjangan & Honorarium',
+      method: periodData.method || bku.method || 'Transfer Bank',
+      refNo: periodData.refNo || `PAY-${periodKey}`,
+      description: periodData.description || `Pembayaran Gaji GTK, Ummi & Ko-Ekskul Periode ${periodData.monthLabel || periodKey}`,
+      amount: totalAmount,
+      date: payDate,
+      sourcePayrollPeriod: periodKey,
+      createdAt: firebase.database.ServerValue.TIMESTAMP
+    };
+    const existingLedgerId = period?.ledgerEntryId || null;
+    const ledgerRef = existingLedgerId ? db.ref(`finance/ledger/${existingLedgerId}`) : db.ref('finance/ledger').push();
+    const ledgerKey = ledgerRef.key;
+    entry.id = ledgerKey;
+    const updates = {
+      [`finance/ledger/${ledgerKey}`]: entry,
+      [`finance/payroll_periods/${periodKey}/ledgerEntryId`]: ledgerKey,
+      [`finance/payroll_periods/${periodKey}/ledgerBookedAt`]: new Date().toISOString(),
+      [`finance/payroll_periods/${periodKey}/ledgerBookedAmount`]: totalAmount
+    };
+    await db.ref().update(updates);
+    return ledgerKey;
+  },
+  async getExternalPayees() {
+    return this._readCollection('finance/external_payees', {});
+  },
+  async saveExternalPayee(id, data = {}) {
+    if (!isDBReady()) return null;
+    const cleanName = String(data.name || '').trim();
+    const derivedId = id || ('EXT_' + cleanName.replace(/[^a-zA-Z0-9]/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '').toUpperCase());
+    if (!derivedId || derivedId === 'EXT_') return null;
+    const existing = await this._read(`finance/external_payees/${derivedId}`, {});
+    const payload = {
+      ...existing,
+      id: derivedId,
+      name: cleanName || existing.name || derivedId,
+      specialty: data.specialty !== undefined ? String(data.specialty).trim() : (existing.specialty || ''),
+      phone: data.phone !== undefined ? String(data.phone).trim() : (existing.phone || ''),
+      bankName: data.bankName !== undefined ? String(data.bankName).trim() : (existing.bankName || ''),
+      bankAccount: data.bankAccount !== undefined ? String(data.bankAccount).trim() : (existing.bankAccount || ''),
+      linkedUserId: data.linkedUserId !== undefined ? String(data.linkedUserId).trim() : (existing.linkedUserId || ''),
+      status: data.status || existing.status || 'Aktif',
+      updatedAt: new Date().toISOString()
+    };
+    await db.ref(`finance/external_payees/${derivedId}`).set(payload);
+    return payload;
+  },
+  async deleteExternalPayee(id) {
+    if (!isDBReady() || !id) return;
+    await db.ref(`finance/external_payees/${id}`).remove();
+  },
+  async getEkstraAssignments() {
+    return this._readCollection('finance/ekstra_assignments', {});
+  },
+  async saveEkstraAssignment(id, data = {}) {
+    if (!isDBReady()) return null;
+    const ref = id ? db.ref(`finance/ekstra_assignments/${id}`) : db.ref('finance/ekstra_assignments').push();
+    const payload = {
+      id: ref.key,
+      personId: data.personId || '',
+      personName: data.personName || '',
+      ekstraId: data.ekstraId || '',
+      activityName: data.activityName || '',
+      roleType: data.roleType || 'pembina',
+      ratePerSession: Number(data.ratePerSession || 0),
+      transportEligible: Boolean(data.transportEligible),
+      transportRateOverride: Number(data.transportRateOverride || 0),
+      payrollTargetColumn: data.payrollTargetColumn === 'tahfidz' ? 'tahfidz' : 'ekstra',
+      defaultSessions: Number(data.defaultSessions || 0),
+      active: data.active !== false,
+      orderIndex: Number(data.orderIndex ?? 999),
+      updatedAt: new Date().toISOString()
+    };
+    await ref.set(payload);
+    return payload;
+  },
+  async deleteEkstraAssignment(id) {
+    if (!isDBReady() || !id) return;
+    await db.ref(`finance/ekstra_assignments/${id}`).remove();
+  },
+  async getEkstraAttendanceRange(startStr = '', endStr = '') {
+    const all = await this._readCollection('ekstra/attendance', {});
+    if (!startStr && !endStr) return all;
+    const out = {};
+    Object.entries(all || {}).forEach(([k, v]) => {
+      if (!v || !v.date) return;
+      if (startStr && v.date < startStr) return;
+      if (endStr && v.date > endStr) return;
+      out[k] = v;
+    });
+    return out;
+  },
+  async getAllEkstraPembinaCandidates() {
+    const [users, externalPayees] = await Promise.all([
+      this.getAllUsers(),
+      this.getExternalPayees().catch(() => ({}))
+    ]);
+    return AppConfig.getEkstraPembinaCandidates(users, externalPayees);
   },
   async findRandomAuthUidTargets() {
     if (!isDBReady()) return [];

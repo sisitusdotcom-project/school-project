@@ -535,6 +535,279 @@
   function gMatchLaki(g) {
     return g.startsWith('LAKI');
   }
+  const DEFAULT_PAYROLL_RATES = Object.freeze({
+    transportPerDay: 13000,
+    onTimePerDay: 4000,
+    healthAllowance: 50000,
+    spouseAllowance: 50000,
+    childAllowance: 50000,
+    uigPercent: 1,
+    overloadPerHour: 25000,
+    ekskulCoachRate: 75000,
+    ekskulCompanionRate: 50000,
+    ekskulTahfidzRate: 35000,
+    ekskulTahfidzCampLeaderRate: 75000,
+    ekskulTahfidzCampStaffRate: 50000,
+    ekskulTransportRate: 10000
+  });
+  const DEFAULT_PAYROLL_GRADE_PRESETS = Object.freeze([
+    { id: 'gtk_iiid_1', group: 'gtk', grade: 'III/d', label: 'III/d Utama', defaultFunctionalSalary: 1600000, defaultMaxLoad: 15 },
+    { id: 'gtk_iiid_2', group: 'gtk', grade: 'III/d', label: 'III/d Madya', defaultFunctionalSalary: 1500000, defaultMaxLoad: 15 },
+    { id: 'gtk_iiic_1', group: 'gtk', grade: 'III/c', label: 'III/c Utama', defaultFunctionalSalary: 1500000, defaultMaxLoad: 18 },
+    { id: 'gtk_iiic_2', group: 'gtk', grade: 'III/c', label: 'III/c Madya', defaultFunctionalSalary: 1400000, defaultMaxLoad: 18 },
+    { id: 'gtk_iiib', group: 'gtk', grade: 'III/b', label: 'III/b', defaultFunctionalSalary: 1400000, defaultMaxLoad: 18 },
+    { id: 'gtk_iiia', group: 'gtk', grade: 'III/a', label: 'III/a', defaultFunctionalSalary: 1300000, defaultMaxLoad: 20 },
+    { id: 'gtk_kontrak_12', group: 'gtk', grade: 'Kontrak +', label: 'Kontrak + A', defaultFunctionalSalary: 1200000, defaultMaxLoad: 20 },
+    { id: 'gtk_kontrak_11', group: 'gtk', grade: 'Kontrak +', label: 'Kontrak + B', defaultFunctionalSalary: 1100000, defaultMaxLoad: 0 },
+    { id: 'gtk_kontrak_10', group: 'gtk', grade: 'Kontrak +', label: 'Kontrak + C', defaultFunctionalSalary: 1000000, defaultMaxLoad: 20 },
+    { id: 'ummi_iiic', group: 'ummi', grade: 'III C', label: 'Ummi III C', defaultFunctionalSalary: 1000000, defaultMaxLoad: 0 },
+    { id: 'ummi_iiib', group: 'ummi', grade: 'III B', label: 'Ummi III B', defaultFunctionalSalary: 900000, defaultMaxLoad: 0 },
+    { id: 'ummi_iiia', group: 'ummi', grade: 'III A', label: 'Ummi III A (Magang)', defaultFunctionalSalary: 500000, defaultMaxLoad: 0 }
+  ]);
+  const DEFAULT_PAYROLL_STRUCTURAL_PRESETS = Object.freeze([
+    { id: 'str_ks', label: 'Kepala Sekolah', defaultStructuralSalary: 2200000, defaultMaxLoad: 15 },
+    { id: 'str_waka_17', label: 'Waka Bidang', defaultStructuralSalary: 1700000, defaultMaxLoad: 15 },
+    { id: 'str_waka_15', label: 'Waka Kesiswaan', defaultStructuralSalary: 1500000, defaultMaxLoad: 15 },
+    { id: 'str_staf_walas', label: 'Staf + Wali Kelas', defaultStructuralSalary: 700000, defaultMaxLoad: 18 },
+    { id: 'str_staf', label: 'Staf Bidang / Kaur Medsos', defaultStructuralSalary: 550000, defaultMaxLoad: 18 },
+    { id: 'str_kaur', label: 'Kepala Urusan (Kaur)', defaultStructuralSalary: 450000, defaultMaxLoad: 18 },
+    { id: 'str_walas', label: 'Wali Kelas', defaultStructuralSalary: 400000, defaultMaxLoad: 20 },
+    { id: 'str_guru_tendik', label: 'Guru Mapel / Pendukung', defaultStructuralSalary: 250000, defaultMaxLoad: 20 },
+    { id: 'str_none', label: 'Non-Struktural', defaultStructuralSalary: 0, defaultMaxLoad: 0 }
+  ]);
+  const DEFAULT_PAYROLL_BKU_ACCOUNT = Object.freeze({
+    category: 'Gaji & Honorarium GTK',
+    accountCode: '5-1010',
+    accountName: 'Beban Gaji, Tunjangan & Honorarium',
+    method: 'Transfer Bank'
+  });
+  const DEFAULT_PAYROLL_CONFIG = Object.freeze({
+    rates: DEFAULT_PAYROLL_RATES,
+    gradePresets: DEFAULT_PAYROLL_GRADE_PRESETS,
+    structuralPresets: DEFAULT_PAYROLL_STRUCTURAL_PRESETS,
+    bkuAccount: DEFAULT_PAYROLL_BKU_ACCOUNT
+  });
+  function normalizePayrollConfig(raw = {}) {
+    const src = raw && typeof raw === 'object' ? raw : {};
+    const rawRates = src.rates && typeof src.rates === 'object' ? src.rates : {};
+    const rates = {};
+    Object.keys(DEFAULT_PAYROLL_RATES).forEach((k) => {
+      const n = Number(rawRates[k]);
+      rates[k] = Number.isFinite(n) && n >= 0 ? n : DEFAULT_PAYROLL_RATES[k];
+    });
+    const gradePresets = Array.isArray(src.gradePresets) && src.gradePresets.length
+      ? src.gradePresets.map((item, idx) => ({
+          id: String(item.id || `grade_${idx}`),
+          group: item.group === 'ummi' ? 'ummi' : 'gtk',
+          grade: String(item.grade || '').trim(),
+          label: String(item.label || item.grade || '').trim(),
+          defaultFunctionalSalary: Math.max(0, Number(item.defaultFunctionalSalary || 0)),
+          defaultMaxLoad: Math.max(0, Number(item.defaultMaxLoad || 0))
+        }))
+      : DEFAULT_PAYROLL_GRADE_PRESETS.map((x) => ({ ...x }));
+    const structuralPresets = Array.isArray(src.structuralPresets) && src.structuralPresets.length
+      ? src.structuralPresets.map((item, idx) => ({
+          id: String(item.id || `str_${idx}`),
+          label: String(item.label || '').trim(),
+          defaultStructuralSalary: Math.max(0, Number(item.defaultStructuralSalary || 0)),
+          defaultMaxLoad: Math.max(0, Number(item.defaultMaxLoad || 0))
+        }))
+      : DEFAULT_PAYROLL_STRUCTURAL_PRESETS.map((x) => ({ ...x }));
+    const bkuSrc = src.bkuAccount && typeof src.bkuAccount === 'object' ? src.bkuAccount : {};
+    const bkuAccount = {
+      category: String(bkuSrc.category || DEFAULT_PAYROLL_BKU_ACCOUNT.category).trim(),
+      accountCode: String(bkuSrc.accountCode || DEFAULT_PAYROLL_BKU_ACCOUNT.accountCode).trim(),
+      accountName: String(bkuSrc.accountName || DEFAULT_PAYROLL_BKU_ACCOUNT.accountName).trim(),
+      method: String(bkuSrc.method || DEFAULT_PAYROLL_BKU_ACCOUNT.method).trim()
+    };
+    return { rates, gradePresets, structuralPresets, bkuAccount };
+  }
+  function resolveEmployeeSalaryGroup(profile = {}, employee = {}, user = null) {
+    if (profile && (profile.salaryGroup === 'gtk' || profile.salaryGroup === 'ummi' || profile.salaryGroup === 'ekskul')) {
+      return profile.salaryGroup;
+    }
+    const role = String(user?.role || employee?.role || '').trim();
+    const assigns = Array.isArray(user?.assignments) ? user.assignments : [];
+    const pos = String(employee?.position || user?.jabatan || '').toLowerCase();
+    const amanah = String(employee?.structuralAmanah || '').toLowerCase();
+    const hasNonUmmiRole = assigns.some((a) => a.startsWith('WAKA_') || a.startsWith('STAF_') || a.startsWith('GURU_KELAS_') || a.startsWith('GURU_MAPEL_') || a === 'TIM_B_INGGRIS');
+    if (role === 'guruUmmi' || (!hasNonUmmiRole && (pos.includes('ummi') || amanah.includes('btq')))) return 'ummi';
+    if (role === 'guruEkskul' || pos.includes('ekstrakurikuler') || amanah.includes('ekstrakurikuler')) return 'ekskul';
+    return 'gtk';
+  }
+  function calculatePayrollRow(params = {}) {
+    const profile = params.profile && typeof params.profile === 'object' ? params.profile : {};
+    const employee = params.employee && typeof params.employee === 'object' ? params.employee : {};
+    const user = params.user && typeof params.user === 'object' ? params.user : null;
+    const cfg = normalizePayrollConfig(params.config || {});
+    const rates = cfg.rates;
+    const att = params.attendanceSummary && typeof params.attendanceSummary === 'object' ? params.attendanceSummary : {};
+    const mi = params.monthlyInput && typeof params.monthlyInput === 'object' ? params.monthlyInput : {};
+    const eks = params.ekstraSummary && typeof params.ekstraSummary === 'object' ? params.ekstraSummary : {};
+    const salaryGroup = resolveEmployeeSalaryGroup(profile, employee, user);
+    const isEkskulOnly = salaryGroup === 'ekskul';
+    const golongan = String(profile.golongan || employee.golongan || '').trim();
+    const structuralRoleLabel = String(profile.structuralRoleLabel || employee.structuralAmanah || employee.position || user?.jabatan || '').trim();
+    const functionalSalary = Math.max(0, Number(mi.functionalSalary !== undefined && mi.functionalSalary !== '' ? mi.functionalSalary : (profile.functionalSalary !== undefined ? profile.functionalSalary : (employee.functionalSalary || 0))));
+    const structuralSalary = Math.max(0, Number(mi.structuralSalary !== undefined && mi.structuralSalary !== '' ? mi.structuralSalary : (profile.structuralSalary !== undefined ? profile.structuralSalary : (employee.structuralSalary || 0))));
+    const maxTeachingLoad = Math.max(0, Number(mi.maxTeachingLoad !== undefined && mi.maxTeachingLoad !== '' ? mi.maxTeachingLoad : (profile.maxTeachingLoad || 0)));
+    const actualTeachingLoad = Math.max(0, Number(mi.actualTeachingLoad !== undefined && mi.actualTeachingLoad !== '' ? mi.actualTeachingLoad : (profile.actualTeachingLoad || 0)));
+    const excessHours = (maxTeachingLoad > 0 && actualTeachingLoad > maxTeachingLoad) ? (actualTeachingLoad - maxTeachingLoad) : 0;
+    const overloadRate = Number(profile.overloadRateOverride) > 0 ? Number(profile.overloadRateOverride) : rates.overloadPerHour;
+    const overloadSalary = excessHours * overloadRate;
+    const healthEligible = isEkskulOnly ? Boolean(profile.healthEligible === true) : (profile.healthEligible !== false);
+    const healthAllowance = healthEligible ? Math.max(0, Number(mi.healthAllowance !== undefined && mi.healthAllowance !== '' ? mi.healthAllowance : rates.healthAllowance)) : 0;
+    const spouseCount = Math.max(0, Number(profile.spouseCount || 0));
+    const childCount = Math.max(0, Number(profile.childCount || 0));
+    const spouseAllowance = spouseCount * rates.spouseAllowance;
+    const childAllowance = childCount * rates.childAllowance;
+    const familyAllowance = mi.familyAllowance !== undefined && mi.familyAllowance !== '' ? Math.max(0, Number(mi.familyAllowance)) : (spouseAllowance + childAllowance);
+    const autoPresentDays = Math.max(0, Number(att.totalHadir ?? att.totalPresent ?? 0));
+    const autoOnTimeDays = Math.max(0, Number(att.onTime ?? att.onTimeCount ?? 0));
+    const hasPresentOverride = mi.presentDays !== undefined && mi.presentDays !== '' && mi.presentDays !== null;
+    const hasOnTimeOverride = mi.onTimeDays !== undefined && mi.onTimeDays !== '' && mi.onTimeDays !== null;
+    const presentDays = Math.max(0, hasPresentOverride ? Number(mi.presentDays) : autoPresentDays);
+    const onTimeDays = Math.max(0, hasOnTimeOverride ? Number(mi.onTimeDays) : autoOnTimeDays);
+    const transportEligible = isEkskulOnly ? Boolean(profile.transportEligible === true) : (profile.transportEligible !== false);
+    const onTimeEligible = isEkskulOnly ? Boolean(profile.onTimeEligible === true) : (profile.onTimeEligible !== false);
+    const transportRate = Number(profile.transportRateOverride) > 0 ? Number(profile.transportRateOverride) : rates.transportPerDay;
+    const onTimeRate = Number(profile.onTimeRateOverride) > 0 ? Number(profile.onTimeRateOverride) : rates.onTimePerDay;
+    const transportTotal = transportEligible ? presentDays * transportRate : 0;
+    const onTimeTotal = onTimeEligible ? onTimeDays * onTimeRate : 0;
+    const grossBase = functionalSalary + structuralSalary + overloadSalary + healthAllowance + familyAllowance + transportTotal + onTimeTotal;
+    const uigEligible = isEkskulOnly ? Boolean(profile.uigEligible === true) : (profile.uigEligible !== false);
+    const hasUigRateOverride = profile.uigRateOverride !== undefined && profile.uigRateOverride !== '' && profile.uigRateOverride !== null;
+    const uigPercent = uigEligible ? Math.max(0, hasUigRateOverride ? Number(profile.uigRateOverride) : rates.uigPercent) : 0;
+    const uigDeduction = uigEligible ? Math.round(functionalSalary * (uigPercent / 100)) : 0;
+    const bpjsDeduction = Math.max(0, Number(mi.bpjsDeduction !== undefined && mi.bpjsDeduction !== '' && mi.bpjsDeduction !== null ? mi.bpjsDeduction : (profile.bpjsDeduction || 0)));
+    const installmentDeduction = Math.max(0, Number(mi.installmentDeduction !== undefined && mi.installmentDeduction !== '' && mi.installmentDeduction !== null ? mi.installmentDeduction : (profile.defaultInstallment || 0)));
+    const otherDeduction = Math.max(0, Number(mi.otherDeduction || 0));
+    const totalDeductions = uigDeduction + bpjsDeduction + installmentDeduction + otherDeduction;
+    const baseNetSalary = grossBase - totalDeductions;
+    const hasEkstraOverride = mi.ekstraHonor !== undefined && mi.ekstraHonor !== '' && mi.ekstraHonor !== null;
+    const hasTahfidzOverride = mi.tahfidzHonor !== undefined && mi.tahfidzHonor !== '' && mi.tahfidzHonor !== null;
+    const ekstraHonor = Math.max(0, Number(hasEkstraOverride ? mi.ekstraHonor : (eks.ekstraTotal || 0)));
+    const tahfidzHonor = Math.max(0, Number(hasTahfidzOverride ? mi.tahfidzHonor : (eks.tahfidzTotal || 0)));
+    const netSalary = baseNetSalary + ekstraHonor + tahfidzHonor;
+    return {
+      salaryGroup,
+      golongan,
+      structuralRoleLabel,
+      functionalSalary,
+      structuralSalary,
+      maxTeachingLoad,
+      actualTeachingLoad,
+      excessHours,
+      overloadRate,
+      overloadSalary,
+      healthAllowance,
+      spouseCount,
+      childCount,
+      spouseAllowance,
+      childAllowance,
+      familyAllowance,
+      autoPresentDays,
+      autoOnTimeDays,
+      presentDays,
+      onTimeDays,
+      transportRate,
+      onTimeRate,
+      transportTotal,
+      onTimeTotal,
+      grossBase,
+      uigEligible,
+      uigPercent,
+      uigDeduction,
+      bpjsDeduction,
+      installmentDeduction,
+      otherDeduction,
+      totalDeductions,
+      baseNetSalary,
+      ekstraHonor,
+      tahfidzHonor,
+      grossSalary: grossBase + ekstraHonor + tahfidzHonor,
+      netSalary,
+      basicSalary: functionalSalary,
+      functionalAllowance: structuralSalary + healthAllowance + familyAllowance,
+      teachingAllowance: overloadSalary + transportTotal + onTimeTotal + ekstraHonor + tahfidzHonor,
+      deductions: totalDeductions
+    };
+  }
+  function calculateEkstraAssignmentLine(params = {}) {
+    const assign = params.assignment && typeof params.assignment === 'object' ? params.assignment : {};
+    const cfg = normalizePayrollConfig(params.config || {});
+    const rates = cfg.rates;
+    const roleType = String(assign.roleType || 'pembina');
+    let defaultRate = rates.ekskulCoachRate;
+    if (roleType === 'pendamping') defaultRate = rates.ekskulCompanionRate;
+    else if (roleType === 'tahfidz') defaultRate = rates.ekskulTahfidzRate;
+    else if (roleType === 'tahfidz_camp_leader') defaultRate = rates.ekskulTahfidzCampLeaderRate;
+    else if (roleType === 'tahfidz_camp_staff') defaultRate = rates.ekskulTahfidzCampStaffRate;
+    const ratePerSession = Number(assign.ratePerSession) > 0 ? Number(assign.ratePerSession) : defaultRate;
+    const sessions = Math.max(0, Number(params.sessions !== undefined ? params.sessions : (assign.defaultSessions || 0)));
+    const honorTotal = sessions * ratePerSession;
+    const transportEligible = Boolean(assign.transportEligible);
+    const transportDays = transportEligible ? Math.max(0, Number(params.transportDays !== undefined ? params.transportDays : sessions)) : 0;
+    const transportRate = Number(assign.transportRateOverride) > 0 ? Number(assign.transportRateOverride) : rates.ekskulTransportRate;
+    const transportTotal = transportEligible ? transportDays * transportRate : 0;
+    const substituteHonor = Math.max(0, Number(params.substituteHonor || 0));
+    const totalAmount = honorTotal + transportTotal + substituteHonor;
+    return {
+      roleType,
+      sessions,
+      ratePerSession,
+      honorTotal,
+      transportEligible,
+      transportDays,
+      transportRate,
+      transportTotal,
+      substituteHonor,
+      totalAmount
+    };
+  }
+  function getUmmiMappingIndex(ummiClasses = {}, allStudents = {}, formalClasses = {}) {
+    const classMap = {};
+    Object.entries(formalClasses || {}).forEach(([cid, c]) => {
+      if (c && typeof c === 'object') classMap[cid] = { id: cid, ...c };
+    });
+    const studentRombelMap = {};
+    Object.entries(ummiClasses || {}).forEach(([rid, r]) => {
+      if (!r || typeof r !== 'object') return;
+      const rombelObj = { id: rid, ...r };
+      Object.keys(r.students || {}).forEach((sid) => {
+        if (r.students[sid] && !studentRombelMap[sid]) {
+          studentRombelMap[sid] = rombelObj;
+        }
+      });
+    });
+    const activeStudents = Object.entries(allStudents || {})
+      .map(([sid, st]) => (st && typeof st === 'object' ? { id: sid, ...st } : null))
+      .filter((s) => s && isActiveStudent(s))
+      .sort((a, b) => {
+        const ca = classMap[a.classId];
+        const cb = classMap[b.classId];
+        const ga = Number(ca?.grade || parseInt(ca?.name || '', 10) || 99);
+        const gb = Number(cb?.grade || parseInt(cb?.name || '', 10) || 99);
+        if (ga !== gb) return ga - gb;
+        const cna = String(ca?.name || a.classId || '');
+        const cnb = String(cb?.name || b.classId || '');
+        if (cna !== cnb) return cna.localeCompare(cnb, 'id');
+        return String(a.name || '').localeCompare(String(b.name || ''), 'id');
+      });
+    const mappedStudents = [];
+    const unmappedStudents = [];
+    activeStudents.forEach((s) => {
+      if (studentRombelMap[s.id]) mappedStudents.push(s);
+      else unmappedStudents.push(s);
+    });
+    return {
+      activeStudents,
+      mappedStudents,
+      unmappedStudents,
+      studentRombelMap,
+      classMap
+    };
+  }
   return Object.freeze({
     GTK_ROLES,
     DAPODIK_OPTIONS,
@@ -575,6 +848,16 @@
     getGtkHierarchyRank,
     compareGtkHierarchy,
     buildLibraryMemberPayload,
-    buildGtkPublicRecord
+    buildGtkPublicRecord,
+    DEFAULT_PAYROLL_RATES,
+    DEFAULT_PAYROLL_GRADE_PRESETS,
+    DEFAULT_PAYROLL_STRUCTURAL_PRESETS,
+    DEFAULT_PAYROLL_BKU_ACCOUNT,
+    DEFAULT_PAYROLL_CONFIG,
+    normalizePayrollConfig,
+    resolveEmployeeSalaryGroup,
+    calculatePayrollRow,
+    calculateEkstraAssignmentLine,
+    getUmmiMappingIndex
   });
 });

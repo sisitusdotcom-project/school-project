@@ -392,7 +392,9 @@
             { hash: '#/finance/bos', icon: 'ph-bank', text: 'Laporan Dana BOS', group: 'SPP & Bantuan' },
             { hash: '#/finance/scholarships', icon: 'ph-hand-heart', text: 'Beasiswa & Subsidi', group: 'SPP & Bantuan' },
             { hash: '#/finance/student-bills', icon: 'ph-receipt', text: 'Tagihan SPP Siswa', group: 'SPP & Bantuan' },
-            { hash: '#/finance/welfare', icon: 'ph-heart', text: 'Kesejahteraan GTK', group: 'SPP & Bantuan' },
+            { hash: '#/finance/salaries', icon: 'ph-money', text: 'Penggajian GTK', group: 'Penggajian' },
+            { hash: '#/admin/attendance', icon: 'ph-clock-user', text: 'Presensi Gaji', group: 'Penggajian' },
+            { hash: '#/finance/welfare', icon: 'ph-heart', text: 'Kesejahteraan GTK', group: 'Penggajian' },
             { hash: '#/finance/archives', icon: 'ph-archive', text: 'Bukti Transaksi', group: 'Laporan' },
             { hash: '#/finance/reports', icon: 'ph-file-text', text: 'Laporan LPJ Kas', group: 'Laporan' },
             { hash: '#/komite/finance-paguyuban', icon: 'ph-wallet', text: 'Kas Paguyuban', group: 'Laporan' }
@@ -1224,10 +1226,31 @@
     function renderAssignmentCheckboxGrid(options = []) {
         return (options || []).map((opt) => `<label class="checkbox-card"><input type="checkbox" value="${escapeHtml(opt.code)}"> <span>${escapeHtml(opt.label)}</span></label>`).join('');
     }
-    function getEkstraPembinaCandidates(users = {}) {
-        return toArray(users)
-            .filter((u) => u && (u.role === ROLES.GURU || u.role === ROLES.GURU_EKSKUL || u.role === ROLES.TENDIK || u.role === ROLES.GURU_UMMI || isTeacher(u) || isUserEkstra(u)))
-            .sort((a, b) => (a.name || a.displayName || '').localeCompare(b.name || b.displayName || '', 'id'));
+    function getEkstraPembinaCandidates(users = {}, externalPayees = {}) {
+        const list = toArray(users)
+            .filter((u) => u && (u.role === ROLES.GURU || u.role === ROLES.GURU_EKSKUL || u.role === ROLES.TENDIK || u.role === ROLES.GURU_UMMI || isTeacher(u) || isUserEkstra(u)));
+        const seenNames = new Set(list.map((u) => cleanPersonName(u.name || u.displayName || '')).filter(Boolean));
+        const seenIds = new Set(list.map((u) => u.id).filter(Boolean));
+        toArray(externalPayees).forEach((ext) => {
+            if (!ext || ext.status === 'Nonaktif') return;
+            const extId = ext.id || ext.payeeId;
+            if (!extId || seenIds.has(extId)) return;
+            if (ext.linkedUserId && seenIds.has(ext.linkedUserId)) return;
+            const clean = cleanPersonName(ext.name || '');
+            if (clean && seenNames.has(clean)) return;
+            seenIds.add(extId);
+            if (clean) seenNames.add(clean);
+            list.push({
+                id: extId,
+                name: ext.name || extId,
+                displayName: ext.name || extId,
+                role: ROLES.GURU_EKSKUL,
+                jabatan: ext.specialty ? `Pembina Eksternal (${ext.specialty})` : 'Pembina Eksternal',
+                isExternalPayee: true,
+                externalPayee: ext
+            });
+        });
+        return list.sort((a, b) => (a.name || a.displayName || '').localeCompare(b.name || b.displayName || '', 'id'));
     }
     const S = typeof window !== 'undefined' && window.MusadaSSOT ? window.MusadaSSOT : {};
     const isActiveStudent = (st) => S.isActiveStudent(st);
@@ -1353,6 +1376,7 @@
         }
         const pad = (n) => String(n).padStart(2, '0');
         return {
+            periodKey: `${eD.getFullYear()}-${pad(eD.getMonth() + 1)}`,
             startStr: `${sD.getFullYear()}-${pad(sD.getMonth() + 1)}-${pad(sD.getDate())}`,
             endStr: `${eD.getFullYear()}-${pad(eD.getMonth() + 1)}-${pad(eD.getDate())}`,
             monthLabel: `${eD.toLocaleString('id-ID', { month: 'long' })} ${eD.getFullYear()}`,
@@ -1362,6 +1386,16 @@
             sD,
             eD
         };
+    }
+    function getPayrollCutoffRangeFromPeriodKey(periodKey = '', rulesOrSettings = null) {
+        const m = String(periodKey || '').trim().match(/^(\d{4})-(\d{2})$/);
+        if (!m) return getPayrollCutoffRange(new Date(), rulesOrSettings);
+        const year = parseInt(m[1], 10);
+        const monthIdx = parseInt(m[2], 10) - 1;
+        const { endDay } = getPayrollCutoffConfig(rulesOrSettings);
+        const maxDay = new Date(year, monthIdx + 1, 0).getDate();
+        const refDate = new Date(year, monthIdx, Math.min(endDay, maxDay));
+        return getPayrollCutoffRange(refDate, rulesOrSettings);
     }
     function summarizePayrollAttendanceRange(options = {}) {
         const opts = options || {};
@@ -1744,36 +1778,132 @@
         };
     }
     function resolveSalarySlipData(user, empProfile = {}, matchedSalary = null, attStats = {}, context = {}) {
-        const isUmmi = isPureGuruUmmi(user);
-        const isEkstra = isUserEkstra(user);
+        const payrollProfile = context.payrollProfile || {};
+        const isUmmi = payrollProfile.salaryGroup ? payrollProfile.salaryGroup === 'ummi' : isPureGuruUmmi(user);
+        const isEkstra = payrollProfile.salaryGroup ? payrollProfile.salaryGroup === 'ekskul' : isUserEkstra(user);
         const isTendik = Boolean(user && user.role === ROLES.TENDIK);
         const name = (user && user.name) || empProfile.name || (user && user.displayName) || 'Pegawai';
         const nbm = empProfile.nbm || empProfile.nuptk || (user && (user.nbm || user.nuptk || user.nip)) || '-';
         let position = 'Guru Kelas/Mapel';
         let empStatus = 'GTY';
         if (isUmmi) {
-            position = (user && user.jabatan) || empProfile.position || 'Guru BTQ Ummi';
+            position = empProfile.structuralAmanah || empProfile.position || (user && user.jabatan) || 'Guru BTQ Ummi';
             empStatus = empProfile.employmentStatus || (user && user.employmentStatus) || 'Guru Honorer Ummi';
         } else if (isEkstra) {
-            position = (user && user.jabatan) || empProfile.position || 'Pembina Ekstrakurikuler';
+            position = empProfile.structuralAmanah || empProfile.position || (user && user.jabatan) || 'Pembina Ekstrakurikuler';
             empStatus = empProfile.employmentStatus || (user && user.employmentStatus) || 'Pembina Ekstrakurikuler';
         } else if (isTendik) {
-            position = empProfile.position || (user && (user.position || user.jabatan)) || 'Tenaga Kependidikan';
+            position = empProfile.structuralAmanah || empProfile.position || (user && (user.position || user.jabatan)) || 'Tenaga Kependidikan';
             empStatus = empProfile.employmentStatus || (user && user.employmentStatus) || 'Tenaga Kependidikan';
         } else {
-            position = empProfile.position || (user && (user.position || user.jabatan)) || 'Guru Kelas/Mapel';
+            position = empProfile.structuralAmanah || empProfile.position || (user && (user.position || user.jabatan)) || 'Guru Kelas/Mapel';
             empStatus = empProfile.employmentStatus || (user && user.employmentStatus) || 'GTY';
         }
         const totalPresent = Number(attStats.totalPresent || 0);
         const onTimeCount = Number(attStats.onTimeCount || 0);
         const lateCount = Number(attStats.lateCount || 0);
         const totalWorkDays = Number(attStats.totalWorkDays || 0);
+        const cfg = S.normalizePayrollConfig ? S.normalizePayrollConfig(context.payrollConfig || {}) : { rates: {} };
+        const buildRowsFromCalc = (c, mRec = null) => {
+            const pDays = mRec && mRec.presentDays !== undefined ? Number(mRec.presentDays) : Number(c.presentDays || totalPresent || 0);
+            const oDays = mRec && mRec.onTimeDays !== undefined ? Number(mRec.onTimeDays) : Number(c.onTimeDays || onTimeCount || 0);
+            const golongan = (mRec && mRec.golongan) || c.golongan || empProfile.golongan || '-';
+            const functionalSalary = Number(mRec && mRec.functionalSalary !== undefined ? mRec.functionalSalary : (c.functionalSalary ?? (mRec ? mRec.basicSalary : 0)));
+            const structuralSalary = Number(mRec && mRec.structuralSalary !== undefined ? mRec.structuralSalary : (c.structuralSalary || 0));
+            const overloadSalary = Number(mRec && mRec.overloadSalary !== undefined ? mRec.overloadSalary : (c.overloadSalary || 0));
+            const excessHours = Number(mRec && mRec.excessHours !== undefined ? mRec.excessHours : (c.excessHours || 0));
+            const healthAllowance = Number(mRec && mRec.healthAllowance !== undefined ? mRec.healthAllowance : (c.healthAllowance || 0));
+            const familyAllowance = Number(mRec && mRec.familyAllowance !== undefined ? mRec.familyAllowance : (c.familyAllowance || 0));
+            const transportTotal = Number(mRec && mRec.transportTotal !== undefined ? mRec.transportTotal : (c.transportTotal || 0));
+            const onTimeTotal = Number(mRec && mRec.onTimeTotal !== undefined ? mRec.onTimeTotal : (c.onTimeTotal || 0));
+            const ekstraHonor = Number(mRec && mRec.ekstraHonor !== undefined ? mRec.ekstraHonor : (c.ekstraHonor || 0));
+            const tahfidzHonor = Number(mRec && mRec.tahfidzHonor !== undefined ? mRec.tahfidzHonor : (c.tahfidzHonor || 0));
+            const uigDeduction = Number(mRec && mRec.uigDeduction !== undefined ? mRec.uigDeduction : (c.uigDeduction || 0));
+            const uigPercent = Number(mRec && mRec.uigPercent !== undefined ? mRec.uigPercent : (c.uigPercent ?? cfg.rates?.uigPercent ?? 1));
+            const bpjsDeduction = Number(mRec && mRec.bpjsDeduction !== undefined ? mRec.bpjsDeduction : (c.bpjsDeduction || 0));
+            const installmentDeduction = Number(mRec && mRec.installmentDeduction !== undefined ? mRec.installmentDeduction : (c.installmentDeduction || 0));
+            const otherDeduction = Number(mRec && mRec.otherDeduction !== undefined ? mRec.otherDeduction : (c.otherDeduction || 0));
+            const incomeItems = [];
+            if (!isEkstra || functionalSalary > 0) {
+                incomeItems.push({ label: `Gaji Fungsional${golongan && golongan !== '-' ? ` (Gol. ${golongan})` : ''}`, amount: functionalSalary });
+            }
+            if (structuralSalary > 0) incomeItems.push({ label: 'Gaji Struktural / Tugas Tambahan', amount: structuralSalary });
+            if (overloadSalary > 0) incomeItems.push({ label: `Kelebihan Beban Mengajar (${excessHours} JP)`, amount: overloadSalary });
+            if (healthAllowance > 0) incomeItems.push({ label: 'Tunjangan Kesehatan', amount: healthAllowance });
+            if (familyAllowance > 0) incomeItems.push({ label: 'Tunjangan Keluarga (Suami/Istri & Anak)', amount: familyAllowance });
+            if (!isEkstra || transportTotal > 0) {
+                incomeItems.push({ label: `Tunjangan Transport (${pDays} hari hadir)`, amount: transportTotal });
+            }
+            if (!isEkstra || onTimeTotal > 0) {
+                incomeItems.push({ label: `Tunjangan Tepat Waktu (${oDays} hari tepat waktu)`, amount: onTimeTotal });
+            }
+            if (ekstraHonor > 0) incomeItems.push({ label: 'Honor Pembinaan & Transport Ekstrakurikuler', amount: ekstraHonor });
+            if (tahfidzHonor > 0) incomeItems.push({ label: 'Honor Tahfidz / HW', amount: tahfidzHonor });
+            if (!incomeItems.length) {
+                incomeItems.push({ label: 'Honorarium Pembinaan Ekstrakurikuler', amount: 0 });
+            }
+            const deductionItems = [];
+            if (bpjsDeduction > 0) deductionItems.push({ label: 'Potongan BPJS', amount: bpjsDeduction });
+            if (uigDeduction > 0) deductionItems.push({ label: `Potongan UIG (${uigPercent}%)`, amount: uigDeduction });
+            if (installmentDeduction > 0) deductionItems.push({ label: 'Angsuran Koperasi / Kasbon', amount: installmentDeduction });
+            if (otherDeduction > 0) deductionItems.push({ label: 'Potongan Lainnya', amount: otherDeduction });
+            const legacyBasic = Number(mRec && mRec.basicSalary !== undefined ? mRec.basicSalary : functionalSalary);
+            const legacyFunc = Number(mRec && mRec.functionalAllowance !== undefined ? mRec.functionalAllowance : (structuralSalary + healthAllowance + familyAllowance));
+            const legacyTeach = Number(mRec && mRec.teachingAllowance !== undefined ? mRec.teachingAllowance : (overloadSalary + transportTotal + onTimeTotal + ekstraHonor + tahfidzHonor));
+            const totalDeductions = deductionItems.length
+              ? deductionItems.reduce((a, b) => a + b.amount, 0)
+              : Number(mRec && mRec.deductions !== undefined ? mRec.deductions : (c.totalDeductions || 0));
+            if (!deductionItems.length && totalDeductions > 0) {
+              deductionItems.push({ label: 'Potongan (BPJS / UIG / Angsuran)', amount: totalDeductions });
+            }
+            const totalIncome = incomeItems.reduce((a, b) => a + b.amount, 0);
+            const grossSalary = totalIncome > 0 ? totalIncome : (legacyBasic + legacyFunc + legacyTeach);
+            const netSalary = mRec && mRec.netSalary !== undefined ? Number(mRec.netSalary) : (grossSalary - totalDeductions);
+            return {
+                golongan,
+                presentDays: pDays,
+                onTimeDays: oDays,
+                incomeItems,
+                deductionItems,
+                basicSalary: legacyBasic,
+                basicLabel: `Gaji Fungsional${golongan && golongan !== '-' ? ` (Gol. ${golongan})` : ''}`,
+                functionalAllowance: legacyFunc,
+                functionalLabel: 'Tunjangan Struktural, Kesehatan & Keluarga',
+                teachingAllowance: legacyTeach,
+                teachingLabel: `Tunjangan Kehadiran (${pDays} hadir, ${oDays} tepat waktu) & Honor Ekskul/Tahfidz`,
+                deductions: totalDeductions,
+                deductionLabel: 'Total Potongan (BPJS / UIG / Angsuran)',
+                grossSalary,
+                netSalary
+            };
+        };
         if (matchedSalary) {
-            const basic = Number(matchedSalary.basicSalary || 0);
-            const func = Number(matchedSalary.functionalAllowance || 0);
-            const teach = Number(matchedSalary.teachingAllowance || 0);
-            const ded = Number(matchedSalary.deductions || 0);
-            const net = Number(matchedSalary.netSalary || (basic + func + teach - ded));
+            const hasGranular = matchedSalary.functionalSalary !== undefined || matchedSalary.transportTotal !== undefined || matchedSalary.uigDeduction !== undefined;
+            const resolved = hasGranular
+              ? buildRowsFromCalc({}, matchedSalary)
+              : {
+                  golongan: empProfile.golongan || '-',
+                  presentDays: totalPresent,
+                  onTimeDays: onTimeCount,
+                  incomeItems: [
+                      { label: 'Gaji Pokok Kepegawaian', amount: Number(matchedSalary.basicSalary || 0) },
+                      { label: 'Tunjangan Struktural / Fungsional', amount: Number(matchedSalary.functionalAllowance || 0) },
+                      { label: 'Tunjangan Kehadiran & Mengajar', amount: Number(matchedSalary.teachingAllowance || 0) }
+                  ].filter((x) => x.amount > 0),
+                  deductionItems: Number(matchedSalary.deductions || 0) > 0
+                    ? [{ label: 'Potongan (BPJS / UIG / Angsuran)', amount: Number(matchedSalary.deductions || 0) }]
+                    : [],
+                  basicSalary: Number(matchedSalary.basicSalary || 0),
+                  basicLabel: 'Gaji Pokok Kepegawaian',
+                  functionalAllowance: Number(matchedSalary.functionalAllowance || 0),
+                  functionalLabel: 'Tunjangan Struktural / Fungsional',
+                  teachingAllowance: Number(matchedSalary.teachingAllowance || 0),
+                  teachingLabel: `Tunjangan Kehadiran (${totalPresent} hari)`,
+                  deductions: Number(matchedSalary.deductions || 0),
+                  deductionLabel: 'Potongan (BPJS / UIG / Angsuran)',
+                  grossSalary: Number(matchedSalary.basicSalary || 0) + Number(matchedSalary.functionalAllowance || 0) + Number(matchedSalary.teachingAllowance || 0),
+                  netSalary: Number(matchedSalary.netSalary || 0)
+                };
             const statusText = matchedSalary.status || 'Disetujui Bagian Keuangan';
             const badgeClass = statusText === 'Draft' ? 'badge-warning' : 'badge-success';
             return {
@@ -1788,83 +1918,35 @@
                 onTimeCount,
                 lateCount,
                 totalWorkDays,
-                basicSalary: basic,
-                basicLabel: isUmmi ? 'Honor Pokok Mengajar Ummi' : (isEkstra ? 'Honorarium Pembina Ekskul' : 'Gaji Pokok Kepegawaian'),
-                functionalAllowance: func,
-                functionalLabel: isUmmi ? 'Tunjangan Halaqah / Bimbingan Jilid' : 'Tunjangan Jabatan / Fungsional / Rombel',
-                teachingAllowance: teach,
-                teachingLabel: isUmmi ? `Tunjangan Disiplin Kehadiran Jam Ummi (${totalPresent} hari)` : `Tunjangan Jam Mengajar & Disiplin Kehadiran (${totalPresent} hari)`,
-                deductions: ded,
-                deductionLabel: 'Potongan (Infaq / Koperasi / Kasbon)',
-                grossSalary: basic + func + teach,
-                netSalary: net,
-                noticeText: 'Template slip gaji ini diterbitkan dan diverifikasi resmi oleh Bagian Keuangan SD Muhammadiyah 1 Sedati.'
+                ...resolved,
+                noticeText: 'Slip gaji resmi ini diterbitkan dan diverifikasi oleh Bagian Keuangan SD Muhammadiyah 1 Sedati.'
             };
         }
-        let basic = 0, func = 0, teach = 0, ded = 0;
-        let basicLabel = '', funcLabel = '', teachLabel = '', deductionLabel = '';
-        if (isUmmi) {
-            const rombelCount = Math.max(0, Number(context.ummiClassesCount ?? 0));
-            basic = rombelCount * 250000;
-            basicLabel = `Honor Mengajar Ummi (${rombelCount} Kelompok Jilid)`;
-            func = 0;
-            funcLabel = 'Tunjangan Halaqah / Bimbingan Jilid';
-            teach = totalPresent * 20000;
-            teachLabel = `Tunjangan Disiplin Kehadiran Jam Ummi (${totalPresent} hari)`;
-            ded = 25000;
-            deductionLabel = 'Potongan Infaq / Dana Sosial';
-        } else if (isEkstra) {
-            basic = 400000;
-            basicLabel = 'Honorarium Pembina Ekstrakurikuler';
-            func = 0;
-            funcLabel = 'Tunjangan Pembinaan / Program';
-            teach = totalPresent * 25000;
-            teachLabel = `Tunjangan Pertemuan Ekstrakurikuler (${totalPresent} sesi)`;
-            ded = 25000;
-            deductionLabel = 'Potongan Infaq / Dana Sosial';
-        } else if (isTendik) {
-            basic = 2000000;
-            basicLabel = 'Gaji Pokok Tenaga Kependidikan';
-            func = 250000;
-            funcLabel = 'Tunjangan Beban Tugas Kependidikan';
-            teach = totalPresent * 25000;
-            teachLabel = `Tunjangan Disiplin Kehadiran Tendik (${totalPresent} hari)`;
-            ded = 50000;
-            deductionLabel = 'Potongan Infaq / Koperasi';
-        } else {
-            basic = 2200000;
-            basicLabel = 'Gaji Pokok Kepegawaian Guru';
-            func = 400000;
-            funcLabel = 'Tunjangan Jabatan / Wali Kelas / Fungsional';
-            teach = totalPresent * 25000;
-            teachLabel = `Tunjangan Jam Mengajar & Disiplin Kehadiran (${totalPresent} hari)`;
-            ded = 75000;
-            deductionLabel = 'Potongan Infaq / Koperasi';
-        }
-        const net = basic + func + teach - ded;
+        const calc = S.calculatePayrollRow
+          ? S.calculatePayrollRow({
+              profile: payrollProfile,
+              employee: empProfile,
+              user,
+              config: cfg,
+              attendanceSummary: attStats,
+              ekstraSummary: context.ekstraSummary || {}
+            })
+          : { functionalSalary: Number(empProfile.functionalSalary || 0), structuralSalary: Number(empProfile.structuralSalary || 0) };
+        const proj = buildRowsFromCalc(calc, null);
         return {
             isOfficial: false,
             name,
             nbm,
             position,
             empStatus,
-            statusText: 'Menunggu Penetapan Keuangan',
+            statusText: 'Proyeksi Berjalan (Belum Diterbitkan)',
             badgeClass: 'badge-warning',
             totalPresent,
             onTimeCount,
             lateCount,
             totalWorkDays,
-            basicSalary: basic,
-            basicLabel,
-            functionalAllowance: func,
-            functionalLabel: funcLabel,
-            teachingAllowance: teach,
-            teachingLabel: teachLabel,
-            deductions: ded,
-            deductionLabel,
-            grossSalary: basic + func + teach,
-            netSalary: net,
-            noticeText: 'Status Periode Ini: Belum Diterbitkan oleh Bagian Keuangan. Angka di bawah merupakan estimasi rincian berjalan berdasarkan rekap presensi dan tugas ajar. Slip gaji resmi diterbitkan setelah Bendahara Keuangan menyelesaikan rekapitulasi penggajian.'
+            ...proj,
+            noticeText: 'Status Periode Ini: Belum Diterbitkan resmi oleh Bagian Keuangan. Rincian di bawah dihitung langsung dari Master Komponen Gaji Anda, Konfigurasi Tarif Keuangan, dan rekap presensi cutoff berjalan.'
         };
     }
     const ATTENDANCE_MOTIVATIONS = Object.freeze([
@@ -2813,6 +2895,7 @@
         getUmmiLevelRank: S.getUmmiLevelRank || (() => -1),
         normalizeUmmiLevel: S.normalizeUmmiLevel || ((v, f = '') => v || f),
         doesUmmiRombelMatchLevel: S.doesUmmiRombelMatchLevel || (() => false),
+        getUmmiMappingIndex: S.getUmmiMappingIndex || (() => ({ activeStudents: [], mappedStudents: [], unmappedStudents: [], studentRombelMap: {} })),
         timeToMinutes,
         calculateGradeSummary,
         EKSTRA_SCORE_PREDICATES,
@@ -2835,6 +2918,12 @@
         getAttendanceGeofence,
         getPayrollCutoffConfig,
         getPayrollCutoffRange,
+        getPayrollCutoffRangeFromPeriodKey,
+        DEFAULT_PAYROLL_CONFIG: S.DEFAULT_PAYROLL_CONFIG || {},
+        normalizePayrollConfig: S.normalizePayrollConfig || ((x) => x || {}),
+        resolveEmployeeSalaryGroup: S.resolveEmployeeSalaryGroup || (() => 'gtk'),
+        calculatePayrollRow: S.calculatePayrollRow || (() => ({})),
+        calculateEkstraAssignmentLine: S.calculateEkstraAssignmentLine || (() => ({})),
         summarizePayrollAttendanceRange,
         calculateAttendanceGrade,
         getAttendanceGradeMeta,

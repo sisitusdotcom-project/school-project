@@ -7,7 +7,7 @@ const FinancePages = {
     const dateStr = AppConfig.getLocalDateStr ? AppConfig.getLocalDateStr(today) : today.toISOString().slice(0, 10);
     const user = Auth.userData || Auth.currentUser || {};
     const uid = user.uid || Auth.currentUser?.uid;
-    const [settings, summary, billsData, ledgerData, studentIndex, rkasData, assetsData, myAtt, classesData, allUsersData, dirData] = await Promise.all([
+    const [settings, summary, billsData, ledgerData, studentIndex, rkasData, assetsData, myAtt, classesData, allUsersData, dirData, payrollPeriodsData] = await Promise.all([
       DB.getSettings(),
       DB.getFinanceSummary(),
       DB.getStudentBills(),
@@ -18,8 +18,10 @@ const FinancePages = {
       DB.getTeacherAttendance(dateStr, uid).catch(() => null),
       DB.getClasses(),
       DB.getAllUsers ? DB.getAllUsers().catch(() => ({})) : Promise.resolve({}),
-      DB.getPersonnelDirectory ? DB.getPersonnelDirectory().catch(() => ({})) : Promise.resolve({})
+      DB.getPersonnelDirectory ? DB.getPersonnelDirectory().catch(() => ({})) : Promise.resolve({}),
+      DB.getPayrollPeriods ? DB.getPayrollPeriods().catch(() => ({})) : Promise.resolve({})
     ]);
+    const cutoffCfg = AppConfig.getPayrollCutoffConfig ? AppConfig.getPayrollCutoffConfig(settings?.attendanceRules) : { startDay: 29, endDay: 28 };
     const classArr = DB.toArray(classesData).sort((a, b) => (Number(a.grade || 0) - Number(b.grade || 0)) || (a.name || '').localeCompare(b.name || ''));
     const heroHtml = AppConfig.getDashboardHeroHtml({
       user,
@@ -313,8 +315,8 @@ const FinancePages = {
           <div class="card-body">
             <div class="quick-nav-grid">
               ${App.renderQuickNav([
-                { href: '#/finance/salaries', icon: 'ph-money', title: 'Penghitungan Gaji GTK', desc: 'Slip gaji pokok & tunjangan' },
-                { href: '#/admin/attendance', icon: 'ph-clock', title: 'Presensi Penggajian (29-28)', desc: 'Kalkulasi disiplin kehadiran' },
+                { href: '#/finance/salaries', icon: 'ph-money', title: 'Penggajian GTK & Ko-Ekskul', desc: 'Hitung gaji, BPJS, UIG & honor ekskul' },
+                { href: '#/admin/attendance', icon: 'ph-clock', title: `Presensi Penggajian (${cutoffCfg.startDay}-${cutoffCfg.endDay})`, desc: 'Kalkulasi disiplin kehadiran' },
                 { href: '#/finance/welfare', icon: 'ph-heart', title: 'Kesejahteraan Pegawai', desc: 'Santunan sakit, duka & persalinan' },
                 { href: '#/finance/proposals', icon: 'ph-file-text', title: 'Persetujuan Proposal', desc: 'Evaluasi pengajuan dana unit' }
               ])}
@@ -584,7 +586,10 @@ const FinancePages = {
       const totalFixedAssets = assetFixed;
       const totalAssets = totalCurrentAssets + totalFixedAssets;
       const debtPayable = 0;
-      const salaryPayable = 0;
+      const salaryPayable = DB.toArray(payrollPeriodsData).reduce((acc, p) => {
+        if (!p || p.ledgerEntryId || !p.status || p.status === 'Draft') return acc;
+        return acc + Number(p.totalDisbursement ?? p.totalNet ?? 0);
+      }, 0);
       const totalLiabilities = debtPayable + salaryPayable;
       const currentSurplus = lm.surplus;
       const initialNetAssets = Math.max(0, totalAssets - totalLiabilities - currentSurplus);

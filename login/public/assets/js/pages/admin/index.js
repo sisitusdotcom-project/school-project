@@ -1332,13 +1332,14 @@ document.getElementById('modal-sub').classList.add('active');
 },
 async renderExtracurriculars(container) {
 Router.setTitle('Ekstrakurikuler', 'Kelola daftar ekstrakurikuler sekolah dan pemetaan peserta resmi.');
-const [ekskuls, users, classes, allStudents] = await Promise.all([
+const [ekskuls, users, classes, allStudents, externalPayees] = await Promise.all([
 DB.getExtracurriculars(),
 DB.getAllUsers(),
 DB.getClasses(),
-DB.getAllStudents()
+DB.getAllStudents(),
+DB.getExternalPayees ? DB.getExternalPayees().catch(() => ({})) : Promise.resolve({})
 ]);
-const pembinaArr = AppConfig.getEkstraPembinaCandidates(users);
+const pembinaArr = AppConfig.getEkstraPembinaCandidates(users, externalPayees);
 const classArr = DB.toArray(classes);
 const studentArr = DB.toArray(allStudents);
 const eksArr = DB.toArray(ekskuls).sort((a, b) => (a.order || 0) - (b.order || 0));

@@ -295,10 +295,10 @@ const FeatureGuides = {
       usage: 'Cek status Lunas atau Belum Lunas per siswa, catat pembayaran masuk, atau lihat bukti kwitansi.'
     },
     '#/finance/salaries': {
-      func: 'Penyusunan slip gaji dan honorarium bulanan pegawai beserta tunjangan dan potongannya.',
-      from: 'Bendahara Gaji & Rekap Presensi',
-      to: 'Slip Gaji Tiap GTK',
-      usage: 'Pilih pegawai dan periode, masukkan rincian gaji pokok, tunjangan, serta potongan lalu simpan agar terbaca di Slip Gaji pegawai.'
+      func: 'Menghitung gaji bulanan GTK & Guru Ummi, honor Ko-Ekskul/Pengganti, dan pembukuan ke Arus Kas.',
+      from: 'Presensi Cutoff, Master Profil Gaji, & Presensi Ekskul',
+      to: 'Slip Gaji Pribadi GTK, Rekap Transfer & Buku Kas (BKU)',
+      usage: 'Pilih periode bulan, sistem otomatis menarik Hari Hadir, Tepat Waktu, BPJS, UIG, & Ekskul. Cek/isi Angsuran lalu klik Simpan Draf atau Finalisasi & Terbitkan.'
     },
     '#/finance/proposals': {
       func: 'Pengajuan dan persetujuan dana kegiatan dari panitia atau unit kerja sekolah.',
@@ -379,10 +379,10 @@ const FeatureGuides = {
       usage: 'Klik Tambah untuk mengunggah sertifikat pelatihan atau piagam kompetensi Anda.'
     },
     '#/gtk/salary-slip': {
-      func: 'Melihat dan mencetak slip gaji bulanan pribadi lengkap dengan rincian kehadiran, tunjangan, dan potongan.',
-      from: 'Bagian Keuangan & Rekap Presensi',
+      func: 'Melihat dan mencetak slip gaji bulanan pribadi lengkap dengan rincian gaji pokok, kehadiran, ekskul, BPJS, UIG, dan angsuran.',
+      from: 'Bagian Keuangan, Profil Gaji & Rekap Presensi',
       to: 'Guru & Karyawan Terkait',
-      usage: 'Periksa rincian honor dan hari hadir pada periode berjalan, lalu tekan Cetak Slip Gaji jika ingin menyimpannya.'
+      usage: 'Pilih periode bulan yang ingin dilihat, periksa rincian penghasilan serta potongan Anda, lalu klik Cetak Slip Gaji bila diperlukan.'
     },
     '#/gtk/official-travel': {
       func: 'Pengajuan surat tugas luar sekolah/perjalanan dinas beserta foto kegiatan untuk pencatatan hadir dan vakasi.',
@@ -397,10 +397,10 @@ const FeatureGuides = {
       usage: 'Periksa surat tugas dan foto lokasi kegiatan, ubah status menjadi Disetujui, lalu isikan nominal vakasi bila ada.'
     },
     '#/guru/ummi/koord/mapping': {
-      func: 'Mengelompokkan santri ke rombel mengaji Ummi berdasarkan jilid serta menetapkan guru pengampu dan ruang belajarnya.',
-      from: 'Koordinator Ummi',
+      func: 'Mengelompokkan santri ke rombel mengaji Ummi berdasarkan jilid, menetapkan guru pengampu & ruang belajar, serta mendeteksi santri yang belum masuk rombel.',
+      from: 'Koordinator Ummi & Data Siswa Aktif',
       to: 'Guru Ummi & Daftar Santri',
-      usage: 'Atur nama guru pengampu, jilid, tempat belajar, dan pindahkan santri ke kelompok yang sesuai.'
+      usage: 'Jika ada santri di panel Belum Masuk Rombel, langsung pilih rombel guru lalu klik Masukkan. Untuk mengatur rombel penuh atau memindahkan antarkelompok, klik Petakan Santri pada baris rombel.'
     },
     '#/guru/ummi/classes': {
       func: 'Daftar kelompok mengaji Ummi yang Anda ajar beserta tombol cepat ubah tempat belajar dan koreksi jilid.',
@@ -451,10 +451,10 @@ const FeatureGuides = {
       usage: 'Isi daftar materi latihan tiap pertemuan dan target keterampilan siswa.'
     },
     '#/guru/ekstra/attendance': {
-      func: 'Mencatat kehadiran siswa peserta ekstrakurikuler pada setiap pertemuan latihan.',
-      from: 'Pembina Ekstrakurikuler',
-      to: 'Waka Kesiswaan & Orang Tua',
-      usage: 'Pilih cabang ekskul dan tanggal latihan, lalu tandai siswa yang hadir, izin, sakit, atau alpa.'
+      func: 'Mencatat kehadiran siswa peserta ekstrakurikuler serta pembina/pendamping/pengganti pada setiap pertemuan latihan.',
+      from: 'Pembina / Pengganti Ekstrakurikuler',
+      to: 'Waka Kesiswaan, Orang Tua & Honor Ko-Ekskul Keuangan',
+      usage: 'Pilih cabang ekskul, pembina/pengganti yang hadir, dan tanggal latihan, lalu tandai kehadiran siswa dan simpan.'
     },
     '#/guru/extracurriculars': {
       func: 'Memberikan predikat nilai dan catatan kemampuan siswa untuk dicetak di rapor ekstrakurikuler.',

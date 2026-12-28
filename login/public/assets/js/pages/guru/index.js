@@ -4050,13 +4050,15 @@ AppConfig.renderBulletinBoard(container.querySelector('#ekstra-bulletin-containe
 },
 async renderEkstraAttendance(container) {
 Router.setTitle('Presensi Pertemuan Ekskul', 'Pencatatan kehadiran peserta dan jurnal materi per pertemuan ekstrakurikuler.');
-const [ekskuls, users, classes, allStudents, snapAtt] = await Promise.all([
+const [ekskuls, users, classes, allStudents, snapAtt, externalPayees] = await Promise.all([
 DB.getExtracurriculars(),
 DB.getAllUsers(),
 DB.getClasses(),
 DB.getAllStudents(),
-db.ref('ekstra/attendance').once('value')
+db.ref('ekstra/attendance').once('value'),
+DB.getExternalPayees ? DB.getExternalPayees().catch(() => ({})) : Promise.resolve({})
 ]);
+const pembinaCandidates = AppConfig.getEkstraPembinaCandidates(users, externalPayees);
 const eksArr = DB.toArray(ekskuls).sort((a, b) => (a.order || 0) - (b.order || 0));
 const uid = Auth.currentUser.uid;
 const isSpecialRole = Auth.currentUser.role === AppConfig.ROLES.ADMIN || Auth.currentUser.role === AppConfig.ROLES.STUDENT_AFFAIRS || Auth.currentUser.role === AppConfig.ROLES.KEPSEK;
@@ -4097,7 +4099,7 @@ return `
 <td><strong>${item.date || '-'}</strong></td>
 <td>${AppConfig.escapeHtml(item.note || 'Latihan Rutin')}</td>
 <td><span class="badge badge-success">${pres} / ${tot} Hadir (${pct}%)</span></td>
-<td>${AppConfig.escapeHtml(item.teacherName || '-')}</td>
+<td>${AppConfig.escapeHtml(item.teacherName || '-')}${item.companionName ? `<br><small class="text-muted">Pendamping: ${AppConfig.escapeHtml(item.companionName)}</small>` : ''}${item.isSubstitute ? `<br><span class="badge badge-warning">Pengganti${item.replacesName ? `: ${AppConfig.escapeHtml(item.replacesName)}` : ''}</span>` : ''}</td>
 <td class="action-cell">
 <button class="btn btn-outline btn-sm" data-view-att="${item.id}" title="Lihat Rekap"><i class="ph ph-eye"></i></button>
 <button class="btn btn-danger btn-sm" data-del-att="${item.id}" title="Hapus"><i class="ph ph-trash"></i></button>
@@ -4137,11 +4139,11 @@ container.innerHTML = `
 </table>
 </div>
 </div>
-${GuruPages._ekstraAttendanceModal(currentEks, enrolledStudents, classMap)}
+${GuruPages._ekstraAttendanceModal(currentEks, enrolledStudents, classMap, pembinaCandidates)}
 ${GuruPages._ekstraAttendanceDetailModal()}
 `;
 document.getElementById('sel-active-ekskul').onchange = (e) => renderContent(e.target.value);
-document.getElementById('btn-add-session').onclick = () => GuruPages._openEkstraAttendanceModal(currentEks, enrolledStudents, classMap, container, () => renderContent(activeEksId));
+document.getElementById('btn-add-session').onclick = () => GuruPages._openEkstraAttendanceModal(currentEks, enrolledStudents, classMap, container, () => renderContent(activeEksId), pembinaCandidates);
 container.querySelectorAll('[data-view-att]').forEach(btn => {
 btn.onclick = () => {
 const item = history.find(h => h.id === btn.dataset.viewAtt);
@@ -4159,8 +4161,11 @@ renderContent(activeEksId);
 };
 renderContent(activeEksId);
 },
-_ekstraAttendanceModal(currentEks, enrolledStudents, classMap) {
+_ekstraAttendanceModal(currentEks, enrolledStudents, classMap, pembinaCandidates = []) {
 const today = AppConfig.getLocalDateStr ? AppConfig.getLocalDateStr() : new Date().toISOString().slice(0, 10);
+const currentUid = Auth.currentUser?.uid || '';
+const coachOptions = pembinaCandidates.map((p) => `<option value="${AppConfig.escapeHtml(p.id)}" ${(p.id === currentUid || (!currentUid && p.id === currentEks.teacherId)) ? 'selected' : ''}>${AppConfig.escapeHtml(p.name)}</option>`).join('');
+const compOptions = pembinaCandidates.map((p) => `<option value="${AppConfig.escapeHtml(p.id)}">${AppConfig.escapeHtml(p.name)}</option>`).join('');
 const stuCards = enrolledStudents.length ? enrolledStudents.map(s => {
 const className = classMap[s.classId] || s.classId || '-';
 const idLabel = AppConfig.formatStudentIdentity(s);
@@ -4202,6 +4207,20 @@ return `
 <input type="text" id="input-att-note" required placeholder="Contoh: Pengenalan teknik dasar, fisik, atau materi pertemuan...">
 </div>
 </div>
+<div class="pay-modal-grid">
+<div class="form-group">
+<label>Pembina / Pengganti yang Hadir</label>
+<select id="input-att-coach">${coachOptions}</select>
+</div>
+<div class="form-group">
+<label>Pendamping Hadir (Opsional)</label>
+<select id="input-att-companion"><option value="">-- Tidak Ada Pendamping --</option>${compOptions}</select>
+</div>
+</div>
+<div class="pay-check-row">
+<label class="pay-check-label"><input type="checkbox" id="input-att-is-sub"> Sebagai Pengganti Pembina yang Berhalangan</label>
+<input type="text" id="input-att-replaces" class="pay-inline-text" placeholder="Mengganti siapa (mis. Bu Isna)" hidden>
+</div>
 <div class="eks-att-summary-bar">
 <span id="summary-att-counts">Hadir: ${enrolledStudents.length} | Izin: 0 | Sakit: 0 | Alpa: 0</span>
 <button type="button" class="btn btn-outline btn-sm" id="btn-att-all-hadir" style="margin-left:auto;"><i class="ph ph-check-circle"></i> Semua Hadir</button>
@@ -4218,9 +4237,14 @@ ${stuCards}
 </div>
 </div>`;
 },
-async _openEkstraAttendanceModal(currentEks, enrolledStudents, classMap, container, onSaved) {
+async _openEkstraAttendanceModal(currentEks, enrolledStudents, classMap, container, onSaved, pembinaCandidates = []) {
 const modal = document.getElementById('modal-add-ekstra-att');
 if (!modal) return;
+const subCheck = document.getElementById('input-att-is-sub');
+const replacesInput = document.getElementById('input-att-replaces');
+if (subCheck && replacesInput) {
+subCheck.onchange = () => { replacesInput.hidden = !subCheck.checked; };
+}
 const setGroupActive = (group, val) => {
 group.querySelectorAll('.att-btn').forEach(b => b.classList.remove('active-h', 'active-s', 'active-i', 'active-a'));
 const targetBtn = group.querySelector(`.att-btn[data-val="${val}"]`) || group.querySelector('.att-btn[data-val="H"]');
@@ -4306,13 +4330,26 @@ name: student ? student.name : sid,
 class: student ? (classMap[student.classId] || student.classId || '-') : '-'
 };
 });
+const coachSel = document.getElementById('input-att-coach');
+const compSel = document.getElementById('input-att-companion');
+const isSub = Boolean(document.getElementById('input-att-is-sub')?.checked);
+const replacesName = isSub ? (document.getElementById('input-att-replaces')?.value.trim() || '') : '';
+const selectedCoachId = coachSel?.value || Auth.currentUser.uid;
+const selectedCoachObj = pembinaCandidates.find((p) => p.id === selectedCoachId);
+const selectedCompId = compSel?.value || '';
+const selectedCompObj = selectedCompId ? pembinaCandidates.find((p) => p.id === selectedCompId) : null;
 const newRef = db.ref('ekstra/attendance').push();
 await newRef.set({
 date: dateVal,
 ekstraId: currentEks.id,
 ekstraName: currentEks.name,
-teacherId: Auth.currentUser.uid,
-teacherName: Auth.currentUser.name || Auth.currentUser.displayName || 'Pembina',
+teacherId: selectedCoachId,
+teacherName: selectedCoachObj?.name || Auth.currentUser.name || Auth.currentUser.displayName || 'Pembina',
+companionId: selectedCompId,
+companionName: selectedCompObj?.name || '',
+isSubstitute: isSub,
+replacesName: replacesName,
+recordedByUid: Auth.currentUser.uid,
 note: noteVal,
 records: records,
 presentCount: presentCount,
@@ -4596,24 +4633,33 @@ FeatureGuides.attach(container, '#/guru/extracurriculars');
 }
 }
 ,
-async renderSalarySlip(container) {
+async renderSalarySlip(container, reqPeriodKey = '') {
 Router.setTitle('Slip Gaji Pribadi', 'Rincian gaji dan rekap tunjangan bulanan resmi GTK.');
 const user = Auth.userData || Auth.currentUser || {};
 const uid = (Auth.currentUser && Auth.currentUser.uid) || user.uid;
 const today = new Date();
-const [directoryData, salariesData, settings, ummiClassesData] = await Promise.all([
+const [directoryData, salariesData, settings, payrollConfig, payrollProfiles, ekstraAssignments] = await Promise.all([
 DB._readCollection ? DB._readCollection('personnel/directory', {}) : Promise.resolve({}),
 DB._readCollection ? DB._readCollection('finance/salaries', {}) : Promise.resolve({}),
 DB.getSettings(),
-DB._readCollection ? DB._readCollection('ummi_classes', {}) : Promise.resolve({})
+DB.getPayrollConfig ? DB.getPayrollConfig().catch(() => ({})) : Promise.resolve({}),
+DB.getPayrollProfiles ? DB.getPayrollProfiles().catch(() => ({})) : Promise.resolve({}),
+DB.getEkstraAssignments ? DB.getEkstraAssignments().catch(() => ({})) : Promise.resolve({})
 ]);
-const cutoff = AppConfig.getPayrollCutoffRange(today, settings?.attendanceRules);
-const rangeAttData = await DB.getTeacherAttendanceRange(cutoff.startStr, cutoff.endStr);
+const cutoff = reqPeriodKey && AppConfig.getPayrollCutoffRangeFromPeriodKey
+? AppConfig.getPayrollCutoffRangeFromPeriodKey(reqPeriodKey, settings?.attendanceRules)
+: AppConfig.getPayrollCutoffRange(today, settings?.attendanceRules);
+const [rangeAttData, ekstraAttRange] = await Promise.all([
+DB.getTeacherAttendanceRange(cutoff.startStr, cutoff.endStr),
+DB.getEkstraAttendanceRange ? DB.getEkstraAttendanceRange(cutoff.startStr, cutoff.endStr).catch(() => ({})) : Promise.resolve({})
+]);
 const dirList = DB.toArray(directoryData);
 const cleanUserName = (user.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const empProfile = dirList.find(d => d.userId === uid || (d.name && d.name.toLowerCase().replace(/[^a-z0-9]/g, '') === cleanUserName)) || {};
+const empId = empProfile.id || AppConfig.getGtkEmpId(uid);
+const payrollProfile = payrollProfiles[empId] || payrollProfiles[uid] || {};
 const salaryList = DB.toArray(salariesData);
-const matchedSalary = salaryList.find(s => (s.employeeId === uid || (empProfile.id && s.employeeId === empProfile.id)) && (!s.month || s.month === cutoff.startStr.slice(0, 7) || s.month === cutoff.endStr.slice(0, 7))) || null;
+const matchedSalary = salaryList.find(s => (s.empId === empId || s.employeeId === uid || (empProfile.id && s.employeeId === empProfile.id)) && (!s.month || s.periodKey === cutoff.periodKey || s.month === cutoff.periodKey || s.month === cutoff.startStr.slice(0, 7))) || null;
 const slipAtt = AppConfig.summarizePayrollAttendanceRange({
 startStr: cutoff.startStr,
 endStr: cutoff.endStr,
@@ -4622,18 +4668,61 @@ rangeAttData,
 user,
 userId: uid
 });
-const ummiList = DB.toArray(ummiClassesData);
-const myUmmiRombel = ummiList.filter(c => c.teacherId === uid);
+const ekstraSummary = { ekstraTotal: 0, tahfidzTotal: 0 };
+const attList = DB.toArray(ekstraAttRange);
+const cfgNorm = AppConfig.normalizePayrollConfig ? AppConfig.normalizePayrollConfig(payrollConfig || {}) : { rates: {} };
+const usedSubIds = new Set();
+DB.toArray(ekstraAssignments).forEach((asg) => {
+if (!asg || asg.active === false) return;
+const isMine = asg.personId === uid || asg.personId === empId;
+if (!isMine) return;
+let sess = 0;
+let subHonor = 0;
+attList.forEach((a) => {
+if (a.isSubstitute) {
+if (a.teacherId === uid || a.teacherId === empId) {
+usedSubIds.add(a.id);
+subHonor += Number(a.substituteFeeRate) > 0 ? Number(a.substituteFeeRate) : Number(cfgNorm.rates?.ekskulCoachRate || 75000);
+}
+return;
+}
+const matchEks = !asg.ekstraId || asg.ekstraId === 'TAHFIDZ_CAMP' || a.ekstraId === asg.ekstraId;
+if (!matchEks) return;
+if (asg.roleType === 'pendamping' ? (a.companionId === uid || a.companionId === empId || a.teacherId === uid) : (a.teacherId === uid || a.teacherId === empId)) sess += 1;
+});
+const line = AppConfig.calculateEkstraAssignmentLine ? AppConfig.calculateEkstraAssignmentLine({ assignment: asg, config: cfgNorm, sessions: sess > 0 ? sess : Number(asg.defaultSessions || 0), substituteHonor: subHonor }) : { totalAmount: 0 };
+if (asg.payrollTargetColumn === 'tahfidz') ekstraSummary.tahfidzTotal += Number(line.totalAmount || 0);
+else ekstraSummary.ekstraTotal += Number(line.totalAmount || 0);
+});
+attList.forEach((a) => {
+if (!a.isSubstitute || usedSubIds.has(a.id)) return;
+if (a.teacherId === uid || a.teacherId === empId) {
+const subRate = Number(a.substituteFeeRate) > 0 ? Number(a.substituteFeeRate) : Number(cfgNorm.rates?.ekskulCoachRate || 75000);
+ekstraSummary.ekstraTotal += subRate;
+}
+});
 const slip = AppConfig.resolveSalarySlipData(user, empProfile, matchedSalary, {
 totalPresent: slipAtt.totalHadir,
 onTimeCount: slipAtt.onTime,
 lateCount: slipAtt.late,
 totalWorkDays: slipAtt.workDays
 }, {
-ummiClassesCount: myUmmiRombel.length
+payrollConfig,
+payrollProfile,
+ekstraSummary
 });
+const incomeRowsHtml = (slip.incomeItems && slip.incomeItems.length)
+? slip.incomeItems.map(it => `<tr><td>${AppConfig.escapeHtml(it.label)}</td><td class="text-right">Rp ${Number(it.amount || 0).toLocaleString('id-ID')}</td></tr>`).join('')
+: `<tr><td>${AppConfig.escapeHtml(slip.basicLabel)}</td><td class="text-right">Rp ${slip.basicSalary.toLocaleString('id-ID')}</td></tr><tr><td>${AppConfig.escapeHtml(slip.functionalLabel)}</td><td class="text-right">Rp ${slip.functionalAllowance.toLocaleString('id-ID')}</td></tr><tr><td>${AppConfig.escapeHtml(slip.teachingLabel)}</td><td class="text-right">Rp ${slip.teachingAllowance.toLocaleString('id-ID')}</td></tr>`;
+const deductionRowsHtml = (slip.deductionItems && slip.deductionItems.length)
+? slip.deductionItems.map(it => `<tr><td>${AppConfig.escapeHtml(it.label)}</td><td class="text-right">Rp ${Number(it.amount || 0).toLocaleString('id-ID')}</td></tr>`).join('')
+: `<tr><td>${AppConfig.escapeHtml(slip.deductionLabel)}</td><td class="text-right">Rp ${slip.deductions.toLocaleString('id-ID')}</td></tr>`;
 container.innerHTML = `
-<div class="salary-slip-actions">
+<div class="salary-slip-actions pay-slip-toolbar">
+<div class="pay-period-controls">
+<label for="slip-period-month">Periode Slip:</label>
+<input type="month" id="slip-period-month" class="pay-period-input" value="${AppConfig.escapeHtml(cutoff.periodKey)}">
+</div>
 <button class="btn btn-outline" id="btn-print-slip"><i class="ph ph-printer"></i> Cetak Slip Gaji</button>
 </div>
 <div class="salary-slip-sheet">
@@ -4650,7 +4739,7 @@ ${AppConfig.getOfficialKopHtml({ customClass: 'salary-slip-brand', showDivider: 
 <div class="salary-slip-info-row"><span class="salary-slip-label">NBM / NUPTK</span><span class="salary-slip-sep">:</span><span class="salary-slip-val">${AppConfig.escapeHtml(slip.nbm)}</span></div>
 <div class="salary-slip-info-row"><span class="salary-slip-label">Jabatan / Tugas</span><span class="salary-slip-sep">:</span><span class="salary-slip-val">${AppConfig.escapeHtml(slip.position)}</span></div>
 <div class="salary-slip-info-row"><span class="salary-slip-label">Status Kepegawaian</span><span class="salary-slip-sep">:</span><span class="salary-slip-val">${AppConfig.escapeHtml(slip.empStatus)}</span></div>
-<div class="salary-slip-info-row"><span class="salary-slip-label">Kehadiran (Cutoff)</span><span class="salary-slip-sep">:</span><span class="salary-slip-val">${slip.totalPresent} / ${slip.totalWorkDays} Hari (${slip.onTimeCount} Tepat, ${slip.lateCount} Terlambat)</span></div>
+<div class="salary-slip-info-row"><span class="salary-slip-label">Kehadiran (Cutoff)</span><span class="salary-slip-sep">:</span><span class="salary-slip-val">${slip.presentDays ?? slip.totalPresent} / ${slip.totalWorkDays} Hari (${slip.onTimeDays ?? slip.onTimeCount} Tepat, ${slip.lateCount} Terlambat)</span></div>
 <div class="salary-slip-info-row"><span class="salary-slip-label">Status Pencairan</span><span class="salary-slip-sep">:</span><span class="salary-slip-val"><span class="badge ${slip.badgeClass}">${AppConfig.escapeHtml(slip.statusText)}</span></span></div>
 </div>
 <table class="salary-slip-table">
@@ -4661,18 +4750,7 @@ ${AppConfig.getOfficialKopHtml({ customClass: 'salary-slip-brand', showDivider: 
 </tr>
 </thead>
 <tbody>
-<tr>
-<td>${AppConfig.escapeHtml(slip.basicLabel)}</td>
-<td class="text-right">Rp ${slip.basicSalary.toLocaleString('id-ID')}</td>
-</tr>
-<tr>
-<td>${AppConfig.escapeHtml(slip.functionalLabel)}</td>
-<td class="text-right">Rp ${slip.functionalAllowance.toLocaleString('id-ID')}</td>
-</tr>
-<tr>
-<td>${AppConfig.escapeHtml(slip.teachingLabel)}</td>
-<td class="text-right">Rp ${slip.teachingAllowance.toLocaleString('id-ID')}</td>
-</tr>
+${incomeRowsHtml}
 <tr>
 <td><strong>Total Penghasilan Kotor</strong></td>
 <td class="text-right"><strong>Rp ${slip.grossSalary.toLocaleString('id-ID')}</strong></td>
@@ -4687,10 +4765,7 @@ ${AppConfig.getOfficialKopHtml({ customClass: 'salary-slip-brand', showDivider: 
 </tr>
 </thead>
 <tbody>
-<tr>
-<td>${AppConfig.escapeHtml(slip.deductionLabel)}</td>
-<td class="text-right">Rp ${slip.deductions.toLocaleString('id-ID')}</td>
-</tr>
+${deductionRowsHtml}
 <tr class="salary-slip-total-row">
 <td><strong>TOTAL GAJI BERSIH (TAKE HOME PAY)</strong></td>
 <td class="text-right"><strong>Rp ${slip.netSalary.toLocaleString('id-ID')}</strong></td>
@@ -4705,14 +4780,20 @@ ${AppConfig.getOfficialKopHtml({ customClass: 'salary-slip-brand', showDivider: 
 <br><small class="text-muted">NBM: ${AppConfig.escapeHtml(slip.nbm)}</small>
 </div>
 <div class="salary-slip-sig-box">
-<span>Sedati, 28 ${cutoff.monthLabel}<br>Waka Keuangan / Bendahara</span>
+<span>Sedati, ${cutoff.endDay || 28} ${cutoff.monthLabel}<br>Waka Keuangan / Bendahara</span>
 <div class="salary-slip-sig-space"></div>
-<strong>Bendahara Keuangan</strong>
+<strong>${AppConfig.escapeHtml(settings?.wakaKeuanganName || 'Bendahara Keuangan')}</strong>
 <br><small class="text-muted">SD Muhammadiyah 1 Sedati</small>
 </div>
 </div>
 </div>
 `;
+const monthSel = document.getElementById('slip-period-month');
+if (monthSel) {
+monthSel.onchange = (e) => {
+if (e.target.value) GuruPages.renderSalarySlip(container, e.target.value);
+};
+}
 const btnPrint = document.getElementById('btn-print-slip');
 if (btnPrint) {
 btnPrint.onclick = () => window.print();
