@@ -320,6 +320,9 @@ const App = {
     });
   },
   init() {
+    if (typeof AppConfig !== 'undefined' && AppConfig.installGlobalInputCasing) {
+      AppConfig.installGlobalInputCasing(document);
+    }
     const menuButton = document.getElementById('btn-menu-toggle');
     const closeButton = document.getElementById('btn-menu-close');
     const sidebar = document.getElementById('sidebar');

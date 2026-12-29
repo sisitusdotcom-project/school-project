@@ -1392,9 +1392,13 @@ const DB = {
     }
     const payload = {
       ...data,
+      name: (data?.name && AppConfig.formatPersonTitleCase) ? AppConfig.formatPersonTitleCase(data.name) : data?.name,
+      birthPlace: (data?.birthPlace && AppConfig.normalizePlaceName) ? AppConfig.normalizePlaceName(data.birthPlace) : (data?.birthPlace || ''),
+      originSchool: (data?.originSchool && AppConfig.formatSchoolName) ? AppConfig.formatSchoolName(data.originSchool) : (data?.originSchool || ''),
       nis: cleanNis,
       parentId: resolvedParentId || studentId
     };
+    if (AppConfig.validateNumericRecord) AppConfig.validateNumericRecord(payload);
     const updates = this._buildStudentMultiPathUpdates(studentId, payload, existingStudent, classesMap);
     await db.ref().update(updates);
     await this._syncLastNisToActual().catch(() => {});
@@ -1619,14 +1623,14 @@ const DB = {
     }
     const existingStudent = await this.getStudent(studentId);
     const updates = this._buildStudentMultiPathUpdates(studentId, {
-      name,
+      name: AppConfig.formatPersonTitleCase ? AppConfig.formatPersonTitleCase(name) : name,
       nis: cleanNis,
       nisn: reg.nisn || '',
       nik: reg.nik || '',
       birthDate: studentBirthDate,
-      birthPlace: reg.tempat_lahir || reg.birthPlace || '',
+      birthPlace: AppConfig.normalizePlaceName ? AppConfig.normalizePlaceName(reg.tempat_lahir || reg.birthPlace || '') : (reg.tempat_lahir || reg.birthPlace || ''),
       religion: reg.agama || reg.religion || '',
-      originSchool: reg.asal_tk || reg.originSchool || '',
+      originSchool: AppConfig.formatSchoolName ? AppConfig.formatSchoolName(reg.asal_tk || reg.originSchool || '') : (reg.asal_tk || reg.originSchool || ''),
       gender,
       classId,
       parentId: parentUid,
@@ -2283,7 +2287,8 @@ const DB = {
           status: existingEmp?.status || 'Aktif',
           updatedAt: new Date().toISOString()
         };
-        updates[`personnel/directory/${empId}`] = empPayload;
+        if (AppConfig.validateNumericRecord) AppConfig.validateNumericRecord(empPayload);
+    updates[`personnel/directory/${empId}`] = empPayload;
         updates[`public/gtk/${empId}`] = AppConfig.buildGtkPublicRecord(empId, empPayload, { ...userPayload, id: resolvedUid });
         const libPayload = AppConfig.buildLibraryMemberPayload('GTK', { ...userPayload, ...empPayload }, resolvedUid);
         if (libPayload.code) {
@@ -2455,7 +2460,7 @@ const DB = {
     const empPayload = {
       ...existingEmp,
       id: empId,
-      name: data.name || existingEmp.name || existingUser.name || '',
+      name: AppConfig.formatPersonTitleCase ? AppConfig.formatPersonTitleCase(data.name || existingEmp.name || existingUser.name || '') : (data.name || existingEmp.name || existingUser.name || ''),
       nik: data.nik !== undefined ? data.nik : (existingEmp.nik || ''),
       nbm: data.nbm !== undefined ? data.nbm : (existingEmp.nbm || ''),
       nuptk: data.nuptk !== undefined ? data.nuptk : (existingEmp.nuptk || ''),
@@ -2482,6 +2487,7 @@ const DB = {
       status: data.status || existingEmp.status || 'Aktif',
       updatedAt: new Date().toISOString()
     };
+    if (AppConfig.validateNumericRecord) AppConfig.validateNumericRecord(empPayload);
     updates[`personnel/directory/${empId}`] = empPayload;
     if (uid) {
       const nextAssignments = Array.isArray(data.assignments) ? data.assignments : (existingUser.assignments || []);
@@ -3569,6 +3575,7 @@ const DB = {
       if (cleanData.ktpAddress !== undefined) cleanData.address = cleanData.ktpAddress;
       if (cleanData.ktpAddressDetail !== undefined) cleanData.addressDetail = cleanData.ktpAddressDetail;
     }
+    if (AppConfig.validateNumericRecord) AppConfig.validateNumericRecord(cleanData);
     const nowIso = new Date().toISOString();
     const updates = {};
     if (cleanData.name) updates[`users/${uid}/name`] = cleanData.name;
@@ -3649,6 +3656,7 @@ const DB = {
       cleanData.province = kkd.province || '';
       cleanData.postalCode = kkd.postalCode || '';
     }
+    if (AppConfig.validateNumericRecord) AppConfig.validateNumericRecord(cleanData);
     const nowIso = new Date().toISOString();
     const updates = {};
     Object.entries(cleanData).forEach(([k, v]) => {

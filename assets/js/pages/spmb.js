@@ -1,4 +1,7 @@
 document.addEventListener('DOMContentLoaded', () => {
+if (typeof MusadaSSOT !== 'undefined' && MusadaSSOT.installInputCasing) {
+MusadaSSOT.installInputCasing(document);
+}
 const spmbForm = document.getElementById('spmbForm');
 const penyakitSelect = document.getElementById('penyakit');
 const penyakitLainnya = document.getElementById('penyakit_lainnya');

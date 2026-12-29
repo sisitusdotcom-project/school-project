@@ -137,7 +137,7 @@
     let clean = String(raw || '').trim().replace(/\s+/g, ' ');
     if (!clean || clean === '-') return '';
     clean = clean.replace(/\s+-\s+/g, '-');
-    const acronyms = new Set(['TK', 'KB', 'RA', 'BA', 'TPA', 'SPS', 'PG', 'PAUD', 'PAUDIT', 'KBIT', 'TKIT', 'SDIT', 'SD', 'SDN', 'SDS', 'SDM', 'MI', 'MTS', 'SMP', 'IT', 'ABA', 'GFC', 'DWP', 'PGRI', 'NU', 'YPM', 'PP', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X']);
+    const acronyms = new Set(['TK', 'KB', 'RA', 'BA', 'TPA', 'SPS', 'PG', 'PAUD', 'PAUDIT', 'KBIT', 'TKIT', 'SDIT', 'SD', 'SDN', 'SDS', 'SDM', 'MI', 'MTS', 'SMP', 'IT', 'ABA', 'GFC', 'DWP', 'PGRI', 'NU', 'YPM', 'PP', 'BRI', 'BNI', 'BCA', 'BSI', 'BTN', 'BPD', 'BPR', 'PT', 'CV', 'UD', 'TBK', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X']);
     const smallWords = new Set(['dan', 'di', 'ke', 'dari', 'yang']);
     return clean.split(' ').map((token, idx) => {
       if (token.includes('-') && !/^-+$/.test(token)) {
@@ -158,6 +158,358 @@
       if (idx > 0 && smallWords.has(low)) return low;
       return low.charAt(0).toUpperCase() + low.slice(1);
     }).join(' ');
+  }
+  function formatTitleCase(raw = '') {
+    const clean = String(raw || '').trim().replace(/\s+/g, ' ');
+    if (!clean || clean === '-') return '';
+    const acronyms = new Set(['TK', 'KB', 'RA', 'BA', 'PAUD', 'SD', 'SDN', 'MI', 'PAI', 'BTQ', 'UMMI', 'TIK', 'STEM', 'PJOK', 'PKN', 'PPKN', 'IPA', 'IPS', 'IT', 'STS', 'SAS', 'SAT', 'KBM', 'P5', 'HW', 'LCD', 'LED', 'AC', 'PC', 'TV', 'HDMI', 'UPS', 'USB', 'LAN', 'WIFI', 'AP', 'PR', 'SK', 'BKU', 'BOS', 'RKAS', 'MUSADA', 'PIC', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X']);
+    const smallWords = new Set(['dan', 'di', 'ke', 'dari', 'yang', 'untuk', 'atau', 'pada', 'dalam', 'dengan']);
+    return clean.split(' ').map((token, idx) => {
+      if (token.includes('-') && !/^-+$/.test(token)) {
+        return token.split('-').map((seg) => {
+          const upSeg = seg.replace(/\./g, '').toUpperCase();
+          if (acronyms.has(upSeg)) return seg.toUpperCase();
+          if (/^\d+[a-zA-Z]+$|^[a-zA-Z]+\d+[a-zA-Z0-9]*$/.test(seg)) return seg.toUpperCase();
+          const low = seg.toLowerCase();
+          return low.charAt(0).toUpperCase() + low.slice(1);
+        }).join('-');
+      }
+      if (/^\d+[a-zA-Z]+$|^[a-zA-Z]+\d+[a-zA-Z0-9]*$/.test(token)) return token.toUpperCase();
+      const up = token.replace(/\.+$/, '').toUpperCase();
+      if (acronyms.has(up)) return token.endsWith('.') ? `${up}.` : up;
+      const low = token.toLowerCase();
+      if (idx > 0 && smallWords.has(low)) return low;
+      return low.charAt(0).toUpperCase() + low.slice(1);
+    }).join(' ');
+  }
+  function formatSentenceCase(raw = '') {
+    const src = String(raw || '').trim();
+    if (!src) return '';
+    const sentenceAcronyms = new Set(['SD', 'TK', 'KB', 'PAUD', 'MI', 'PAI', 'BTQ', 'UMMI', 'STS', 'SAS', 'SAT', 'KBM', 'TP', 'P5', 'KKM', 'RPP', 'GTK', 'KTP', 'KK', 'NIK', 'NIS', 'NISN', 'NBM', 'NUPTK', 'SK', 'SPMB', 'PPDB', 'BPJS', 'UIG', 'SOP', 'WA', 'HP', 'BKU', 'RKAS', 'MUSADA', 'I', 'II', 'III', 'IV', 'V']);
+    return src.split(/\r?\n/).map((line) => {
+      let cleanLine = line.replace(/[ \t]+/g, ' ').trim();
+      if (!cleanLine) return '';
+      const lettersOnly = cleanLine.replace(/[^A-Za-z]/g, '');
+      const hasLower = /[a-z]/.test(lettersOnly);
+      if (!hasLower && lettersOnly.length >= 6) {
+        cleanLine = cleanLine.toLowerCase().replace(/\b([a-z0-9]+)\b/g, (w) => {
+          const up = w.toUpperCase();
+          return sentenceAcronyms.has(up) ? up : w;
+        });
+      }
+      cleanLine = cleanLine.replace(/(^|[.!?]\s+)([a-z])/g, (_, prefix, ch) => prefix + ch.toUpperCase());
+      return cleanLine;
+    }).join('\n');
+  }
+  const INPUT_CASING_RULES = Object.freeze({
+    ignore: Object.freeze([
+      'email', 'login-email', 'profile-account-email', 'password', 'profile-account-password', 'usr-password',
+      'search', 'statusCheckInput', 'nik', 'nbm', 'nuptk', 'nis', 'nisn', 'noKk', 'st-nik', 'st-nokk', 'gtk-nik', 'gtk-nbm', 'gtk-nuptk',
+      'fatherNik', 'st-father-nik', 'motherNik', 'st-mother-nik', 'guardianNik', 'st-guardian-nik',
+      'phone', 'st-phone', 'gtk-phone', 'wa_orangtua', 'telepon_orangtua', 'landlinePhone', 'st-landline', 'ext-phone',
+      'postalCode', 'rt', 'rw', 'latitude', 'st-lat', 'longitude', 'st-lng', 'bankAccount', 'st-bank-account', 'ext-acc', 'prof-bankAccount',
+      'golongan', 'prof-golongan', 'char-short-desc', 'batch-eks-short-desc', 'set-year', 'academicYear', 'fiscalYear', 'period',
+      'set-school-accr', 'verse', 'lbl-tahfidz-verse', 'graduationYear', 'gtk-gradyear', 'p5-year', 'set-geo-acc'
+    ]),
+    upper: Object.freeze([
+      'code', 'sub-code', 'shortName', 'set-school-short', 'set-school-name', 'reportCoverMinistry', 'set-cover-ministry',
+      'docNo', 'refNo', 'fin-ledger-ref', 'pay-bill-ref', 'reportNo', 'certificateNo',
+      'noAkta', 'st-noakta', 'skhun', 'st-skhun', 'unExamNo', 'st-un-no', 'ijazahTkNumber', 'st-ijazah-no',
+      'kpsNumber', 'st-kps-no', 'kipNumber', 'st-kip', 'kksNumber', 'st-kks-no', 'dapodikId',
+      'set-school-npsn', 'set-school-nss', 'npsn', 'nss'
+    ]),
+    lower: Object.freeze([
+      'email_orangtua', 'emailOrangtua', 'st-parent-email', 'gtk-contact-email', 'usr-email', 'set-school-email', 'website', 'set-school-website'
+    ]),
+    person: Object.freeze([
+      'st-name', 'gtk-name', 'usr-name', 'stu-name', 'nama_lengkap', 'nama_siswa', 'nama_ibu', 'nama_ayah',
+      'fatherName', 'st-father-name', 'motherName', 'st-mother-name', 'guardianName', 'st-guardian-name',
+      'kipName', 'st-kip-name', 'bankAccountHolder', 'st-bank-holder',
+      'pic', 'picName', 'borrower', 'technician', 'inspector', 'ext-name', 'asg-person', 'eks-add-person', 'acc-examiner'
+    ]),
+    address: Object.freeze([
+      'ktpAddress', 'address', 'street', 'set-school-street', 'alamat_lengkap', 'alamat'
+    ]),
+    place: Object.freeze([
+      'birthPlace', 'st-birthplace', 'gtk-birthplace', 'tempat_lahir', 'nationality', 'st-nationality',
+      'hamlet', 'village', 'district', 'regency', 'province',
+      'set-cover-city', 'set-school-village', 'set-school-district', 'set-school-regency', 'set-school-province'
+    ]),
+    school_org: Object.freeze([
+      'originSchool', 'st-origin-school', 'sekolah_asal', 'asal_tk', 'destinationSchool',
+      'invitingInstitution', 'organizer', 'partner', 'bankName', 'st-bank-name', 'ext-bank', 'prof-bankName'
+    ]),
+    education: Object.freeze([
+      'education', 'gtk-education'
+    ]),
+    title: Object.freeze([
+      'cls-name', 'sub-name', 'char-name', 'eks-name', 'p5-title', 'self-ummi-cls-name', 'self-ummi-room',
+      'ov-title', 'fb-inp-title', 'asg-activityName', 'eks-add-activity', 'ext-specialty', 'eks-schedule',
+      'fin-ledger-desc', 'bku-desc', 'title', 'subject', 'topic', 'location', 'room', 'area', 'item',
+      'component', 'talentType', 'eventTheme', 'surah', 'category', 'position', 'structuralAmanah', 'currentActivity'
+    ]),
+    sentence: Object.freeze([
+      'reason', 'description', 'notes', 'note', 'material', 'tasks', 'observation', 'findings', 'followUp',
+      'target', 'humasFeedback', 'reviewerFeedback', 'catatan', 'teachingDuty', 'response', 'action', 'purpose', 'achievements',
+      'fb-inp-desc', 'attendance-late-reason-input', 'attendance-proof-note', 'corr-reason',
+      'req-notes', 'res-notes', 'res-tasmi-notes', 'eval-tasmi-notes', 'prog-notes', 'self-ummi-desc', 'p5-desc', 'p5-narrative', 'input-att-note'
+    ])
+  });
+  function resolveFieldCasingMode(elOrKey, context = {}) {
+    const isObj = elOrKey && typeof elOrKey === 'object';
+    const el = isObj ? elOrKey : null;
+    if (el) {
+      if (el.readOnly || el.disabled) return 'none';
+      if (el.dataset && el.dataset.autocase) return el.dataset.autocase;
+      if (el.dataset && el.dataset.noAutocase !== undefined) return 'none';
+      const tag = String(el.tagName || '').toLowerCase();
+      if (tag !== 'input' && tag !== 'textarea') return 'none';
+      const type = String(el.type || 'text').toLowerCase();
+      if (['hidden', 'password', 'search', 'url', 'date', 'month', 'time', 'week', 'number', 'file', 'checkbox', 'radio', 'range', 'color'].includes(type)) return 'none';
+      const placeholder = String(el.placeholder || '').toLowerCase();
+      if (placeholder.startsWith('cari ') || el.classList?.contains('addr-combo-input')) return 'none';
+    }
+    const rawKey = isObj ? String(el.id || el.name || '') : String(elOrKey || '');
+    const id = isObj ? String(el.id || '') : '';
+    const nameAttr = isObj ? String(el.name || '') : '';
+    const strippedKey = rawKey.replace(/^mk-field-/, '');
+    const candidates = [id, nameAttr, strippedKey, rawKey].filter(Boolean);
+    if (candidates.some((c) => INPUT_CASING_RULES.ignore.includes(c) || c.startsWith('search-') || c.endsWith('-search'))) {
+      return 'none';
+    }
+    if (id.endsWith('-street')) return 'address';
+    if (id.endsWith('-hamlet')) return 'place';
+    const modes = ['upper', 'lower', 'person', 'address', 'place', 'school_org', 'education', 'title', 'sentence'];
+    for (const mode of modes) {
+      const list = INPUT_CASING_RULES[mode] || [];
+      if (candidates.some((c) => list.includes(c))) return mode;
+    }
+    if (candidates.includes('name')) {
+      const hash = String(context.hash || (typeof location !== 'undefined' ? location.hash : '')).toLowerCase();
+      if (hash.includes('/facilities') || hash.includes('/subjects') || hash.includes('/characters') || hash.includes('/extracurriculars') || hash.includes('/classes')) {
+        return 'title';
+      }
+      return 'person';
+    }
+    if (el) {
+      if (String(el.type || '').toLowerCase() === 'email') return 'lower';
+      if (String(el.tagName || '').toLowerCase() === 'textarea') return 'sentence';
+    }
+    return 'none';
+  }
+  function normalizeFieldValueByMode(mode = 'none', rawVal = '') {
+    const val = String(rawVal === undefined || rawVal === null ? '' : rawVal);
+    if (!val || mode === 'none') return val;
+    if (mode !== 'lower' && /^(https?:\/\/|www\.)/i.test(val.trim())) return val.trim();
+    if (mode === 'upper') return val.replace(/\s+/g, ' ').trim().toUpperCase();
+    if (mode === 'lower') return val.trim().toLowerCase();
+    if (mode === 'person') return formatPersonTitleCase(val);
+    if (mode === 'address') return normalizeGtkAddress(val);
+    if (mode === 'place') return normalizePlaceName(val);
+    if (mode === 'school_org') return formatSchoolName(val);
+    if (mode === 'education') return normalizeGtkEducation(val);
+    if (mode === 'title') return formatTitleCase(val);
+    if (mode === 'sentence') return formatSentenceCase(val);
+    return val;
+  }
+  const INPUT_NUMERIC_RULES = Object.freeze([
+    Object.freeze({ keys: ['nik', 'st-nik', 'gtk-nik', 'noKk', 'st-nokk', 'fatherNik', 'st-father-nik', 'motherNik', 'st-mother-nik', 'guardianNik', 'st-guardian-nik'], label: 'NIK / No. KK', kind: 'digits', exact: 16, max: 16 }),
+    Object.freeze({ keys: ['nuptk', 'gtk-nuptk'], label: 'NUPTK', kind: 'digits', exact: 16, max: 16 }),
+    Object.freeze({ keys: ['nisn', 'stu-nisn'], label: 'NISN', kind: 'digits', exact: 10, max: 10 }),
+    Object.freeze({ keys: ['postalCode', 'set-school-postal'], label: 'Kode Pos', kind: 'digits', exact: 5, max: 5 }),
+    Object.freeze({ keys: ['npsn', 'set-school-npsn'], label: 'NPSN', kind: 'digits', exact: 8, max: 8 }),
+    Object.freeze({ keys: ['nss', 'set-school-nss'], label: 'NSS', kind: 'digits', exact: 12, max: 12 }),
+    Object.freeze({ keys: ['fatherBirthYear', 'st-father-year', 'motherBirthYear', 'st-mother-year', 'guardianBirthYear', 'st-guardian-year', 'graduationYear', 'gtk-gradyear'], label: 'Tahun (4 Digit)', kind: 'digits', exact: 4, max: 4 }),
+    Object.freeze({ keys: ['nbm', 'gtk-nbm'], label: 'NBM', kind: 'digits', min: 5, max: 16 }),
+    Object.freeze({ keys: ['nis', 'stu-nis', 'mk-spmb-nis'], label: 'NIS', kind: 'digits', min: 3, max: 10 }),
+    Object.freeze({ keys: ['rt', 'rw'], label: 'RT / RW', kind: 'digits', max: 3 }),
+    Object.freeze({ keys: ['phone', 'st-phone', 'gtk-phone', 'wa_orangtua', 'telepon_orangtua', 'landlinePhone', 'st-landline', 'ext-phone'], label: 'Nomor Telepon / WA', kind: 'phone', min: 7, max: 15 }),
+    Object.freeze({ keys: ['bankAccount', 'st-bank-account', 'ext-acc', 'prof-bankAccount'], label: 'Nomor Rekening Bank', kind: 'digits', min: 6, max: 25 }),
+    Object.freeze({ keys: ['latitude', 'st-lat', 'longitude', 'st-lng'], label: 'Koordinat', kind: 'decimal', signed: true, max: 20 }),
+    Object.freeze({ keys: ['distanceKm', 'st-distance'], label: 'Jarak', kind: 'decimal', signed: false, max: 8 })
+  ]);
+  function resolveNumericFieldRule(elOrKey) {
+    const isObj = elOrKey && typeof elOrKey === 'object';
+    const el = isObj ? elOrKey : null;
+    if (el && (el.readOnly || el.disabled)) return null;
+    if (el && el.dataset && el.dataset.numeric) {
+      const nKind = el.dataset.numeric;
+      return {
+        label: el.dataset.numericLabel || 'Kolom ini',
+        kind: nKind === 'decimal' ? 'decimal' : (nKind === 'phone' ? 'phone' : 'digits'),
+        signed: el.dataset.numericSigned === 'true',
+        exact: el.dataset.exactLength ? Number(el.dataset.exactLength) : 0,
+        min: el.dataset.minLength ? Number(el.dataset.minLength) : 0,
+        max: el.dataset.maxLength ? Number(el.dataset.maxLength) : (el.maxLength > 0 ? el.maxLength : 0)
+      };
+    }
+    const rawKey = isObj ? String(el.id || el.name || '') : String(elOrKey || '');
+    const id = isObj ? String(el.id || '') : '';
+    const nameAttr = isObj ? String(el.name || '') : '';
+    const strippedKey = rawKey.replace(/^mk-field-/, '');
+    const candidates = [id, nameAttr, strippedKey, rawKey].filter(Boolean);
+    if (id.endsWith('-postal')) return INPUT_NUMERIC_RULES.find((r) => r.keys.includes('postalCode'));
+    if (id.endsWith('-rt') || id.endsWith('-rw')) return INPUT_NUMERIC_RULES.find((r) => r.keys.includes('rt'));
+    for (const rule of INPUT_NUMERIC_RULES) {
+      if (candidates.some((c) => rule.keys.includes(c))) return rule;
+    }
+    return null;
+  }
+  function sanitizeNumericValue(rawVal = '', rule = null) {
+    let val = String(rawVal === undefined || rawVal === null ? '' : rawVal);
+    if (!rule) return val;
+    if (rule.kind === 'digits') {
+      val = val.replace(/\D/g, '');
+      if (rule.max && val.length > rule.max) val = val.slice(0, rule.max);
+      return val;
+    }
+    if (rule.kind === 'phone') {
+      const trimmed = val.trim();
+      const leadPlus = trimmed.startsWith('+') ? '+' : '';
+      let digits = trimmed.replace(/\D/g, '');
+      if (rule.max && digits.length > rule.max) digits = digits.slice(0, rule.max);
+      return digits ? (leadPlus + digits) : '';
+    }
+    if (rule.kind === 'decimal') {
+      val = val.replace(/,/g, '.').replace(/[^0-9.\-]/g, '');
+      const neg = rule.signed && val.startsWith('-') ? '-' : '';
+      val = val.replace(/-/g, '');
+      const dotIdx = val.indexOf('.');
+      if (dotIdx >= 0) {
+        val = val.slice(0, dotIdx + 1) + val.slice(dotIdx + 1).replace(/\./g, '');
+      }
+      const res = neg + val;
+      return rule.max && res.length > rule.max ? res.slice(0, rule.max) : res;
+    }
+    return val;
+  }
+  function validateNumericFieldValue(rawVal = '', rule = null, customLabel = '') {
+    if (!rule) return '';
+    const val = String(rawVal === undefined || rawVal === null ? '' : rawVal).trim();
+    if (!val) return '';
+    const label = customLabel || rule.label || 'Kolom ini';
+    if (rule.kind === 'digits') {
+      if (!/^\d+$/.test(val)) return `${label} hanya boleh berisi angka.`;
+      if (rule.exact && val.length !== rule.exact) {
+        return `${label} harus terdiri dari tepat ${rule.exact} angka (saat ini ${val.length} angka).`;
+      }
+      if (rule.min && val.length < rule.min) {
+        return `${label} minimal terdiri dari ${rule.min} angka (saat ini ${val.length} angka).`;
+      }
+    } else if (rule.kind === 'phone') {
+      const digits = val.replace(/\D/g, '');
+      if (!/^\+?\d+$/.test(val) || !digits) return `${label} hanya boleh berisi angka.`;
+      if (rule.min && digits.length < rule.min) {
+        return `${label} minimal terdiri dari ${rule.min} angka (saat ini ${digits.length} angka).`;
+      }
+    } else if (rule.kind === 'decimal') {
+      const rx = rule.signed ? /^-?\d+(?:\.\d+)?$/ : /^\d+(?:\.\d+)?$/;
+      if (!rx.test(val)) return `${label} harus berupa angka desimal yang valid.`;
+    }
+    return '';
+  }
+  function validateNumericRecord(record = {}, labelsMap = {}) {
+    if (!record || typeof record !== 'object') return;
+    for (const [k, v] of Object.entries(record)) {
+      if (v === undefined || v === null || String(v).trim() === '') continue;
+      const rule = resolveNumericFieldRule(k);
+      if (!rule) continue;
+      const msg = validateNumericFieldValue(String(v), rule, labelsMap[k] || '');
+      if (msg) {
+        const err = new Error(msg);
+        err.code = 'INVALID_NUMERIC_FIELD';
+        err.field = k;
+        throw err;
+      }
+    }
+  }
+  function installInputCasing(rootEl = null) {
+    if (typeof document === 'undefined') return false;
+    const root = rootEl || document;
+    if (root.__musadaInputCasingInstalled) return false;
+    root.__musadaInputCasingInstalled = true;
+    const getFieldLabel = (el) => {
+      if (el.id) {
+        const lbl = root.querySelector(`label[for="${el.id}"]`);
+        if (lbl && lbl.textContent) return lbl.textContent.replace(/\*/g, '').trim();
+      }
+      const grp = el.closest('.form-group, .profile-form-group');
+      const grpLbl = grp ? grp.querySelector('label') : null;
+      return grpLbl && grpLbl.textContent ? grpLbl.textContent.replace(/\*/g, '').trim() : '';
+    };
+    const applyNumeric = (el, checkLength = false) => {
+      const rule = resolveNumericFieldRule(el);
+      if (!rule) return true;
+      if (rule.kind === 'digits' || rule.kind === 'phone' || rule.kind === 'decimal') {
+        el.setAttribute('inputmode', rule.kind === 'decimal' ? 'decimal' : (rule.kind === 'phone' ? 'tel' : 'numeric'));
+        if (rule.max && el.type !== 'number') el.maxLength = rule.max;
+      }
+      if (el.type !== 'number') {
+        const selStart = typeof el.selectionStart === 'number' ? el.selectionStart : null;
+        const cleanVal = sanitizeNumericValue(el.value, rule);
+        if (cleanVal !== el.value) {
+          const prevLen = el.value.length;
+          el.value = cleanVal;
+          if (selStart !== null && document.activeElement === el) {
+            const delta = prevLen - cleanVal.length;
+            const nextPos = Math.max(0, selStart - Math.max(0, delta));
+            try { el.setSelectionRange(nextPos, nextPos); } catch (_) {}
+          }
+        }
+      }
+      if (checkLength) {
+        const errMsg = validateNumericFieldValue(el.value, rule, getFieldLabel(el));
+        el.setCustomValidity(errMsg);
+        return !errMsg;
+      }
+      el.setCustomValidity('');
+      return true;
+    };
+    const applyToElement = (el, validateLen = true) => {
+      if (!el || typeof el.value !== 'string') return true;
+      const numericOk = applyNumeric(el, validateLen);
+      const mode = resolveFieldCasingMode(el);
+      if (mode !== 'none') {
+        const normalized = normalizeFieldValueByMode(mode, el.value);
+        if (normalized !== el.value) {
+          el.value = normalized;
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      }
+      return numericOk;
+    };
+    root.addEventListener('focusin', (ev) => {
+      const target = ev.target;
+      if (target && typeof target.matches === 'function' && target.matches('input')) {
+        applyNumeric(target, false);
+      }
+    });
+    root.addEventListener('input', (ev) => {
+      const target = ev.target;
+      if (target && typeof target.matches === 'function' && target.matches('input')) {
+        applyNumeric(target, false);
+      }
+    });
+    root.addEventListener('focusout', (ev) => {
+      const target = ev.target;
+      if (!target || typeof target.matches !== 'function') return;
+      if (target.matches('input, textarea')) applyToElement(target, true);
+    });
+    root.addEventListener('submit', (ev) => {
+      const form = ev.target;
+      if (!form || typeof form.querySelectorAll !== 'function') return;
+      let firstInvalid = null;
+      form.querySelectorAll('input, textarea').forEach((el) => {
+        const ok = applyToElement(el, true);
+        if (!ok && !firstInvalid) firstInvalid = el;
+      });
+      if (firstInvalid || !form.checkValidity()) {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        form.reportValidity();
+      }
+    }, true);
+    return true;
   }
   function getGtkUid(nameOrId = '') {
     const raw = String(nameOrId || '').trim();
@@ -1199,6 +1551,17 @@
     cleanPersonName,
     formatPersonTitleCase,
     formatSchoolName,
+    formatTitleCase,
+    formatSentenceCase,
+    INPUT_CASING_RULES,
+    resolveFieldCasingMode,
+    normalizeFieldValueByMode,
+    INPUT_NUMERIC_RULES,
+    resolveNumericFieldRule,
+    sanitizeNumericValue,
+    validateNumericFieldValue,
+    validateNumericRecord,
+    installInputCasing,
     getGtkUid,
     getGtkEmpId,
     getDefaultEmailFromUid,

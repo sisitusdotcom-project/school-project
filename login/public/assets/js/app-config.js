@@ -1277,6 +1277,17 @@
     const cleanPersonName = (v) => S.cleanPersonName(v);
     const formatPersonTitleCase = (v) => S.formatPersonTitleCase(v);
     const formatSchoolName = (v) => S.formatSchoolName(v);
+    const formatTitleCase = (v) => S.formatTitleCase(v);
+    const formatSentenceCase = (v) => S.formatSentenceCase(v);
+    const INPUT_CASING_RULES = S.INPUT_CASING_RULES || {};
+    const resolveFieldCasingMode = (el, ctx) => S.resolveFieldCasingMode(el, ctx);
+    const normalizeFieldValueByMode = (m, v) => S.normalizeFieldValueByMode(m, v);
+    const INPUT_NUMERIC_RULES = S.INPUT_NUMERIC_RULES || [];
+    const resolveNumericFieldRule = (el) => S.resolveNumericFieldRule(el);
+    const sanitizeNumericValue = (v, r) => S.sanitizeNumericValue(v, r);
+    const validateNumericFieldValue = (v, r, lbl) => S.validateNumericFieldValue(v, r, lbl);
+    const validateNumericRecord = (rec, lbls) => S.validateNumericRecord(rec, lbls);
+    const installGlobalInputCasing = (r) => S.installInputCasing(r);
     const getGtkUid = (v) => S.getGtkUid(v);
     const getGtkEmpId = (v) => S.getGtkEmpId(v);
     const getDefaultEmailFromUid = (v) => S.getDefaultEmailFromUid(v);
@@ -3092,6 +3103,17 @@
         cleanPersonName,
         formatPersonTitleCase,
         formatSchoolName,
+        formatTitleCase,
+        formatSentenceCase,
+        INPUT_CASING_RULES,
+        resolveFieldCasingMode,
+        normalizeFieldValueByMode,
+        INPUT_NUMERIC_RULES,
+        resolveNumericFieldRule,
+        sanitizeNumericValue,
+        validateNumericFieldValue,
+        validateNumericRecord,
+        installGlobalInputCasing,
         getGtkUid,
         getGtkEmpId,
         getDefaultEmailFromUid,
