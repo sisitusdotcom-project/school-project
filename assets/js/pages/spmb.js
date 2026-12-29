@@ -50,6 +50,10 @@ const payload = Object.fromEntries(formData.entries());
 const authWorkerUrl = String(window.CLOUDFLARE_AUTH_WORKER_URL || (typeof firebaseConfig !== 'undefined' && firebaseConfig.authWorkerUrl) || '').trim();
 let nextNisStr = '';
 let emailLogin = '';
+const initialPassword = (typeof MusadaSSOT !== 'undefined' && payload.tanggal_lahir)
+  ? MusadaSSOT.getStudentDefaultPassword(payload.tanggal_lahir, '')
+  : 'Password123!';
+let displayPassword = initialPassword;
 const namaSiswaDisplay = payload.nama_siswa || payload.nama_lengkap || 'Calon Siswa';
 let workerDone = false;
 if (authWorkerUrl) {
@@ -63,6 +67,8 @@ const workerData = await workerRes.json().catch(() => ({}));
 if (workerRes.ok && workerData.status === 'success') {
 nextNisStr = workerData.nis;
 emailLogin = workerData.email;
+if (workerData.defaultPassword) displayPassword = workerData.defaultPassword;
+else if (typeof MusadaSSOT !== 'undefined') displayPassword = MusadaSSOT.getStudentDefaultPassword(payload.tanggal_lahir || '', nextNisStr);
 workerDone = true;
 } else if (workerRes.status >= 400 && workerRes.status < 500) {
 throw new Error(workerData.message || 'Pendaftaran gagal divalidasi.');
@@ -74,12 +80,12 @@ console.warn('SPMB Auth Worker fallback to Client SDK:', workerErr);
 }
 if (!workerDone) {
 const apiKey = (typeof firebaseConfig !== 'undefined' && firebaseConfig.apiKey) || 'AIzaSyC9csv8TECoXln6CiAhRoj2tBJ8p3-sN-0';
-const defaultPwd = 'Password123!';
+const tempPwd = 'spmb_' + Date.now();
 const tempEmail = 'spmb_temp_' + Date.now() + '@musada.sch.id';
 const tempRes = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=' + apiKey, {
 method: 'POST',
 headers: { 'Content-Type': 'application/json' },
-body: JSON.stringify({ email: tempEmail, password: defaultPwd, returnSecureToken: true })
+body: JSON.stringify({ email: tempEmail, password: tempPwd, returnSecureToken: true })
 });
 const tempData = await tempRes.json();
 const tempToken = tempData.idToken;
@@ -111,11 +117,16 @@ headers: { 'Content-Type': 'application/json' },
 body: JSON.stringify({ idToken: tempToken })
 }).catch(() => {});
 }
-emailLogin = 'siswa' + nextNisStr + '@musada.sch.id';
+emailLogin = typeof MusadaSSOT !== 'undefined'
+  ? MusadaSSOT.getStudentEmail(nextNisStr)
+  : ('siswa' + nextNisStr + '@musada.sch.id');
+displayPassword = typeof MusadaSSOT !== 'undefined'
+  ? MusadaSSOT.getStudentDefaultPassword(payload.tanggal_lahir || '', nextNisStr)
+  : initialPassword;
 const officialRes = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=' + apiKey, {
 method: 'POST',
 headers: { 'Content-Type': 'application/json' },
-body: JSON.stringify({ email: emailLogin, password: defaultPwd, returnSecureToken: true })
+body: JSON.stringify({ email: emailLogin, password: displayPassword, returnSecureToken: true })
 });
 const officialData = await officialRes.json();
 const officialToken = officialData.idToken;
@@ -154,10 +165,10 @@ createdAt: Date.now()
 ]);
 }
 if (successContainer) {
-successContainer.innerHTML = '<div class="spmb-success-card"><div class="spmb-success-icon"><i class="ph ph-check-circle"></i></div><h4>Pendaftaran Berhasil! Akun Pra SD Siap Digunakan</h4><p>Data pendaftaran ananda <strong>' + namaSiswaDisplay + '</strong> telah berhasil tersimpan dengan NIS unik resmi sekolah:</p><div class="spmb-cred-box"><div><strong>NIS Calon Siswa:</strong> <span class="badge badge-primary">' + nextNisStr + '</span></div><div><strong>Username Login:</strong> <code>' + nextNisStr + '</code> atau <code>' + emailLogin + '</code></div><div><strong>Password Standar:</strong> <code>Password123!</code></div></div><p class="small text-muted">Gunakan NIS dan password di atas untuk masuk langsung ke Dashboard Akun Pra SD tanpa menunggu.</p><a href="/login/#/dashboard" class="btn-view-more-inline spmb-button spmb-button--primary"><i class="ph ph-sign-in"></i> Buka Dashboard Akun Pra SD Sekarang</a></div>';
+successContainer.innerHTML = '<div class="spmb-success-card"><div class="spmb-success-icon"><i class="ph ph-check-circle"></i></div><h4>Pendaftaran Berhasil! Akun Pra SD Siap Digunakan</h4><p>Data pendaftaran ananda <strong>' + namaSiswaDisplay + '</strong> telah berhasil tersimpan dengan NIS unik resmi sekolah:</p><div class="spmb-cred-box"><div><strong>NIS Calon Siswa:</strong> <span class="badge badge-primary">' + nextNisStr + '</span></div><div><strong>Username Login:</strong> <code>' + emailLogin + '</code> (atau <code>' + nextNisStr + '</code>)</div><div><strong>Password Awal (DDMMYYYY):</strong> <code>' + displayPassword + '</code></div></div><p class="small text-muted">Gunakan username dan password tanggal lahir di atas untuk masuk langsung ke Dashboard Akun Pra SD.</p><a href="/login/#/dashboard" class="btn-view-more-inline spmb-button spmb-button--primary"><i class="ph ph-sign-in"></i> Buka Dashboard Akun Pra SD Sekarang</a></div>';
 successContainer.scrollIntoView({ behavior: 'smooth' });
 } else {
-alert('Pendaftaran Berhasil! Nomor NIS: ' + nextNisStr + '. Password: Password123!');
+alert('Pendaftaran Berhasil! Username: ' + emailLogin + ' | Password: ' + displayPassword);
 }
 spmbForm.reset();
 if (penyakitLainnya) penyakitLainnya.classList.add('hidden');
@@ -185,10 +196,9 @@ statusCheckBtn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Memeriksa...';
 if (statusCheckResult) statusCheckResult.innerHTML = '';
 try {
 const cleanDigits = val.replace(/[^0-9]/g, '');
-let emailToTry = val;
-if (cleanDigits.length > 0 && cleanDigits.length <= 4 && !val.includes('@')) {
-emailToTry = 'siswa' + cleanDigits.padStart(4, '0') + '@musada.sch.id';
-}
+const emailToTry = typeof MusadaSSOT !== 'undefined'
+  ? MusadaSSOT.resolveStudentLoginEmail(val)
+  : (cleanDigits.length > 0 && cleanDigits.length <= 4 && !val.includes('@') ? 'siswa' + cleanDigits.padStart(4, '0') + '@musada.sch.id' : val);
 const apiKey = (typeof firebaseConfig !== 'undefined' && firebaseConfig.apiKey) || 'AIzaSyC9csv8TECoXln6CiAhRoj2tBJ8p3-sN-0';
 const signInRes = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=' + apiKey, {
 method: 'POST',

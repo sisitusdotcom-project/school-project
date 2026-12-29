@@ -1270,6 +1270,10 @@
     const normalizeNis = (v) => S.normalizeNis(v);
     const getStudentUid = (v) => S.getStudentUid(v);
     const getStudentEmail = (v) => S.getStudentEmail(v);
+    const resolveStudentLoginEmail = (v) => S.resolveStudentLoginEmail(v);
+    const extractStudentNisFromEmail = (v) => S.extractStudentNisFromEmail(v);
+    const formatStudentBirthDatePassword = (v) => S.formatStudentBirthDatePassword(v);
+    const getStudentDefaultPassword = (b, n) => S.getStudentDefaultPassword(b, n);
     const cleanPersonName = (v) => S.cleanPersonName(v);
     const getGtkUid = (v) => S.getGtkUid(v);
     const getGtkEmpId = (v) => S.getGtkEmpId(v);
@@ -3029,6 +3033,10 @@
         normalizeNis,
         getStudentUid,
         getStudentEmail,
+        resolveStudentLoginEmail,
+        extractStudentNisFromEmail,
+        formatStudentBirthDatePassword,
+        getStudentDefaultPassword,
         cleanPersonName,
         getGtkUid,
         getGtkEmpId,

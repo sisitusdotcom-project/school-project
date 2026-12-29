@@ -1045,6 +1045,7 @@ document.getElementById('stu-nis').value = s.nis || '';
 document.getElementById('stu-nisn').value = s.nisn || '';
 document.getElementById('stu-name').value = s.name;
 document.getElementById('stu-gender').value = s.gender || 'L';
+document.getElementById('stu-birthdate').value = s.birthDate || '';
 document.getElementById('stu-parent').value = s.parentId || '';
 App.openModal('modal-stu');
 };
@@ -1096,7 +1097,10 @@ container.innerHTML = `
 <div class="form-group"><label>NISN</label><input id="stu-nisn"></div>
 </div>
 <div class="form-group"><label>Nama Lengkap</label><input id="stu-name" required></div>
+<div class="form-split">
 <div class="form-group"><label>Jenis Kelamin</label><select id="stu-gender"><option value="L">Laki-laki</option><option value="P">Perempuan</option></select></div>
+<div class="form-group"><label>Tanggal Lahir (Password Awal: DDMMYYYY)</label><input type="date" id="stu-birthdate"></div>
+</div>
 <div class="form-group"><label>Tautkan Orang Tua</label><select id="stu-parent"><option value="">— Tidak ditautkan —</option>${ortuOptions}</select></div>
 </div>
 <div class="modal-footer">
@@ -1118,6 +1122,7 @@ document.getElementById('stu-nis').value = nextNis;
 document.getElementById('stu-nisn').value = '';
 document.getElementById('stu-name').value = '';
 document.getElementById('stu-gender').value = 'L';
+document.getElementById('stu-birthdate').value = '';
 document.getElementById('stu-parent').value = '';
 App.openModal('modal-stu');
 };
@@ -1133,6 +1138,7 @@ nis: nis,
 nisn: document.getElementById('stu-nisn').value.trim(),
 name: document.getElementById('stu-name').value.trim(),
 gender: document.getElementById('stu-gender').value,
+birthDate: document.getElementById('stu-birthdate').value,
 ...(parentVal ? { parentId: parentVal } : {})
 };
 try {

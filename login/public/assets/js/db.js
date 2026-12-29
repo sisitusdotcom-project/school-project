@@ -1216,7 +1216,7 @@ const DB = {
     let res = snap ? (snap.val() || {}) : {};
     if (!Object.keys(res).length) {
       const userEmail = (user.email || '').toLowerCase();
-      const userCleanNis = userEmail.replace('@musada.sch.id', '').replace('siswa', '');
+      const userCleanNis = AppConfig.extractStudentNisFromEmail(userEmail);
       try {
         const spmbSnap = await db.ref('spmb_registrations').once('value');
         const spmbVal = spmbSnap.val() || {};
@@ -1382,8 +1382,9 @@ const DB = {
     let resolvedParentId = data?.parentId || existingStudent?.parentId || '';
     if (!existingStudent && options.ensureAuth !== false && cleanNis && (!resolvedParentId || resolvedParentId === studentId)) {
       const email = AppConfig.getStudentEmail(cleanNis);
+      const defaultPwd = options.password || AppConfig.getStudentDefaultPassword(data?.birthDate || existingStudent?.birthDate || '', cleanNis);
       try {
-        const authRes = await this._createSecondaryAuthAccount(email, options.password || 'Password123!', data?.name || '', studentId);
+        const authRes = await this._createSecondaryAuthAccount(email, defaultPwd, data?.name || '', studentId);
         if (authRes.uid) resolvedParentId = authRes.uid;
       } catch (err) {
         console.warn('Auto Auth creation skipped:', err?.message || err);
@@ -1605,10 +1606,12 @@ const DB = {
       const matchedUser = Object.entries(users || {}).find(([, u]) => u && (AppConfig.normalizeNis(u.nis) === cleanNis || (reg.email_orangtua && u.email && u.email.toLowerCase() === String(reg.email_orangtua).toLowerCase())));
       if (matchedUser) parentUid = matchedUser[0];
     }
+    const studentBirthDate = reg.tanggal_lahir || reg.birthDate || '';
     if (!parentUid) {
       const email = AppConfig.getStudentEmail(cleanNis);
+      const defaultPwd = AppConfig.getStudentDefaultPassword(studentBirthDate, cleanNis);
       try {
-        const authRes = await this._createSecondaryAuthAccount(email, 'Password123!', name, studentId);
+        const authRes = await this._createSecondaryAuthAccount(email, defaultPwd, name, studentId);
         parentUid = authRes.uid || studentId;
       } catch (err) {
         parentUid = studentId;
@@ -1620,6 +1623,10 @@ const DB = {
       nis: cleanNis,
       nisn: reg.nisn || '',
       nik: reg.nik || '',
+      birthDate: studentBirthDate,
+      birthPlace: reg.tempat_lahir || reg.birthPlace || '',
+      religion: reg.agama || reg.religion || '',
+      originSchool: reg.asal_tk || reg.originSchool || '',
       gender,
       classId,
       parentId: parentUid,
@@ -2107,6 +2114,7 @@ const DB = {
         const nisn = findVal(row, 'NISN', 'nisn');
         const rawClass = findVal(row, 'KELAS/ROMBEL', 'KELAS', 'Kelas', 'classId');
         const rawGender = findVal(row, 'JENIS KELAMIN', 'L/P', 'JK', 'gender').toUpperCase();
+        const rawBirthDate = findVal(row, 'TANGGAL LAHIR', 'Tanggal Lahir', 'birthDate');
         if (!name || name.toLowerCase() === 'nama') {
           summary.skipped++;
           continue;
@@ -2130,7 +2138,8 @@ const DB = {
           let parentUid = sid;
           if (!dryRun && createAuth) {
             try {
-              const authRes = await this._createSecondaryAuthAccount(AppConfig.getStudentEmail(cleanNis), 'Password123!', name, sid);
+              const studentPwd = AppConfig.getStudentDefaultPassword(rawBirthDate, cleanNis);
+              const authRes = await this._createSecondaryAuthAccount(AppConfig.getStudentEmail(cleanNis), studentPwd, name, sid);
               if (authRes.uid) {
                 parentUid = authRes.uid;
                 summary.authCreated++;
@@ -2141,6 +2150,7 @@ const DB = {
             name,
             nis: cleanNis,
             nisn: nisn || '',
+            birthDate: rawBirthDate || '',
             gender,
             classId: resolvedClassId,
             parentId: parentUid,
@@ -3477,7 +3487,8 @@ const DB = {
           targetUid: sid,
           studentId: sid,
           name: s.name || sid,
-          email: users[pUid]?.email || AppConfig.getStudentEmail(cleanNis)
+          email: users[pUid]?.email || AppConfig.getStudentEmail(cleanNis),
+          defaultPassword: AppConfig.getStudentDefaultPassword(s.birthDate || '', cleanNis)
         });
       }
     });
@@ -3515,7 +3526,8 @@ const DB = {
         email: t.email,
         displayName: t.name,
         studentId: t.studentId || '',
-        empId: t.empId || ''
+        empId: t.empId || '',
+        ...(t.defaultPassword ? { password: t.defaultPassword } : {})
       }, true);
       results.push(res);
     }

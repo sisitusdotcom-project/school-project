@@ -21,7 +21,7 @@ async function chunkedUpdate(updates, chunkSize = 400) {
     await db.ref().update(chunk);
   }
 }
-async function ensureAuthAccount(uid, email, displayName) {
+async function ensureAuthAccount(uid, email, displayName, password = 'Password123!') {
   try {
     await auth.getUser(uid);
     return 'exists';
@@ -37,7 +37,7 @@ async function ensureAuthAccount(uid, email, displayName) {
   await auth.createUser({
     uid,
     email,
-    password: 'Password123!',
+    password: password || 'Password123!',
     displayName: displayName || uid
   });
   return 'created';
@@ -83,6 +83,7 @@ async function run() {
       const nisn = core.findCol(row, 'NISN');
       const rawClass = core.findCol(row, 'KELAS/ROMBEL', 'KELAS');
       const rawGender = core.findCol(row, 'JENIS KELAMIN', 'L/P', 'JK').toUpperCase();
+      const birthDate = core.findCol(row, 'TANGGAL LAHIR', 'Tanggal Lahir', 'birthDate');
       if (!name || name.toLowerCase() === 'nama' || !rawNis) continue;
       const cleanNis = core.normalizeNis(rawNis);
       const sid = (nisn && studentByNisn[nisn]) || core.getStudentUid(cleanNis);
@@ -97,6 +98,7 @@ async function run() {
           name,
           nis: cleanNis,
           nisn: nisn || '',
+          birthDate: birthDate || '',
           classId,
           parentId: sid,
           gender,
@@ -122,7 +124,12 @@ async function run() {
         Object.entries(libPayload).forEach(([k, v]) => {
           updates[`library/members/${cleanNis}/${k}`] = v;
         });
-        authQueue.push({ uid: sid, email: core.getStudentEmail(cleanNis), name });
+        authQueue.push({
+          uid: sid,
+          email: core.getStudentEmail(cleanNis),
+          name,
+          password: core.getStudentDefaultPassword(birthDate, cleanNis)
+        });
       } else if (existing.name !== name || (nisn && existing.nisn !== nisn) || (classId && existing.classId !== classId) || existing.gender !== gender) {
         stats.studentsUpdated++;
         const updatedStu = {
@@ -276,7 +283,7 @@ async function run() {
   }
   for (const item of authQueue) {
     try {
-      const status = await ensureAuthAccount(item.uid, item.email, item.name);
+      const status = await ensureAuthAccount(item.uid, item.email, item.name, item.password);
       console.log(`[AUTH ${status}] ${item.uid} -> ${item.email}`);
     } catch (err) {
       console.error(`[AUTH ERROR] ${item.uid}:`, err.message);

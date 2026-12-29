@@ -235,7 +235,7 @@ const ITAdminPages = {
             </div>
             <label class="form-switch section-spacer">
               <input type="checkbox" id="sync-create-auth" checked>
-              <span>Buat akun login Firebase Auth otomatis untuk siswa/GTK yang benar-benar baru (password standar: <code>Password123!</code>)</span>
+              <span>Buat akun login Firebase Auth otomatis untuk siswa/GTK yang benar-benar baru (password siswa: <code>ddmmyyyy</code> tanggal lahir; GTK: <code>Password123!</code>)</span>
             </label>
             <div class="button-group section-spacer">
               <button type="button" class="btn btn-outline" id="btn-preview-import"><i class="ph ph-magnifying-glass"></i> Pratinjau Perubahan (Dry-Run)</button>
@@ -314,7 +314,7 @@ const ITAdminPages = {
       const normUidBtn = container.querySelector('#btn-normalize-auth-uids');
       if (normUidBtn) {
         normUidBtn.onclick = async () => {
-          if (!confirm(`Rapikan ${randomUidCount} akun yang ber-UID acak ke format kanonik (SISWA_xxxx / GTK_xxxx)? Password akun tersebut akan disetel ulang ke Password123!.`)) return;
+          if (!confirm(`Rapikan ${randomUidCount} akun yang ber-UID acak ke format kanonik (SISWA_xxxx / GTK_xxxx)? Password siswa disetel ke ddmmyyyy tanggal lahir dan GTK ke Password123!.`)) return;
           normUidBtn.disabled = true;
           normUidBtn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Merapikan UID...';
           try {

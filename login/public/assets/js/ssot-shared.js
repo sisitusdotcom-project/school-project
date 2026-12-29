@@ -39,6 +39,62 @@
     if (!uid) return '';
     return `siswa${normalizeNis(uid.slice(6)).toLowerCase()}@musada.sch.id`;
   }
+  function resolveStudentLoginEmail(input = '') {
+    const raw = String(input || '').trim();
+    if (!raw) return '';
+    if (raw.includes('@')) return raw.toLowerCase();
+    const clean = raw.toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (!clean) return '';
+    if (clean.startsWith('siswa')) {
+      const nisPart = clean.slice(5);
+      return nisPart ? getStudentEmail(nisPart) : `${clean}@musada.sch.id`;
+    }
+    return getStudentEmail(clean);
+  }
+  function extractStudentNisFromEmail(email = '') {
+    const match = String(email || '').trim().toLowerCase().match(/^siswa([a-z0-9]+)@musada\.sch\.id$/);
+    return match ? normalizeNis(match[1]) : '';
+  }
+  function formatStudentBirthDatePassword(birthDate = '') {
+    const raw = String(birthDate || '').trim();
+    if (!raw) return '';
+    let yyyy = '';
+    let mm = '';
+    let dd = '';
+    const iso = raw.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+    if (iso) {
+      [, yyyy, mm, dd] = iso;
+    } else {
+      const dmy = raw.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+      if (dmy) {
+        [, dd, mm, yyyy] = dmy;
+      } else if (/^\d{8}$/.test(raw)) {
+        const maybeYearFirst = Number(raw.slice(0, 4));
+        if (maybeYearFirst >= 1990 && maybeYearFirst <= 2099) {
+          yyyy = raw.slice(0, 4);
+          mm = raw.slice(4, 6);
+          dd = raw.slice(6, 8);
+        } else {
+          dd = raw.slice(0, 2);
+          mm = raw.slice(2, 4);
+          yyyy = raw.slice(4, 8);
+        }
+      }
+    }
+    if (!yyyy || !mm || !dd) return '';
+    const yNum = Number(yyyy);
+    const mNum = Number(mm);
+    const dNum = Number(dd);
+    if (yNum < 1990 || yNum > 2099 || mNum < 1 || mNum > 12 || dNum < 1 || dNum > 31) return '';
+    return `${String(dNum).padStart(2, '0')}${String(mNum).padStart(2, '0')}${String(yNum).padStart(4, '0')}`;
+  }
+  function getStudentDefaultPassword(birthDate = '', nisOrUid = '') {
+    const ddmmyyyy = formatStudentBirthDatePassword(birthDate);
+    if (ddmmyyyy) return ddmmyyyy;
+    const raw = String(nisOrUid || '').trim().replace(/^SISWA_/i, '');
+    const clean = normalizeNis(raw).toLowerCase().replace(/[^a-z0-9]/g, '');
+    return clean ? `musada${clean}` : 'musada1234';
+  }
   function cleanPersonName(str = '') {
     return String(str || '')
       .toLowerCase()
@@ -1067,6 +1123,10 @@
     normalizeNis,
     getStudentUid,
     getStudentEmail,
+    resolveStudentLoginEmail,
+    extractStudentNisFromEmail,
+    formatStudentBirthDatePassword,
+    getStudentDefaultPassword,
     cleanPersonName,
     getGtkUid,
     getGtkEmpId,
