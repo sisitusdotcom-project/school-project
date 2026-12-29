@@ -432,6 +432,12 @@ const FeatureGuides = {
       to: 'Guru Penguji & Santri Peserta',
       usage: 'Buat jadwal ujian tasmi\', pilih santri, target juz, tanggal, dan guru pengujinya.'
     },
+    '#/guru/ekstra/dashboard': {
+      func: 'Dasbor ringkasan cabang ekstrakurikuler yang Anda bina beserta jumlah peserta resmi dan pertemuan terlaksana.',
+      from: 'Data Master Ekstrakurikuler Kesiswaan',
+      to: 'Pembina Ekstrakurikuler & Guru Rangkap',
+      usage: 'Pantau ringkasan binaan ekskul dan akses cepat presensi pertemuan maupun input nilai rapor ekskul tanpa mengganggu menu peran utama Anda.'
+    },
     '#/guru/ekstra/syllabus': {
       func: 'Menyusun rencana materi latihan mingguan ekstrakurikuler selama satu semester.',
       from: 'Pembina Ekstrakurikuler',

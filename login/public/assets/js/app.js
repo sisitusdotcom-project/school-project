@@ -107,6 +107,20 @@ const App = {
       ];
       if (guruAllowed.includes(path)) return true;
     }
+    if (AppConfig.isUserEkstra(role, assignments)) {
+      const ekstraAllowed = [
+        '#/guru/ekstra/dashboard',
+        '#/guru/ekstra/syllabus',
+        '#/guru/ekstra/attendance',
+        '#/guru/extracurriculars',
+        '#/guru/ekstra/talents',
+        '#/curriculum/syllabus',
+        '#/guru/portfolio',
+        '#/gtk/official-travel',
+        '#/gtk/salary-slip'
+      ];
+      if (ekstraAllowed.includes(path)) return true;
+    }
     if (role === AppConfig.ROLES.KEPSEK) {
       const kepsekPrefixes = [
         '#/dashboard',
@@ -429,6 +443,7 @@ const App = {
           '#/guru/additional': typeof GuruPages !== 'undefined' ? GuruPages.renderAdditionalData : null,
           '#/guru/assess/:id': typeof GuruPages !== 'undefined' ? GuruPages.renderAssessment : null,
           '#/guru/student-attendance/:id': typeof GuruPages !== 'undefined' ? GuruPages.renderStudentAttendanceInput : null,
+          '#/guru/ekstra/dashboard': typeof GuruPages !== 'undefined' ? GuruPages.renderEkstraDashboard : null,
           '#/guru/ekstra/attendance': typeof GuruPages !== 'undefined' ? GuruPages.renderEkstraAttendance : null,
           '#/guru/extracurriculars': typeof GuruPages !== 'undefined' ? GuruPages.renderEkstraGrades : null,
           '#/guru/ummi/koord/mapping': typeof UMMIPages !== 'undefined' ? UMMIPages.renderUmmiMapping : null,

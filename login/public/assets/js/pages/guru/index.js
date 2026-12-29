@@ -3600,26 +3600,34 @@ ${isKoord ? `
 `;
 AppConfig.renderBulletinBoard(container.querySelector('#ummi-bulletin-container'), { user });
 },
+_resolveCoachEkskuls(ekskuls, uid, { includeAllForSpecial = false } = {}) {
+const eksArr = DB.toArray(ekskuls).sort((a, b) => (a.order || 0) - (b.order || 0));
+let myEks = eksArr.filter(e => e.teacherId === uid);
+if (!myEks.length && includeAllForSpecial) {
+const role = Auth.currentRole || Auth.userData?.role;
+const assigns = Auth.currentAssignments || AppConfig.getRoleAssignments(Auth.userData || {});
+const isSpecialRole = role === AppConfig.ROLES.ADMIN || role === AppConfig.ROLES.STUDENT_AFFAIRS || role === AppConfig.ROLES.KEPSEK || assigns.includes('WAKA_KESISWAAN') || assigns.includes('STAF_KESISWAAN');
+if (isSpecialRole) return eksArr;
+}
+if (!myEks.length) {
+const assigns = Auth.currentAssignments || AppConfig.getRoleAssignments(Auth.userData || Auth.currentUser || {});
+myEks = eksArr.filter(e => {
+if (e.teacherId && e.teacherId !== uid) return false;
+const canonical = AppConfig.getEkstraAssignmentCode(e);
+return canonical && assigns.includes(canonical);
+});
+}
+return myEks;
+},
 async renderEkstraDashboard(container) {
 Router.setTitle('Beranda Pembina Ekstrakurikuler', 'Selamat datang di Dasbor Digital Ekstrakurikuler.');
 const today = new Date();
-const dateStr = AppConfig.getLocalDateStr ? AppConfig.getLocalDateStr(today) : today.toISOString().slice(0, 10);
-const timeStr = today.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
 const uid = Auth.currentUser.uid;
 const [ekskuls, snapAtt] = await Promise.all([
 DB.getExtracurriculars(),
 db.ref('ekstra/attendance').once('value')
 ]);
-const eksArr = DB.toArray(ekskuls);
-let myEks = eksArr.filter(e => e.teacherId === uid);
-if (!myEks.length) {
-const assigns = Auth.currentAssignments || AppConfig.getRoleAssignments(Auth.userData || {});
-myEks = eksArr.filter(e => {
-const cleanId = (e.id || '').replace('EKS_', '');
-const simpleName = (e.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-return assigns.some(a => a.includes(cleanId) || a.toLowerCase().includes(simpleName) || (cleanId === 'TS' && a.includes('TS')));
-});
-}
+const myEks = GuruPages._resolveCoachEkskuls(ekskuls, uid);
 const user = Auth.userData || Auth.currentUser || {};
 const totalEnrolled = myEks.reduce((sum, e) => sum + Object.keys(e.students || {}).length, 0);
 const attList = DB.toArray(snapAtt.val() || {}).filter(a => myEks.some(e => e.id === a.ekstraId));
@@ -3737,18 +3745,7 @@ DB.getExternalPayees ? DB.getExternalPayees().catch(() => ({})) : Promise.resolv
 const pembinaCandidates = AppConfig.getEkstraPembinaCandidates(users, externalPayees);
 const eksArr = DB.toArray(ekskuls).sort((a, b) => (a.order || 0) - (b.order || 0));
 const uid = Auth.currentUser.uid;
-const isSpecialRole = Auth.currentUser.role === AppConfig.ROLES.ADMIN || Auth.currentUser.role === AppConfig.ROLES.STUDENT_AFFAIRS || Auth.currentUser.role === AppConfig.ROLES.KEPSEK;
-let coachEkskuls = eksArr.filter(e => e.teacherId === uid);
-if (!coachEkskuls.length && isSpecialRole) coachEkskuls = eksArr;
-if (!coachEkskuls.length) {
-const userAssignments = Auth.currentAssignments || AppConfig.getRoleAssignments(Auth.userData || Auth.currentUser);
-const matched = eksArr.filter(e => {
-if (e.teacherId && e.teacherId !== uid) return false;
-const canonical = AppConfig.getEkstraAssignmentCode(e);
-return canonical && userAssignments.includes(canonical);
-});
-if (matched.length) coachEkskuls = matched;
-}
+let coachEkskuls = GuruPages._resolveCoachEkskuls(ekskuls, uid, { includeAllForSpecial: true });
 if (!coachEkskuls.length) {
 container.innerHTML = `<div class="card"><p class="text-muted">Anda belum terdaftar sebagai pembina ekstrakurikuler. Hubungi Waka Kesiswaan untuk penugasan pembina.</p></div>`;
 return;
@@ -4108,16 +4105,7 @@ DB.getExtracurriculars(),
 DB.getAllStudents(),
 DB.getSettings()
 ]);
-const eksArr = DB.toArray(ekskuls);
-let myEks = eksArr.filter(e => e.teacherId === uid);
-if (!myEks.length) {
-const assigns = Auth.currentAssignments || AppConfig.getRoleAssignments(Auth.userData || Auth.currentUser);
-myEks = eksArr.filter(e => {
-if (e.teacherId && e.teacherId !== uid) return false;
-const canonical = AppConfig.getEkstraAssignmentCode(e);
-return canonical && assigns.includes(canonical);
-});
-}
+const myEks = GuruPages._resolveCoachEkskuls(ekskuls, uid, { includeAllForSpecial: true });
 if (!myEks.length) {
 container.innerHTML = `<div class="card"><p class="text-muted">Anda belum memiliki ekstrakurikuler binaan untuk dinilai.</p></div>`;
 return;

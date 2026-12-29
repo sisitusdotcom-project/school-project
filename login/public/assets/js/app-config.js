@@ -427,13 +427,11 @@
             { hash: '#/it-admin/logs', icon: 'ph-list-dashes', text: 'Log Aktivitas', group: 'Database' }
         ],
         'GURU_EKSTRA': [
-            { hash: '#/guru/ekstra/syllabus', icon: 'ph-clipboard-text', text: 'Program Latihan', group: 'Perencanaan' },
-            { hash: '#/curriculum/syllabus', icon: 'ph-upload-simple', text: 'Perangkat Ajar', group: 'Perencanaan' },
-            { hash: '#/guru/ekstra/attendance', icon: 'ph-users-three', text: 'Presensi Ekskul', group: 'Pelaksanaan' },
-            { hash: '#/guru/extracurriculars', icon: 'ph-trophy', text: 'Nilai Rapor Ekskul', group: 'Evaluasi' },
-            { hash: '#/guru/ekstra/talents', icon: 'ph-star', text: 'Pemetaan Bakat', group: 'Evaluasi' },
-            { hash: '#/guru/portfolio', icon: 'ph-folder', text: 'Portofolio Ekskul', group: 'Pengembangan' },
-            { hash: '#/gtk/salary-slip', icon: 'ph-receipt', text: 'Slip Honorarium', group: 'Pengembangan' }
+            { hash: '#/guru/ekstra/dashboard', icon: 'ph-trophy', text: 'Dasbor Ekskul', group: 'Pembina Ekstrakurikuler' },
+            { hash: '#/guru/ekstra/attendance', icon: 'ph-users-three', text: 'Presensi Pertemuan Ekskul', group: 'Pembina Ekstrakurikuler' },
+            { hash: '#/guru/extracurriculars', icon: 'ph-exam', text: 'Nilai Rapor Ekskul', group: 'Pembina Ekstrakurikuler' },
+            { hash: '#/guru/ekstra/syllabus', icon: 'ph-clipboard-text', text: 'Program Latihan', group: 'Pembina Ekstrakurikuler' },
+            { hash: '#/guru/ekstra/talents', icon: 'ph-star', text: 'Pemetaan Bakat', group: 'Pembina Ekstrakurikuler' }
         ],
         'KOORD_UMMI': [
             { hash: '#/personnel/leaves', icon: 'ph-calendar-check', text: 'Pantau Izin Ummi', group: 'Koordinator' },
@@ -1072,11 +1070,12 @@
         }
         return user.role === targetRole;
     }
-    function isPureGuruEkstra(role, assignments = []) {
-        const list = Array.isArray(assignments) ? assignments : [];
-        const hasEkstra = isUserEkstra(role, list);
-        const hasAcademic = list.some(isAcademicTeachingAssignment);
-        return hasEkstra && !hasAcademic && role !== ROLES.TENDIK && role !== ROLES.ADMIN && role !== ROLES.KEPSEK;
+    function isPureGuruEkstra(userOrRole, maybeAssignments) {
+        if (!userOrRole) return false;
+        const role = typeof userOrRole === 'object' ? userOrRole.role : userOrRole;
+        const assigns = typeof userOrRole === 'object' ? getRoleAssignments(userOrRole) : normalizeAssignments(maybeAssignments || []);
+        if (role !== ROLES.GURU_EKSKUL) return false;
+        return !assigns.some(isGeneralGtkAssignment) && !assigns.some(a => a === 'TIM_UMMI' || a === 'KOORD_UMMI');
     }
     function isGeneralGtkAssignment(a) {
         if (!a) return false;
@@ -1138,7 +1137,17 @@
             baseNav = [...baseNav, ...(NAV_ITEMS['WALI_KELAS'] || [])];
         }
         if (isGuruEkstra) {
-            baseNav = [...baseNav, ...(NAV_ITEMS['GURU_EKSTRA'] || [])];
+            const ekstraNav = (NAV_ITEMS['GURU_EKSTRA'] || []).filter((item) => !(isPure && item.hash === '#/guru/ekstra/dashboard'));
+            baseNav = [...baseNav, ...ekstraNav];
+            if (isPure) {
+                baseNav = [
+                    ...baseNav,
+                    { hash: '#/curriculum/syllabus', icon: 'ph-upload-simple', text: 'Perangkat Ajar', group: 'Administrasi Ekskul' },
+                    { hash: '#/guru/portfolio', icon: 'ph-folder', text: 'Portofolio Ekskul', group: 'Administrasi Ekskul' },
+                    { hash: '#/gtk/official-travel', icon: 'ph-airplane-takeoff', text: 'Tugas Dinas', group: 'Administrasi Ekskul' },
+                    { hash: '#/gtk/salary-slip', icon: 'ph-receipt', text: 'Slip Honorarium', group: 'Administrasi Ekskul' }
+                ];
+            }
         }
         if (isTimUmmi) {
             baseNav = [...baseNav, ...(NAV_ITEMS['TIM_UMMI'] || [])];
@@ -1249,7 +1258,7 @@
     }
     function getEkstraPembinaCandidates(users = {}, externalPayees = {}) {
         const list = toArray(users)
-            .filter((u) => u && (u.role === ROLES.GURU || u.role === ROLES.GURU_EKSKUL || u.role === ROLES.TENDIK || u.role === ROLES.GURU_UMMI || isTeacher(u) || isUserEkstra(u)));
+            .filter((u) => u && u.isActive !== false && (isGTK(u) || isTeacher(u) || isUserEkstra(u)));
         const seenNames = new Set(list.map((u) => cleanPersonName(u.name || u.displayName || '')).filter(Boolean));
         const seenIds = new Set(list.map((u) => u.id).filter(Boolean));
         toArray(externalPayees).forEach((ext) => {
@@ -1828,7 +1837,7 @@
     function resolveSalarySlipData(user, empProfile = {}, matchedSalary = null, attStats = {}, context = {}) {
         const payrollProfile = context.payrollProfile || {};
         const isUmmi = payrollProfile.salaryGroup ? payrollProfile.salaryGroup === 'ummi' : isPureGuruUmmi(user);
-        const isEkstra = payrollProfile.salaryGroup ? payrollProfile.salaryGroup === 'ekskul' : isUserEkstra(user);
+        const isEkstra = payrollProfile.salaryGroup ? payrollProfile.salaryGroup === 'ekskul' : isPureGuruEkstra(user);
         const isTendik = Boolean(user && user.role === ROLES.TENDIK);
         const name = (user && user.name) || empProfile.name || (user && user.displayName) || 'Pegawai';
         const nbm = empProfile.nbm || empProfile.nuptk || (user && (user.nbm || user.nuptk || user.nip)) || '-';

@@ -79,6 +79,13 @@ window.AdminAssignmentsModule = {
               cb.checked = currentAssigns.includes(cb.value);
             }
           });
+          const eksReadonlyEl = document.getElementById('assign-ekstra-readonly');
+          if (eksReadonlyEl) {
+            const eksCodes = currentAssigns.filter(a => a.startsWith('GURU_EKSTRA_'));
+            eksReadonlyEl.innerHTML = eksCodes.length
+              ? eksCodes.map(code => `<span class="badge badge-outline">${AppConfig.escapeHtml(AppConfig.formatAssignmentLabel(code, { classesMap: classesData, ekskulsMap: ekskulsData }))}</span>`).join('')
+              : '<span class="text-muted">Belum ditunjuk sebagai Pembina Ekstrakurikuler.</span>';
+          }
           document.getElementById('modal-assign-gtk').classList.add('active');
         };
       });
@@ -188,10 +195,9 @@ window.AdminAssignmentsModule = {
                 </div>
               </div>
               <div class="assignment-unit-group">
-                <div class="assignment-unit-title"><i class="ph ph-trophy"></i> Pembina Ekstrakurikuler</div>
-                <div class="assignment-checkbox-grid">
-                  ${AppConfig.renderAssignmentCheckboxGrid(AppConfig.getEkstraAssignmentOptions(ekskulsData))}
-                </div>
+                <div class="assignment-unit-title"><i class="ph ph-trophy"></i> Pembina Ekstrakurikuler (SSOT — Hanya Baca)</div>
+                <div id="assign-ekstra-readonly" class="user-badges-container"></div>
+                <small class="text-muted">Pemetaan Pembina Ekstrakurikuler dikelola satu pintu di <a href="#/admin/extracurriculars">Menu Ekstrakurikuler</a> agar tidak bentrok antarakun.</small>
               </div>
             </div>
             <div class="modal-footer">
@@ -231,9 +237,10 @@ window.AdminAssignmentsModule = {
         const userId = document.getElementById('assign-user-id').value;
         if (!userId) return;
         const selected = Array.from(container.querySelectorAll('#form-assign-modal input[type="checkbox"]:checked')).map(cb => cb.value);
-        const normalizedSelected = [...new Set(selected.map((code) => AppConfig.normalizeAssignmentCode(code)).filter(Boolean))];
         const targetUser = gtkList.find(u => u.id === userId);
         if (!targetUser) return;
+        const preservedEkstra = AppConfig.getUserEffectiveAssignments(targetUser, { classesMap: classesData, ekskulsMap: ekskulsData }).filter((a) => a.startsWith('GURU_EKSTRA_'));
+        const normalizedSelected = [...new Set([...selected, ...preservedEkstra].map((code) => AppConfig.normalizeAssignmentCode(code)).filter(Boolean))];
         const submitBtn = container.querySelector('#btn-save-assign');
         submitBtn.disabled = true;
         submitBtn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Menyimpan...';

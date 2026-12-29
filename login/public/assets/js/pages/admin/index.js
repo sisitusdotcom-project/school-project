@@ -341,6 +341,13 @@ const selectedAssignments = AppConfig.getUserEffectiveAssignments(u, { classesMa
 Array.from(document.querySelectorAll('#usr-assignments-group input[type="checkbox"]')).forEach((cb) => {
 cb.checked = selectedAssignments.includes(cb.value);
 });
+const masterSummaryEl = document.getElementById('usr-master-assigned-summary');
+if (masterSummaryEl) {
+const masterCodes = selectedAssignments.filter((a) => a.startsWith('GURU_KELAS_') || a.startsWith('GURU_EKSTRA_'));
+masterSummaryEl.innerHTML = masterCodes.length
+  ? masterCodes.map((code) => `<span class="badge ${AppConfig.getAssignmentBadgeClass ? AppConfig.getAssignmentBadgeClass(code) : 'badge-outline'}">${AppConfig.escapeHtml(AppConfig.formatAssignmentLabel(code, { classesMap: classes, ekskulsMap: ekskuls }))}</span>`).join('')
+  : '<span class="text-muted">Belum ditugaskan sebagai Wali Kelas atau Pembina Ekskul.</span>';
+}
 document.getElementById('usr-password').removeAttribute('required');
 App.openModal('modal-usr');
 };
@@ -416,10 +423,9 @@ ${Object.entries(AppConfig.PRIMARY_ROLES).map(([val, label]) => `<option value="
 <label class="checkbox-card"><input type="checkbox" value="TIM_IT"> <span>Tim IT & Sistem</span></label>
 <label class="checkbox-card"><input type="checkbox" value="TIM_B_INGGRIS"> <span>Tim English Lab</span></label>
 </div>
-<div class="assignment-section-label">Guru Ekstrakurikuler</div>
-<div class="checkbox-grid">
-${AppConfig.renderAssignmentCheckboxGrid(AppConfig.getEkstraAssignmentOptions(ekskuls))}
-</div>
+<div class="assignment-section-label">Amanah Wali Kelas &amp; Pembina Ekskul (Otomatis dari Data Master)</div>
+<div id="usr-master-assigned-summary" class="user-badges-container"></div>
+<small class="text-muted">Wali Kelas diatur di menu Rombel &amp; Walas; Pembina Ekstrakurikuler diatur satu pintu di menu Ekstrakurikuler.</small>
 <div class="assignment-section-label">Guru Mapel Spesifik</div>
 <div class="checkbox-grid">
 <label class="checkbox-card"><input type="checkbox" value="GURU_MAPEL_PAI"> <span>Guru Mapel PAI</span></label>
@@ -464,6 +470,10 @@ document.getElementById('usr-ortu-notice')?.classList.remove('hidden');
 Array.from(document.querySelectorAll('#usr-assignments-group input[type="checkbox"]')).forEach((cb) => {
 cb.checked = false;
 });
+const masterSummaryEl = document.getElementById('usr-master-assigned-summary');
+if (masterSummaryEl) {
+masterSummaryEl.innerHTML = '<span class="text-muted">Belum ditugaskan sebagai Wali Kelas atau Pembina Ekskul.</span>';
+}
 document.getElementById('usr-password').setAttribute('required', 'true');
 App.openModal('modal-usr');
 };
@@ -1364,7 +1374,7 @@ container.innerHTML = `
 <div class="panel-callout panel-callout--primary section-spacer">
 <div>
 <h4 class="card-title info-banner"><i class="ph ph-info"></i> Alur Pengelolaan Ekstrakurikuler &amp; Pembina</h4>
-<p class="soft-note">Kesiswaan mengelola daftar cabang ekstrakurikuler, jadwal latihan, peserta murid, serta memilih <strong>Guru Pembina</strong> dari akun GTK/Pembina terdaftar. Jika terdapat pelatih/guru ekstra baru dari luar yang belum memiliki akun di pilihan pembina, pengajuan pembuatan akun (<em>Peran: Guru Ekstrakurikuler</em>) dilakukan melalui Admin Sistem atau Waka Humas &amp; Personalia pada menu <strong>Akun Pengguna</strong>.</p>
+<p class="soft-note">Halaman ini adalah <strong>satu-satunya pintu resmi (SSOT)</strong> untuk mengatur cabang ekstrakurikuler, jadwal latihan, peserta murid, serta menunjuk <strong>Guru Pembina</strong> (baik dari seluruh GTK/Guru/Ummi/Tendik maupun Pembina Eksternal). Guru atau pegawai yang ditunjuk di sini tetap mempertahankan menu dan presensi mandirinya sambil mendapatkan menu serta presensi pertemuan Ekstrakurikuler secara terpisah.</p>
 </div>
 </div>
 <div class="card">
@@ -1454,9 +1464,12 @@ return `
 <label>Guru Pembina</label>
 <select id="eks-teacher">
 <option value="">-- Pilih Pembina (Opsional) --</option>
-${guruArr.map(g => `<option value="${g.id}">${AppConfig.escapeHtml(g.name)}</option>`).join('')}
+${guruArr.map(g => {
+const roleDesc = g.isExternalPayee ? (g.jabatan || 'Pembina Eksternal') : AppConfig.getRoleLabel(g.role);
+return `<option value="${g.id}">${AppConfig.escapeHtml(g.name)} (${AppConfig.escapeHtml(roleDesc)})</option>`;
+}).join('')}
 </select>
-<small class="text-muted">Memuat akun GTK &amp; Guru Ekstrakurikuler terdaftar. Akun pelatih eksternal baru dibuat oleh Admin / Personalia di menu Akun Pengguna.</small>
+<small class="text-muted">Memuat seluruh GTK aktif &amp; Pembina Eksternal terdaftar sebagai sumber kebenaran tunggal (SSOT) pembina ekstrakurikuler.</small>
 </div>
 <div class="form-group">
 <label>Jadwal Latihan</label>
