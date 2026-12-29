@@ -57,13 +57,19 @@ window.ProfilePages = {
   },
   _renderSelectOptions(list = [], selected = '', placeholder = '— Pilih —') {
     const esc = AppConfig.escapeHtml;
+    const selStr = String(selected || '').trim();
+    let matched = false;
     const opts = [`<option value="">${esc(placeholder)}</option>`];
     (list || []).forEach((item) => {
       const val = typeof item === 'object' ? item.value : item;
       const lbl = typeof item === 'object' ? item.label : item;
-      const isSel = String(selected || '').trim() === String(val).trim() ? ' selected' : '';
-      opts.push(`<option value="${esc(val)}"${isSel}>${esc(lbl)}</option>`);
+      const hit = selStr !== '' && selStr === String(val).trim();
+      if (hit) matched = true;
+      opts.push(`<option value="${esc(val)}"${hit ? ' selected' : ''}>${esc(lbl)}</option>`);
     });
+    if (selStr && !matched) {
+      opts.push(`<option value="${esc(selStr)}" selected>${esc(selStr)}</option>`);
+    }
     return opts.join('');
   },
   _renderDocCard({ id, title, desc, url, accept = '.pdf,image/*', uploadBtnText = 'Unggah Berkas' }) {
@@ -526,6 +532,7 @@ window.ProfilePages = {
       const classLabel = AppConfig.formatClassLabelFromId(st.classId, st.status, classesMap);
       const readonlyStudentItems = [
         { label: 'NIS (Nomor Induk Siswa)', value: AppConfig.getStudentNis(st) || '-' },
+        { label: 'NISN', value: AppConfig.getStudentNisn(st) || '-' },
         { label: 'Rombel / Kelas Saat Ini', value: classLabel },
         { label: 'Jalur Pendaftaran', value: st.registrationTrack || (st.isPraSd ? 'Inden / Pra-SD' : 'Reguler') },
         { label: 'Status Siswa', value: st.isActive === false ? 'Nonaktif' : (st.status || 'Aktif') }
@@ -556,7 +563,7 @@ window.ProfilePages = {
                 <div class="profile-section-header">
                   <h3 class="profile-section-title"><i class="ph ph-graduation-cap"></i> Identitas Akademik</h3>
                 </div>
-                <p class="profile-section-subtitle">NIS, rombel kelas, dan status keaktifan siswa dikelola resmi oleh Kesiswaan & Kurikulum sekolah.</p>
+                <p class="profile-section-subtitle">NIS, NISN, rombel kelas, dan status keaktifan siswa dikelola resmi oleh Kesiswaan & Kurikulum sekolah.</p>
                 <div class="profile-readonly-grid">
                   ${readonlyStudentItems.map((it) => `
                     <div class="profile-readonly-item">
@@ -587,8 +594,8 @@ window.ProfilePages = {
                     </select>
                   </div>
                   <div class="profile-form-group">
-                    <label for="st-nisn">NISN</label>
-                    <input type="text" id="st-nisn" value="${esc(st.nisn || '')}" placeholder="10 digit NISN jika sudah ada">
+                    <label for="st-nationality">Kewarganegaraan</label>
+                    <input type="text" id="st-nationality" value="${esc(st.nationality || 'Indonesia')}" placeholder="Indonesia">
                   </div>
                   <div class="profile-form-group">
                     <label for="st-nik">NIK Siswa (16 Digit)</label>
@@ -615,6 +622,14 @@ window.ProfilePages = {
                     <input type="date" id="st-birthdate" value="${esc(st.birthDate || '')}">
                   </div>
                   <div class="profile-form-group">
+                    <label for="st-origin-school">Sekolah Asal (TK / RA / SD Sebelumnya)</label>
+                    <input type="text" id="st-origin-school" value="${esc(st.originSchool || '')}" placeholder="Nama TK / RA / Sekolah asal">
+                  </div>
+                  <div class="profile-form-group">
+                    <label for="st-special-needs">Kebutuhan Khusus</label>
+                    <select id="st-special-needs">${this._renderSelectOptions(opts.SPECIAL_NEEDS || ['Tidak Ada'], st.specialNeeds || 'Tidak Ada')}</select>
+                  </div>
+                  <div class="profile-form-group">
                     <label for="st-childorder">Anak Ke-</label>
                     <input type="number" id="st-childorder" min="1" value="${esc(st.childOrder || '')}">
                   </div>
@@ -633,10 +648,6 @@ window.ProfilePages = {
                   <div class="profile-form-group">
                     <label for="st-head">Lingkar Kepala (cm)</label>
                     <input type="number" id="st-head" min="0" value="${esc(st.headCircumferenceCm || '')}">
-                  </div>
-                  <div class="profile-form-group">
-                    <label for="st-kip">Nomor KIP / PKH (Jika Ada)</label>
-                    <input type="text" id="st-kip" value="${esc(st.kipNumber || '')}" placeholder="Kosongkan jika tidak ada">
                   </div>
                 </div>
                 <div class="profile-group-heading">B. Alamat Sesuai Kartu Keluarga (KK)</div>
@@ -663,6 +674,18 @@ window.ProfilePages = {
                   <div class="profile-form-group">
                     <label for="st-travel">Waktu Tempuh (menit)</label>
                     <input type="number" min="0" id="st-travel" value="${esc(st.travelMinutes || '')}">
+                  </div>
+                  <div class="profile-form-group">
+                    <label for="st-lat">Lintang (Latitude)</label>
+                    <input type="text" id="st-lat" value="${esc(st.latitude || '')}" placeholder="Contoh: -7.3672">
+                  </div>
+                  <div class="profile-form-group">
+                    <label for="st-lng">Bujur (Longitude)</label>
+                    <input type="text" id="st-lng" value="${esc(st.longitude || '')}" placeholder="Contoh: 112.7540">
+                  </div>
+                  <div class="profile-form-group">
+                    <label for="st-landline">Telepon Rumah (Jika Ada)</label>
+                    <input type="text" id="st-landline" value="${esc(st.landlinePhone || '')}" placeholder="031...">
                   </div>
                   <div class="profile-form-group">
                     <label for="st-phone">No. WhatsApp Orang Tua</label>
@@ -754,11 +777,66 @@ window.ProfilePages = {
                     <select id="st-guardian-income">${this._renderSelectOptions(opts.INCOME_RANGES || [], st.guardianIncome || '')}</select>
                   </div>
                 </div>
-                <div class="profile-group-heading">G. Unggah Berkas Dapodik Siswa</div>
+                <div class="profile-group-heading">G. Program Bantuan Sosial & Rekening Bank</div>
+                <div class="profile-form-grid">
+                  <div class="profile-form-group">
+                    <label for="st-kps-recipient">Penerima KPS</label>
+                    <select id="st-kps-recipient">${this._renderSelectOptions(opts.YES_NO || ['Tidak', 'Ya'], st.kpsRecipient || 'Tidak')}</select>
+                  </div>
+                  <div class="profile-form-group">
+                    <label for="st-kps-no">Nomor KPS (Jika Ya)</label>
+                    <input type="text" id="st-kps-no" value="${esc(st.kpsNumber || '')}" placeholder="Kosongkan jika tidak ada">
+                  </div>
+                  <div class="profile-form-group">
+                    <label for="st-kip-recipient">Penerima KIP</label>
+                    <select id="st-kip-recipient">${this._renderSelectOptions(opts.YES_NO || ['Tidak', 'Ya'], st.kipRecipient || 'Tidak')}</select>
+                  </div>
+                  <div class="profile-form-group">
+                    <label for="st-kip">Nomor KIP (Jika Ya)</label>
+                    <input type="text" id="st-kip" value="${esc(st.kipNumber || '')}" placeholder="Kosongkan jika tidak ada">
+                  </div>
+                  <div class="profile-form-group">
+                    <label for="st-kip-name">Nama Tertera di KIP</label>
+                    <input type="text" id="st-kip-name" value="${esc(st.kipName || '')}">
+                  </div>
+                  <div class="profile-form-group">
+                    <label for="st-kks-no">Nomor KKS (Jika Ada)</label>
+                    <input type="text" id="st-kks-no" value="${esc(st.kksNumber || '')}">
+                  </div>
+                  <div class="profile-form-group">
+                    <label for="st-pip-eligible">Layak PIP (Usulan Sekolah)</label>
+                    <select id="st-pip-eligible">${this._renderSelectOptions(opts.YES_NO || ['Tidak', 'Ya'], st.pipEligible || 'Tidak')}</select>
+                  </div>
+                  <div class="profile-form-group">
+                    <label for="st-pip-reason">Alasan Layak PIP (Jika Ya)</label>
+                    <select id="st-pip-reason">${this._renderSelectOptions(opts.PIP_REASONS || [], st.pipReason || '')}</select>
+                  </div>
+                  <div class="profile-form-group">
+                    <label for="st-bank-name">Nama Bank (Jika Ada)</label>
+                    <input type="text" id="st-bank-name" value="${esc(st.bankName || '')}" placeholder="Contoh: BRI / Bank Jatim">
+                  </div>
+                  <div class="profile-form-group">
+                    <label for="st-bank-account">Nomor Rekening Bank</label>
+                    <input type="text" id="st-bank-account" value="${esc(st.bankAccount || '')}">
+                  </div>
+                  <div class="profile-form-group profile-span-2">
+                    <label for="st-bank-holder">Rekening Atas Nama</label>
+                    <input type="text" id="st-bank-holder" value="${esc(st.bankAccountHolder || '')}">
+                  </div>
+                </div>
+                <div class="profile-group-heading">H. Nomor Dokumen & Unggah Berkas Dapodik Siswa</div>
                 <div class="profile-form-grid">
                   <div class="profile-form-group profile-span-2">
                     <label for="st-ijazah-no">No. Seri Ijazah / Surat Keterangan TK / RA (Jika Ada)</label>
                     <input type="text" id="st-ijazah-no" value="${esc(st.ijazahTkNumber || '')}" placeholder="Kosongkan jika belum memiliki ijazah TK/RA">
+                  </div>
+                  <div class="profile-form-group">
+                    <label for="st-skhun">Nomor SKHUN (Jika Ada)</label>
+                    <input type="text" id="st-skhun" value="${esc(st.skhun || '')}">
+                  </div>
+                  <div class="profile-form-group">
+                    <label for="st-un-no">No. Peserta Ujian Nasional (Jika Ada)</label>
+                    <input type="text" id="st-un-no" value="${esc(st.unExamNo || '')}">
                   </div>
                 </div>
                 <div class="profile-doc-grid">
@@ -899,19 +977,20 @@ window.ProfilePages = {
           const payload = {
             name: document.getElementById('st-name').value.trim(),
             gender: document.getElementById('st-gender').value,
-            nisn: document.getElementById('st-nisn').value.trim(),
+            nationality: document.getElementById('st-nationality').value.trim() || 'Indonesia',
             nik: document.getElementById('st-nik').value.trim(),
             noKk: document.getElementById('st-nokk').value.trim(),
             noAkta: document.getElementById('st-noakta').value.trim(),
             religion: document.getElementById('st-religion').value,
             birthPlace: document.getElementById('st-birthplace').value.trim(),
             birthDate: document.getElementById('st-birthdate').value,
+            originSchool: document.getElementById('st-origin-school').value.trim(),
+            specialNeeds: document.getElementById('st-special-needs').value,
             childOrder: document.getElementById('st-childorder').value.trim(),
             siblingsCount: document.getElementById('st-siblings').value.trim(),
             heightCm: document.getElementById('st-height').value.trim(),
             weightKg: document.getElementById('st-weight').value.trim(),
             headCircumferenceCm: document.getElementById('st-head').value.trim(),
-            kipNumber: document.getElementById('st-kip').value.trim(),
             kkAddress: addrVals ? addrVals.pri.formatted : (st.kkAddress || ''),
             kkAddressDetail: addrVals ? addrVals.pri.detail : (st.kkAddressDetail || {}),
             addressSameAsKk: addrVals ? addrVals.same : Boolean(st.addressSameAsKk),
@@ -929,6 +1008,9 @@ window.ProfilePages = {
             transportMode: document.getElementById('st-transport').value,
             distanceKm: document.getElementById('st-distance').value.trim(),
             travelMinutes: document.getElementById('st-travel').value.trim(),
+            latitude: document.getElementById('st-lat').value.trim(),
+            longitude: document.getElementById('st-lng').value.trim(),
+            landlinePhone: document.getElementById('st-landline').value.trim(),
             phone: document.getElementById('st-phone').value.trim(),
             emailOrangtua: document.getElementById('st-parent-email').value.trim(),
             fatherName: document.getElementById('st-father-name').value.trim(),
@@ -949,6 +1031,19 @@ window.ProfilePages = {
             guardianEducation: document.getElementById('st-guardian-edu').value,
             guardianOccupation: document.getElementById('st-guardian-occ').value,
             guardianIncome: document.getElementById('st-guardian-income').value,
+            kpsRecipient: document.getElementById('st-kps-recipient').value,
+            kpsNumber: document.getElementById('st-kps-no').value.trim(),
+            kipRecipient: document.getElementById('st-kip-recipient').value,
+            kipNumber: document.getElementById('st-kip').value.trim(),
+            kipName: document.getElementById('st-kip-name').value.trim(),
+            kksNumber: document.getElementById('st-kks-no').value.trim(),
+            pipEligible: document.getElementById('st-pip-eligible').value,
+            pipReason: document.getElementById('st-pip-reason').value,
+            bankName: document.getElementById('st-bank-name').value.trim(),
+            bankAccount: document.getElementById('st-bank-account').value.trim(),
+            bankAccountHolder: document.getElementById('st-bank-holder').value.trim(),
+            skhun: document.getElementById('st-skhun').value.trim(),
+            unExamNo: document.getElementById('st-un-no').value.trim(),
             ijazahTkNumber: document.getElementById('st-ijazah-no').value.trim()
           };
           await DB.saveMyStudentDapodikProfile(st.id, uid, payload, { syncUserName: studentsList.length === 1 });

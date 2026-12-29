@@ -105,26 +105,209 @@
   }
   const DAPODIK_OPTIONS = Object.freeze({
     RELIGIONS: Object.freeze(['Islam', 'Kristen', 'Katolik', 'Hindu', 'Buddha', 'Konghucu', 'Lainnya']),
-    EDUCATION_LEVELS: Object.freeze(['Tidak Sekolah', 'SD / Sederajat', 'SMP / Sederajat', 'SMA / SMK / Sederajat', 'D1', 'D2', 'D3', 'D4 / S1', 'S2', 'S3']),
-    INCOME_RANGES: Object.freeze(['Tidak Berpenghasilan', 'Kurang dari Rp 500.000', 'Rp 500.000 - Rp 999.999', 'Rp 1.000.000 - Rp 1.999.999', 'Rp 2.000.000 - Rp 4.999.999', 'Rp 5.000.000 - Rp 20.000.000', 'Lebih dari Rp 20.000.000']),
-    OCCUPATIONS: Object.freeze(['Tidak Bekerja', 'PNS / TNI / Polri', 'Guru / Dosen', 'Karyawan Swasta', 'Wiraswasta', 'Pedagang', 'Petani / Peternak', 'Buruh', 'Nelayan', 'Ibu Rumah Tangga', 'Pensiunan', 'Tenaga Medis', 'Pekerjaan Lainnya']),
+    EDUCATION_LEVELS: Object.freeze(['Tidak Sekolah', 'SD / Sederajat', 'Paket A', 'SMP / Sederajat', 'SMA / SMK / Sederajat', 'D1', 'D2', 'D3', 'D4 / S1', 'Sp-1', 'S2', 'S3']),
+    INCOME_RANGES: Object.freeze(['Tidak Berpenghasilan', 'Kurang dari Rp 500.000', 'Rp 500.000 - Rp 999.999', 'Kurang dari Rp 1.000.000', 'Rp 1.000.000 - Rp 1.999.999', 'Rp 1.000.001 - Rp 3.000.000', 'Rp 2.000.000 - Rp 4.999.999', 'Rp 5.000.000 - Rp 20.000.000', 'Lebih dari Rp 20.000.000']),
+    OCCUPATIONS: Object.freeze(['Tidak Bekerja', 'PNS / TNI / Polri', 'Guru / Dosen', 'Karyawan Swasta', 'Karyawan BUMN', 'Wiraswasta', 'Pedagang', 'Petani / Peternak', 'Buruh', 'Nelayan', 'Ibu Rumah Tangga', 'Pensiunan', 'Tenaga Medis', 'Sudah Meninggal', 'Pekerjaan Lainnya']),
     RESIDENCE_TYPES: Object.freeze(['Bersama Orang Tua', 'Wali', 'Kos / Kontrak', 'Asrama / Pesantren', 'Lainnya']),
-    TRANSPORT_MODES: Object.freeze(['Jalan Kaki', 'Sepeda', 'Sepeda Motor / Ojek', 'Mobil Pribadi', 'Angkutan Umum / Jemputan', 'Lainnya'])
+    TRANSPORT_MODES: Object.freeze(['Jalan Kaki', 'Sepeda', 'Sepeda Motor / Ojek', 'Mobil Pribadi', 'Angkutan Umum / Jemputan', 'Lainnya']),
+    SPECIAL_NEEDS: Object.freeze(['Tidak Ada', 'Tunanetra', 'Tunarungu', 'Tunagrahita', 'Tunadaksa', 'Tunalaras', 'Kesulitan Belajar', 'Lamban Belajar', 'Autis', 'Lainnya']),
+    YES_NO: Object.freeze(['Tidak', 'Ya']),
+    PIP_REASONS: Object.freeze(['Pemegang PKH/KPS/KKS', 'Siswa Miskin/Rentan Miskin', 'Yatim Piatu/Panti Asuhan/Panti Sosial', 'Dampak Bencana Alam', 'Menolak', 'Lainnya'])
   });
   const GTK_SELF_EDITABLE_FIELDS = Object.freeze([
     'name', 'gender', 'nik', 'nbm', 'nuptk', 'birthPlace', 'birthDate', 'phone', 'email', 'education', 'graduationYear',
     'ktpAddress', 'ktpAddressDetail', 'address', 'addressDetail', 'addressSameAsKtp', 'publicPhotoURL', 'ktpUrl'
   ]);
   const STUDENT_DAPODIK_FIELDS = Object.freeze([
-    'name', 'gender', 'nisn', 'nik', 'noKk', 'noAkta', 'birthPlace', 'birthDate', 'religion', 'nationality',
-    'childOrder', 'siblingsCount', 'heightCm', 'weightKg', 'headCircumferenceCm', 'distanceKm', 'travelMinutes',
-    'residenceType', 'transportMode', 'kipNumber', 'kkAddress', 'kkAddressDetail', 'addressSameAsKk',
-    'address', 'addressDetail', 'rt', 'rw', 'hamlet', 'village', 'district', 'regency', 'province',
-    'postalCode', 'phone', 'emailOrangtua', 'fatherName', 'fatherNik', 'fatherBirthYear', 'fatherEducation',
-    'fatherOccupation', 'fatherIncome', 'motherName', 'motherNik', 'motherBirthYear', 'motherEducation',
-    'motherOccupation', 'motherIncome', 'guardianName', 'guardianNik', 'guardianBirthYear', 'guardianEducation',
-    'guardianOccupation', 'guardianIncome', 'kkUrl', 'aktaUrl', 'ijazahTkUrl', 'ijazahTkNumber', 'photoURL'
+    'name', 'gender', 'nik', 'noKk', 'noAkta', 'birthPlace', 'birthDate', 'religion', 'nationality',
+    'originSchool', 'specialNeeds', 'childOrder', 'siblingsCount', 'heightCm', 'weightKg', 'headCircumferenceCm',
+    'distanceKm', 'travelMinutes', 'residenceType', 'transportMode', 'latitude', 'longitude',
+    'landlinePhone', 'phone', 'emailOrangtua',
+    'kpsRecipient', 'kpsNumber', 'kipRecipient', 'kipNumber', 'kipName', 'kksNumber',
+    'pipEligible', 'pipReason', 'bankName', 'bankAccount', 'bankAccountHolder',
+    'skhun', 'unExamNo', 'ijazahTkNumber',
+    'kkAddress', 'kkAddressDetail', 'addressSameAsKk',
+    'address', 'addressDetail', 'rt', 'rw', 'hamlet', 'village', 'district', 'regency', 'province', 'postalCode',
+    'fatherName', 'fatherNik', 'fatherBirthYear', 'fatherEducation', 'fatherOccupation', 'fatherIncome',
+    'motherName', 'motherNik', 'motherBirthYear', 'motherEducation', 'motherOccupation', 'motherIncome',
+    'guardianName', 'guardianNik', 'guardianBirthYear', 'guardianEducation', 'guardianOccupation', 'guardianIncome',
+    'kkUrl', 'aktaUrl', 'ijazahTkUrl', 'photoURL'
   ]);
+  function normalizeDapodikEducation(raw = '') {
+    const clean = String(raw || '').trim().replace(/\s+/g, ' ');
+    if (!clean || clean === '-' || clean === '(tidak diisi)') return '';
+    const low = clean.toLowerCase();
+    if (low === 'tidak sekolah') return 'Tidak Sekolah';
+    if (low === 'paket a') return 'Paket A';
+    if (/^(sd|mi)(\b|\s|\/|-|$)/i.test(clean)) return 'SD / Sederajat';
+    if (/^(smp|mts|sltp)(\b|\s|\/|-|$)/i.test(clean)) return 'SMP / Sederajat';
+    if (/^(sma|smk|stm|ma|man|slta)(\b|\s|\/|-|$)/i.test(clean)) return 'SMA / SMK / Sederajat';
+    if (low === 'd1') return 'D1';
+    if (low === 'd2') return 'D2';
+    if (low === 'd3') return 'D3';
+    if (low === 'd4' || low === 's1' || low === 'd4 / s1') return 'D4 / S1';
+    if (low === 'sp-1' || low === 'sp1') return 'Sp-1';
+    if (low === 's2' || low === 's2 terapan') return 'S2';
+    if (low === 's3') return 'S3';
+    return clean;
+  }
+  function normalizeDapodikOccupation(raw = '') {
+    const clean = String(raw || '').trim().replace(/\s+/g, ' ');
+    if (!clean || clean === '-' || clean === '(tidak diisi)') return '';
+    const low = clean.toLowerCase();
+    if (low === 'tidak bekerja') return 'Tidak Bekerja';
+    if (low.includes('pns') || low.includes('tni') || low.includes('polri')) return 'PNS / TNI / Polri';
+    if (low === 'guru / dosen' || low === 'guru' || low === 'dosen') return 'Guru / Dosen';
+    if (low === 'karyawan bumn') return 'Karyawan BUMN';
+    if (low === 'karyawan swasta') return 'Karyawan Swasta';
+    if (low === 'wiraswasta' || low === 'wirausaha') return 'Wiraswasta';
+    if (low.includes('pedagang')) return 'Pedagang';
+    if (low.includes('petani') || low.includes('peternak')) return 'Petani / Peternak';
+    if (low === 'buruh') return 'Buruh';
+    if (low === 'nelayan') return 'Nelayan';
+    if (low.includes('rumah tangga')) return 'Ibu Rumah Tangga';
+    if (low === 'pensiunan') return 'Pensiunan';
+    if (low.includes('medis')) return 'Tenaga Medis';
+    if (low.includes('meninggal')) return 'Sudah Meninggal';
+    if (low === 'lainnya' || low === 'pekerjaan lainnya') return 'Pekerjaan Lainnya';
+    return clean;
+  }
+  function normalizeDapodikIncome(raw = '') {
+    const clean = String(raw || '')
+      .replace(/â€“|â€”|–|—/g, '-')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!clean || clean === '-' || clean === '(tidak diisi)') return '';
+    const low = clean.toLowerCase();
+    if (low.includes('tidak berpenghasilan')) return 'Tidak Berpenghasilan';
+    if (low.includes('kurang dari rp 500') || low.includes('< rp 500')) return 'Kurang dari Rp 500.000';
+    if (low.includes('500.000') && low.includes('999.999')) return 'Rp 500.000 - Rp 999.999';
+    if (low.includes('< rp1.000.000') || low.includes('< rp 1.000.000') || low.includes('kurang dari rp 1.000.000')) return 'Kurang dari Rp 1.000.000';
+    if ((low.includes('1,000,000') || low.includes('1.000.000')) && (low.includes('1,999,999') || low.includes('1.999.999'))) return 'Rp 1.000.000 - Rp 1.999.999';
+    if (low.includes('1.000.001') && low.includes('3.000.000')) return 'Rp 1.000.001 - Rp 3.000.000';
+    if ((low.includes('2,000,000') || low.includes('2.000.000')) && (low.includes('4,999,999') || low.includes('4.999.999'))) return 'Rp 2.000.000 - Rp 4.999.999';
+    if (low.includes('5.000.000') && low.includes('20.000.000') && !low.includes('lebih')) return 'Rp 5.000.000 - Rp 20.000.000';
+    if (low.includes('lebih dari rp 20.000.000') || low.includes('> rp 20.000.000')) return 'Lebih dari Rp 20.000.000';
+    return clean;
+  }
+  function normalizeDapodikResidence(raw = '') {
+    const clean = String(raw || '').trim().replace(/\s+/g, ' ');
+    if (!clean || clean === '-' || clean === '(tidak diisi)') return '';
+    const low = clean.toLowerCase();
+    if (low.includes('bersama orang tua')) return 'Bersama Orang Tua';
+    if (low === 'wali') return 'Wali';
+    if (low.includes('kos') || low.includes('kontrak')) return 'Kos / Kontrak';
+    if (low.includes('asrama') || low.includes('pesantren')) return 'Asrama / Pesantren';
+    if (low === 'lainnya') return 'Lainnya';
+    return clean;
+  }
+  function normalizeDapodikTransport(raw = '') {
+    const clean = String(raw || '').trim().replace(/\s+/g, ' ');
+    if (!clean || clean === '-' || clean === '(tidak diisi)') return '';
+    const low = clean.toLowerCase();
+    if (low.includes('jalan kaki')) return 'Jalan Kaki';
+    if (low === 'sepeda') return 'Sepeda';
+    if (low.includes('sepeda motor') || low.includes('ojek')) return 'Sepeda Motor / Ojek';
+    if (low.includes('mobil pribadi')) return 'Mobil Pribadi';
+    if (low.includes('antar jemput') || low.includes('angkutan umum') || low.includes('pete-pete')) return 'Angkutan Umum / Jemputan';
+    if (low === 'lainnya') return 'Lainnya';
+    return clean;
+  }
+  function normalizeDapodikSpecialNeeds(raw = '') {
+    const clean = String(raw || '').trim().replace(/\s+/g, ' ');
+    if (!clean || clean === '-' || clean === '(tidak diisi)') return '';
+    if (clean.toLowerCase() === 'tidak ada') return 'Tidak Ada';
+    return clean;
+  }
+  function buildStudentDapodikExportRows(students = [], classesMap = {}, options = {}) {
+    const list = Array.isArray(students) ? students : Object.entries(students || {}).map(([id, s]) => ({ id, ...(s || {}) }));
+    const sorted = options?.preserveOrder
+      ? [...list]
+      : [...list].sort((a, b) => normalizeNis(a?.nis || a?.id || '').localeCompare(normalizeNis(b?.nis || b?.id || ''), 'id'));
+    return sorted.map((s, idx) => {
+      const nis = normalizeNis(s?.nis || s?.noInduk || s?.nomorInduk || String(s?.id || '').replace(/^SISWA_/, ''));
+      const className = formatClassLabelFromId(s?.classId, s?.status, classesMap);
+      const statusText = s?.isActive === false ? 'Nonaktif' : (s?.status || 'Aktif');
+      return {
+        No: idx + 1,
+        'NIPD / NIS': nis,
+        NISN: s?.nisn || '',
+        Nama: s?.name || '',
+        JK: s?.gender || '',
+        'Rombel Saat Ini': className,
+        Status: statusText,
+        NIK: s?.nik || '',
+        'No KK': s?.noKk || '',
+        'Tempat Lahir': s?.birthPlace || '',
+        'Tanggal Lahir': s?.birthDate || '',
+        'No Registrasi Akta Lahir': s?.noAkta || '',
+        Agama: s?.religion || '',
+        Kewarganegaraan: s?.nationality || 'Indonesia',
+        'Kebutuhan Khusus': s?.specialNeeds || '',
+        'Sekolah Asal': s?.originSchool || '',
+        'Anak ke-berapa': s?.childOrder ?? '',
+        'Jml. Saudara Kandung': s?.siblingsCount ?? '',
+        'Tinggi Badan (cm)': s?.heightCm ?? '',
+        'Berat Badan (kg)': s?.weightKg ?? '',
+        'Lingkar Kepala (cm)': s?.headCircumferenceCm ?? '',
+        'Alamat Sesuai KK': s?.kkAddress || '',
+        Alamat: s?.address || '',
+        RT: s?.rt || '',
+        RW: s?.rw || '',
+        Dusun: s?.hamlet || '',
+        Kelurahan: s?.village || '',
+        Kecamatan: s?.district || '',
+        'Kabupaten / Kota': s?.regency || '',
+        Provinsi: s?.province || '',
+        'Kode Pos': s?.postalCode || '',
+        Lintang: s?.latitude || '',
+        Bujur: s?.longitude || '',
+        'Jenis Tinggal': s?.residenceType || '',
+        'Alat Transportasi': s?.transportMode || '',
+        'Jarak Rumah ke Sekolah (KM)': s?.distanceKm ?? '',
+        'Waktu Tempuh (Menit)': s?.travelMinutes ?? '',
+        Telepon: s?.landlinePhone || '',
+        HP: s?.phone || '',
+        'E-Mail': s?.emailOrangtua || '',
+        SKHUN: s?.skhun || '',
+        'Penerima KPS': s?.kpsRecipient || '',
+        'No. KPS': s?.kpsNumber || '',
+        'Data Ayah - Nama': s?.fatherName || '',
+        'Data Ayah - Tahun Lahir': s?.fatherBirthYear || '',
+        'Data Ayah - Jenjang Pendidikan': s?.fatherEducation || '',
+        'Data Ayah - Pekerjaan': s?.fatherOccupation || '',
+        'Data Ayah - Penghasilan': s?.fatherIncome || '',
+        'Data Ayah - NIK': s?.fatherNik || '',
+        'Data Ibu - Nama': s?.motherName || '',
+        'Data Ibu - Tahun Lahir': s?.motherBirthYear || '',
+        'Data Ibu - Jenjang Pendidikan': s?.motherEducation || '',
+        'Data Ibu - Pekerjaan': s?.motherOccupation || '',
+        'Data Ibu - Penghasilan': s?.motherIncome || '',
+        'Data Ibu - NIK': s?.motherNik || '',
+        'Data Wali - Nama': s?.guardianName || '',
+        'Data Wali - Tahun Lahir': s?.guardianBirthYear || '',
+        'Data Wali - Jenjang Pendidikan': s?.guardianEducation || '',
+        'Data Wali - Pekerjaan': s?.guardianOccupation || '',
+        'Data Wali - Penghasilan': s?.guardianIncome || '',
+        'Data Wali - NIK': s?.guardianNik || '',
+        'Penerima KIP': s?.kipRecipient || '',
+        'Nomor KIP': s?.kipNumber || '',
+        'Nama di KIP': s?.kipName || '',
+        'Nomor KKS': s?.kksNumber || '',
+        'Layak PIP (usulan sekolah)': s?.pipEligible || '',
+        'Alasan Layak PIP': s?.pipReason || '',
+        Bank: s?.bankName || '',
+        'Nomor Rekening Bank': s?.bankAccount || '',
+        'Rekening Atas Nama': s?.bankAccountHolder || '',
+        'No Peserta Ujian Nasional': s?.unExamNo || '',
+        'No Seri Ijazah': s?.ijazahTkNumber || '',
+        'Link KK': s?.kkUrl || '',
+        'Link Akta': s?.aktaUrl || '',
+        'Link Ijazah TK': s?.ijazahTkUrl || '',
+        'Foto Siswa': s?.photoURL || ''
+      };
+    });
+  }
   function normalizePublicImageUrl(rawUrl = '', size = 400, fallback = '/assets/img/logo/logo.webp') {
     const url = String(rawUrl || '').trim();
     if (!url || url === '-') return fallback;
@@ -855,6 +1038,13 @@
     DAPODIK_OPTIONS,
     GTK_SELF_EDITABLE_FIELDS,
     STUDENT_DAPODIK_FIELDS,
+    normalizeDapodikEducation,
+    normalizeDapodikOccupation,
+    normalizeDapodikIncome,
+    normalizeDapodikResidence,
+    normalizeDapodikTransport,
+    normalizeDapodikSpecialNeeds,
+    buildStudentDapodikExportRows,
     UMMI_LEVELS,
     UMMI_LEVEL_DESCS,
     getUmmiLevelRank,

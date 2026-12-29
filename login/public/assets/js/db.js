@@ -3613,6 +3613,12 @@ const DB = {
         else if ((k === 'rt' || k === 'rw') && AppConfig.padRtRwNumber) val = AppConfig.padRtRwNumber(val);
         else if ((k === 'village' || k === 'district' || k === 'regency' || k === 'province' || k === 'hamlet' || k === 'birthPlace') && AppConfig.normalizePlaceName) val = AppConfig.normalizePlaceName(val);
         else if (k === 'address' && AppConfig.normalizeGtkAddress) val = AppConfig.normalizeGtkAddress(val);
+        else if ((k === 'fatherEducation' || k === 'motherEducation' || k === 'guardianEducation') && AppConfig.normalizeDapodikEducation) val = AppConfig.normalizeDapodikEducation(val);
+        else if ((k === 'fatherOccupation' || k === 'motherOccupation' || k === 'guardianOccupation') && AppConfig.normalizeDapodikOccupation) val = AppConfig.normalizeDapodikOccupation(val);
+        else if ((k === 'fatherIncome' || k === 'motherIncome' || k === 'guardianIncome') && AppConfig.normalizeDapodikIncome) val = AppConfig.normalizeDapodikIncome(val);
+        else if (k === 'residenceType' && AppConfig.normalizeDapodikResidence) val = AppConfig.normalizeDapodikResidence(val);
+        else if (k === 'transportMode' && AppConfig.normalizeDapodikTransport) val = AppConfig.normalizeDapodikTransport(val);
+        else if (k === 'specialNeeds' && AppConfig.normalizeDapodikSpecialNeeds) val = AppConfig.normalizeDapodikSpecialNeeds(val);
         cleanData[k] = val;
       }
     });

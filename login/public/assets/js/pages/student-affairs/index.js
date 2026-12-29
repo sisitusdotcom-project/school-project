@@ -419,23 +419,8 @@ Perempuan: r.pCount,
 'Standar Kapasitas': 28,
 'Status Kapasitas': r.capStatus
 })));
-const allStudentsDetailed = [];
-let counter = 1;
-rombelSummary.forEach((r) => {
-r.students.forEach((s) => {
-allStudentsDetailed.push({
-No: counter++,
-Kelas: r.name,
-Fase: r.fase,
-'Wali Kelas': r.teacherName,
-NIS: s.nis || '-',
-NISN: s.nisn || '-',
-'Nama Siswa': s.name,
-'L/P': s.gender || '-',
-Status: s.status || 'Aktif'
-});
-});
-});
+const flatStudents = rombelSummary.flatMap((r) => r.students);
+const allStudentsDetailed = AppConfig.buildStudentDapodikExportRows(flatStudents, classesData, { preserveOrder: true });
 const wsData = XLSX.utils.json_to_sheet(allStudentsDetailed);
 const wb = XLSX.utils.book_new();
 XLSX.utils.book_append_sheet(wb, wsRombel, 'Rekap Rombel & Kapasitas');
