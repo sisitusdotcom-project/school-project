@@ -14189,3 +14189,11 @@ td[colspan]>.text-muted {
 .ortu-va-num{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:14px;font-weight:700;color:#1E3A8A;letter-spacing:0.5px;}
 .ortu-va-guide{margin:0;font-size:12px;color:var(--text-muted);line-height:1.45;}
 @media(max-width:768px){.va-filter-select{flex:1 1 100%;}.va-bulk-checklist{grid-template-columns:1fr;}.ortu-bill-list{grid-template-columns:1fr;}.ortu-bill-amounts{grid-template-columns:1fr;gap:4px;}.ortu-bill-card{padding:12px;}}
+.curriculum-cover-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;width:100%;}
+.curriculum-cover-grid > *{min-width:0;margin-bottom:0;}
+.curriculum-switch-row{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:13px;font-weight:500;cursor:pointer;}
+.curriculum-cover-details{margin-top:14px;border:1px solid var(--border-color,#e2e8f0);border-radius:10px;padding:10px 14px;background:#f8fafc;}
+.curriculum-cover-summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--text-main,#0f172a);display:flex;align-items:center;gap:8px;list-style:none;}
+.curriculum-cover-details[open] .curriculum-cover-summary{margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border-color,#e2e8f0);}
+.curriculum-form-actions{margin-top:16px;display:flex;justify-content:flex-end;}
+@media(max-width:768px){.curriculum-cover-grid{grid-template-columns:1fr;gap:10px;}.curriculum-form-actions .btn{width:100%;justify-content:center;}}

@@ -45,6 +45,7 @@ const CurriculumPages = {
       position: 'Waka / Staf Kurikulum',
       date: today
     });
+    const schoolProf = AppConfig.getSchoolProfile(settings);
     container.innerHTML = `
       ${heroHtml}
       <section class="card-grid section-spacer">
@@ -78,26 +79,108 @@ const CurriculumPages = {
       ${canManageSettings ? `
       <section class="card section-spacer">
         <div class="card-header">
-          <h3 class="card-title"><i class="ph ph-gear"></i> Konfigurasi Kalender Akademik Aktif (Pusat Mandat SSOT)</h3>
+          <h3 class="card-title"><i class="ph ph-gear"></i> Konfigurasi Kalender Akademik &amp; Sampul Rapor (SSOT)</h3>
         </div>
         <div class="card-body">
-          <form id="form-academic-settings" class="inline-form">
-            <div class="form-group compact-field">
-              <label>Tahun Ajaran</label>
-              <input id="set-year" value="${AppConfig.escapeHtml(settings.currentAcademicYear || AppConfig.DEFAULT_SETTINGS.currentAcademicYear)}" placeholder="Contoh: 2026/2027">
+          <form id="form-academic-settings">
+            <div class="curriculum-cover-grid">
+              <div class="form-group compact-field">
+                <label for="set-year">Tahun Ajaran</label>
+                <input id="set-year" value="${AppConfig.escapeHtml(settings.currentAcademicYear || AppConfig.DEFAULT_SETTINGS.currentAcademicYear)}" placeholder="Contoh: 2026/2027">
+              </div>
+              <div class="form-group compact-field">
+                <label for="set-sem">Semester</label>
+                <select id="set-sem">
+                  <option value="1" ${String(settings.currentSemester || '1') === '1' ? 'selected' : ''}>Semester 1 (Ganjil)</option>
+                  <option value="2" ${String(settings.currentSemester || '1') === '2' ? 'selected' : ''}>Semester 2 (Genap)</option>
+                </select>
+              </div>
+              <div class="form-group compact-field">
+                <label for="set-report-date">Tanggal Pembagian Rapor (Lembar 4)</label>
+                <input type="date" id="set-report-date" value="${AppConfig.escapeHtml(settings.reportDate || '')}">
+              </div>
+              <div class="form-group compact-field">
+                <label for="set-cover-city">Kota Penetapan Sampul (Lembar 3)</label>
+                <input type="text" id="set-cover-city" value="${AppConfig.escapeHtml(schoolProf.coverCity || 'Sidoarjo')}" placeholder="Sidoarjo">
+              </div>
+              <div class="form-group compact-field">
+                <label for="set-cover-date">Tanggal Penetapan Sampul (Lembar 3)</label>
+                <input type="date" id="set-cover-date" value="${AppConfig.escapeHtml(settings.reportCoverDate || '')}">
+                <small class="text-muted">Kosongkan untuk otomatis mengikuti Tanggal Pembagian Rapor.</small>
+              </div>
+              <div class="form-group compact-field">
+                <label for="set-cover-ministry">Instansi Bawah Sampul (Lembar 1)</label>
+                <input type="text" id="set-cover-ministry" value="${AppConfig.escapeHtml(schoolProf.coverMinistry)}" placeholder="KEMENTERIAN PENDIDIKAN DASAR DAN MENENGAH">
+              </div>
             </div>
-            <div class="form-group compact-field">
-              <label>Semester</label>
-              <select id="set-sem">
-                <option value="1" ${String(settings.currentSemester || '1') === '1' ? 'selected' : ''}>Semester 1 (Ganjil)</option>
-                <option value="2" ${String(settings.currentSemester || '1') === '2' ? 'selected' : ''}>Semester 2 (Genap)</option>
-              </select>
+            <label class="curriculum-switch-row">
+              <input type="checkbox" id="set-include-cover" ${settings.includeReportCover !== false ? 'checked' : ''}>
+              <span>Sertakan 3 Lembar Sampul &amp; Identitas saat Cetak Rapor (Total 5 Lembar F4)</span>
+            </label>
+            <details class="curriculum-cover-details">
+              <summary class="curriculum-cover-summary"><i class="ph ph-buildings"></i> Identitas Sekolah Sampul Lembar 2 &amp; Kop Dokumen (Kepala Sekolah &amp; NBM otomatis dari akun Kepsek)</summary>
+              <div class="curriculum-cover-grid">
+                <div class="form-group compact-field">
+                  <label for="set-school-name">Nama Sekolah</label>
+                  <input type="text" id="set-school-name" value="${AppConfig.escapeHtml(schoolProf.name)}">
+                </div>
+                <div class="form-group compact-field">
+                  <label for="set-school-short">Singkatan / Nama Panggilan</label>
+                  <input type="text" id="set-school-short" value="${AppConfig.escapeHtml(schoolProf.shortName)}">
+                </div>
+                <div class="form-group compact-field">
+                  <label for="set-school-npsn">NPSN</label>
+                  <input type="text" id="set-school-npsn" value="${AppConfig.escapeHtml(schoolProf.npsn)}">
+                </div>
+                <div class="form-group compact-field">
+                  <label for="set-school-nss">NSS</label>
+                  <input type="text" id="set-school-nss" value="${AppConfig.escapeHtml(schoolProf.nss)}">
+                </div>
+                <div class="form-group compact-field">
+                  <label for="set-school-accr">Akreditasi</label>
+                  <input type="text" id="set-school-accr" value="${AppConfig.escapeHtml(schoolProf.accreditation)}">
+                </div>
+                <div class="form-group compact-field">
+                  <label for="set-school-street">Alamat Sekolah (Jalan / Nomor)</label>
+                  <input type="text" id="set-school-street" value="${AppConfig.escapeHtml(schoolProf.streetAddress)}">
+                </div>
+                <div class="form-group compact-field">
+                  <label for="set-school-postal">Kode Pos</label>
+                  <input type="text" id="set-school-postal" value="${AppConfig.escapeHtml(schoolProf.postalCode)}">
+                </div>
+                <div class="form-group compact-field">
+                  <label for="set-school-village">Desa / Kelurahan</label>
+                  <input type="text" id="set-school-village" value="${AppConfig.escapeHtml(schoolProf.village)}">
+                </div>
+                <div class="form-group compact-field">
+                  <label for="set-school-district">Kecamatan</label>
+                  <input type="text" id="set-school-district" value="${AppConfig.escapeHtml(schoolProf.district)}">
+                </div>
+                <div class="form-group compact-field">
+                  <label for="set-school-regency">Kabupaten / Kota</label>
+                  <input type="text" id="set-school-regency" value="${AppConfig.escapeHtml(schoolProf.regency)}">
+                </div>
+                <div class="form-group compact-field">
+                  <label for="set-school-province">Provinsi</label>
+                  <input type="text" id="set-school-province" value="${AppConfig.escapeHtml(schoolProf.province)}">
+                </div>
+                <div class="form-group compact-field">
+                  <label for="set-school-phone">Telp / WhatsApp</label>
+                  <input type="text" id="set-school-phone" value="${AppConfig.escapeHtml(schoolProf.phone)}">
+                </div>
+                <div class="form-group compact-field">
+                  <label for="set-school-website">Website</label>
+                  <input type="text" id="set-school-website" value="${AppConfig.escapeHtml(schoolProf.website)}">
+                </div>
+                <div class="form-group compact-field">
+                  <label for="set-school-email">E-mail</label>
+                  <input type="email" id="set-school-email" value="${AppConfig.escapeHtml(schoolProf.email)}">
+                </div>
+              </div>
+            </details>
+            <div class="curriculum-form-actions">
+              <button type="submit" class="btn btn-primary"><i class="ph ph-floppy-disk"></i> Simpan Pengaturan</button>
             </div>
-            <div class="form-group compact-field">
-              <label>Tanggal Pembagian Rapor</label>
-              <input type="date" id="set-report-date" value="${AppConfig.escapeHtml(settings.reportDate || '')}">
-            </div>
-            <button type="submit" class="btn btn-primary"><i class="ph ph-floppy-disk"></i> Simpan Pengaturan</button>
           </form>
         </div>
       </section>
@@ -107,9 +190,9 @@ const CurriculumPages = {
     if (formAcademic) {
       formAcademic.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const isConfirmed = confirm('PERINGATAN: Mengubah Tahun Ajaran, Semester, atau Pengaturan Rapor akan berdampak ke seluruh sistem. Yakin ingin menyimpan perubahan ini?');
+        const isConfirmed = confirm('PERINGATAN: Mengubah Tahun Ajaran, Semester, atau Pengaturan Sampul Rapor akan berdampak ke seluruh sistem. Yakin ingin menyimpan perubahan ini?');
         if (!isConfirmed) return;
-        const btn = formAcademic.querySelector('button');
+        const btn = formAcademic.querySelector('button[type="submit"]');
         const originalHtml = btn.innerHTML;
         btn.disabled = true;
         btn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Menyimpan...';
@@ -117,12 +200,37 @@ const CurriculumPages = {
           const yearVal = document.getElementById('set-year').value.trim();
           const semVal = document.getElementById('set-sem').value;
           const reportDateVal = document.getElementById('set-report-date')?.value || '';
+          const coverCityVal = document.getElementById('set-cover-city')?.value.trim() || '';
+          const coverDateVal = document.getElementById('set-cover-date')?.value || '';
+          const coverMinistryVal = document.getElementById('set-cover-ministry')?.value.trim() || '';
+          const includeCoverVal = document.getElementById('set-include-cover')?.checked !== false;
+          const schoolIdentity = {
+            name: document.getElementById('set-school-name')?.value.trim() || '',
+            shortName: document.getElementById('set-school-short')?.value.trim() || '',
+            npsn: document.getElementById('set-school-npsn')?.value.trim() || '',
+            nss: document.getElementById('set-school-nss')?.value.trim() || '',
+            accreditation: document.getElementById('set-school-accr')?.value.trim() || '',
+            streetAddress: document.getElementById('set-school-street')?.value.trim() || '',
+            postalCode: document.getElementById('set-school-postal')?.value.trim() || '',
+            village: document.getElementById('set-school-village')?.value.trim() || '',
+            district: document.getElementById('set-school-district')?.value.trim() || '',
+            regency: document.getElementById('set-school-regency')?.value.trim() || '',
+            province: document.getElementById('set-school-province')?.value.trim() || '',
+            phone: document.getElementById('set-school-phone')?.value.trim() || '',
+            website: document.getElementById('set-school-website')?.value.trim() || '',
+            email: document.getElementById('set-school-email')?.value.trim() || ''
+          };
           await DB.updateSettings({
             academicYear: yearVal,
             currentAcademicYear: yearVal,
             semester: semVal === '2' ? 'Genap' : 'Ganjil',
             currentSemester: semVal,
-            reportDate: reportDateVal
+            reportDate: reportDateVal,
+            reportCoverCity: coverCityVal,
+            reportCoverDate: coverDateVal,
+            reportCoverMinistry: coverMinistryVal,
+            includeReportCover: includeCoverVal,
+            schoolIdentity
           });
           await this.renderDashboard(container);
         } catch (error) {

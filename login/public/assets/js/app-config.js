@@ -2665,12 +2665,21 @@
         nss: '102050218013',
         npsn: '69899722',
         accreditation: 'Terakreditasi "B"',
-        address: 'Jl. H. Syukur No. 65, Sedati Gede, Kec. Sedati, Sidoarjo 61253',
+        streetAddress: 'Jl. H. Syukur No. 65',
+        village: 'Sedatigede',
+        district: 'Sedati',
+        regency: 'Kab. Sidoarjo',
+        province: 'Jawa Timur',
+        postalCode: '61253',
+        address: 'Jl. H. Syukur No. 65, Sedatigede, Kec. Sedati, Kab. Sidoarjo 61253',
         shortAddress: 'Jl. H. Syukur No. 65, Sedati',
         city: 'Sedati',
+        coverCity: 'Sidoarjo',
         phone: '0859-6439-9398',
         website: 'musada.sch.id',
         email: 'sdmusada16@gmail.com',
+        coverMinistry: 'KEMENTERIAN PENDIDIKAN DASAR DAN MENENGAH',
+        coverRepublic: 'REPUBLIK INDONESIA',
         dikdasmenLogo: 'assets/img/dikdasmen.webp',
         dikdasmenLogoFallback: 'assets/img/majlis-dikdaspnf.webp',
         schoolLogo: 'assets/img/logo.webp',
@@ -2678,8 +2687,48 @@
         headmaster: 'Dhani Harsyahyadi, S.H.I.',
         headmasterNbm: '1314863'
     });
+    function getSchoolProfile(settings = {}) {
+        const id = (settings && typeof settings.schoolIdentity === 'object' && settings.schoolIdentity) ? settings.schoolIdentity : {};
+        const pick = (k, fallback) => {
+            const v = id[k];
+            return (v !== undefined && v !== null && String(v).trim() !== '') ? String(v).trim() : fallback;
+        };
+        const streetAddress = pick('streetAddress', SCHOOL_PROFILE.streetAddress);
+        const village = pick('village', SCHOOL_PROFILE.village);
+        const district = pick('district', SCHOOL_PROFILE.district);
+        const regency = pick('regency', SCHOOL_PROFILE.regency);
+        const province = pick('province', SCHOOL_PROFILE.province);
+        const postalCode = pick('postalCode', SCHOOL_PROFILE.postalCode);
+        const composedAddress = [streetAddress, village, district ? `Kec. ${district.replace(/^Kec\.?\s+/i, '')}` : '', regency, postalCode].filter(Boolean).join(', ');
+        return {
+            ...SCHOOL_PROFILE,
+            name: pick('name', SCHOOL_PROFILE.name),
+            shortName: pick('shortName', SCHOOL_PROFILE.shortName),
+            foundation: pick('foundation', SCHOOL_PROFILE.foundation),
+            branch: pick('branch', SCHOOL_PROFILE.branch),
+            nss: pick('nss', SCHOOL_PROFILE.nss),
+            npsn: pick('npsn', SCHOOL_PROFILE.npsn),
+            accreditation: pick('accreditation', SCHOOL_PROFILE.accreditation),
+            streetAddress,
+            village,
+            district,
+            regency,
+            province,
+            postalCode,
+            address: pick('address', composedAddress || SCHOOL_PROFILE.address),
+            shortAddress: pick('shortAddress', [streetAddress, district || SCHOOL_PROFILE.city].filter(Boolean).join(', ') || SCHOOL_PROFILE.shortAddress),
+            phone: pick('phone', SCHOOL_PROFILE.phone),
+            website: pick('website', SCHOOL_PROFILE.website),
+            email: pick('email', SCHOOL_PROFILE.email),
+            coverCity: String(settings?.reportCoverCity || SCHOOL_PROFILE.coverCity).trim() || SCHOOL_PROFILE.coverCity,
+            coverMinistry: String(settings?.reportCoverMinistry || SCHOOL_PROFILE.coverMinistry).trim() || SCHOOL_PROFILE.coverMinistry,
+            coverRepublic: String(settings?.reportCoverRepublic || SCHOOL_PROFILE.coverRepublic).trim() || SCHOOL_PROFILE.coverRepublic,
+            coverDate: String(settings?.reportCoverDate || '').trim(),
+            includeReportCover: settings?.includeReportCover !== false
+        };
+    }
     function getOfficialKopHtml(options = {}) {
-        const p = SCHOOL_PROFILE;
+        const p = getSchoolProfile(options?.settings || {});
         const customClass = options.customClass ? ' ' + options.customClass : '';
         const showDivider = !!options.showDivider;
         const showEmail = options.showEmail !== false;
@@ -2691,8 +2740,8 @@
         const dividerHtml = showDivider ? '<div class="official-kop-divider cert-divider"></div>' : '';
         return `<div class="official-kop${customClass}"><img src="${p.dikdasmenLogo}" alt="Logo Majelis Dikdasmen PNF" class="official-kop-logo official-kop-logo-dikdas cert-logo-left salary-slip-logo salary-slip-logo-dikdas leger-kop-logo leger-kop-logo-dikdas" onerror="this.onerror=null;this.src='${p.dikdasmenLogoFallback}'"><div class="official-kop-text cert-header-text salary-slip-brand-text leger-kop-text"><div class="official-kop-org cert-org salary-slip-org leger-kop-m1">${p.foundation}</div><div class="official-kop-pcm cert-pcm salary-slip-pcm leger-kop-m2">${p.branch}</div><h2 class="official-kop-name cert-school-name salary-slip-title leger-kop-m3">${p.name}</h2><div class="official-kop-identity cert-school-meta salary-slip-identity leger-kop-m4">NSS: ${p.nss} · NPSN: ${p.npsn} · ${p.accreditation}</div><div class="official-kop-contact cert-school-address salary-slip-meta leger-kop-m4">${contactStr}</div></div><img src="${p.schoolLogo}" alt="Logo SD Muhammadiyah 1 Sedati" class="official-kop-logo official-kop-logo-school cert-logo-right salary-slip-logo salary-slip-logo-school leger-kop-logo leger-kop-logo-school" onerror="this.onerror=null;this.src='${p.schoolLogoFallback}'"></div>${dividerHtml}`.trim();
     }
-    function getOfficialKopAoa(title = '') {
-        const p = SCHOOL_PROFILE;
+    function getOfficialKopAoa(title = '', settings = {}) {
+        const p = getSchoolProfile(settings);
         const rows = [
             [p.foundation],
             [p.branch],
@@ -2958,6 +3007,7 @@
     };
     window.AppConfig = Object.freeze({
         SCHOOL_PROFILE,
+        getSchoolProfile,
         getOfficialKopHtml,
         getOfficialKopAoa,
         resolveEmployeeNbm,

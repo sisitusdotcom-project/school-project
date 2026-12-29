@@ -100,9 +100,171 @@ function _formatGradeCell(grade = {}) {
   const pred = (window.AppConfig && AppConfig.getAcademicScorePredicate) ? AppConfig.getAcademicScorePredicate(rounded) : { letter: '' };
   return { scoreText: String(rounded), predText: pred.letter === '-' ? '' : pred.letter };
 }
+function _formatGenderLabelPrint(rawGender = '') {
+  const g = String(rawGender || '').trim().toUpperCase();
+  if (g === 'L' || g.startsWith('LAKI')) return 'Laki-Laki';
+  if (g === 'P' || g.startsWith('PEREMPUAN')) return 'Perempuan';
+  return rawGender ? _escPrint(rawGender) : '-';
+}
+function _formatStudentBirthPrint(student = {}) {
+  const place = String(student.birthPlace || '').trim();
+  const dobRaw = String(student.birthDate || '').trim();
+  const formattedDate = dobRaw
+    ? ((window.AppConfig && AppConfig.formatDateLongId) ? AppConfig.formatDateLongId(dobRaw) : dobRaw)
+    : '';
+  const combined = [place, formattedDate || dobRaw].filter(Boolean).join(', ');
+  return combined ? _escPrint(combined) : '-';
+}
+function _resolveStudentAddressParts(student = {}) {
+  const domDet = (student.addressDetail && typeof student.addressDetail === 'object') ? student.addressDetail : {};
+  const kkDet = (student.kkAddressDetail && typeof student.kkAddressDetail === 'object') ? student.kkAddressDetail : {};
+  const src = {
+    street: domDet.street || student.address || kkDet.street || student.kkAddress || '',
+    rt: domDet.rt || student.rt || kkDet.rt || '',
+    rw: domDet.rw || student.rw || kkDet.rw || '',
+    hamlet: domDet.hamlet || student.hamlet || kkDet.hamlet || '',
+    village: domDet.village || student.village || kkDet.village || '',
+    district: domDet.district || student.district || kkDet.district || '',
+    regency: domDet.regency || student.regency || kkDet.regency || '',
+    province: domDet.province || student.province || kkDet.province || '',
+    postalCode: domDet.postalCode || student.postalCode || kkDet.postalCode || ''
+  };
+  const composed = (window.AppConfig && AppConfig.composeIndonesianAddress)
+    ? AppConfig.composeIndonesianAddress(src)
+    : [src.street, src.village, src.district, src.regency, src.province].filter(Boolean).join(', ');
+  const rtRw = (window.AppConfig && AppConfig.formatRtRw) ? AppConfig.formatRtRw(src.rt, src.rw) : '';
+  const streetLine = [src.street, rtRw, src.hamlet ? `Dsn. ${String(src.hamlet).replace(/^(dusun|dsn\.?)\s+/i, '')}` : ''].filter(Boolean).join(', ');
+  return {
+    full: composed || '-',
+    streetLine: streetLine || '-',
+    village: src.village || '-',
+    district: src.district || '-',
+    regency: src.regency || '-',
+    province: src.province || '-'
+  };
+}
+function _buildStudentReportCoverPagesHtml(ctx, { student, year, sem, isFirst = true }) {
+  const { settings, finalization, kepsekName, headmasterNBM, headmasterIdLabel } = ctx;
+  const schoolProfile = (window.AppConfig && AppConfig.getSchoolProfile)
+    ? AppConfig.getSchoolProfile(settings)
+    : ((window.AppConfig && AppConfig.SCHOOL_PROFILE) || {});
+  const nisVal = (window.AppConfig && AppConfig.getStudentNis) ? AppConfig.getStudentNis(student) : (student.nis || '');
+  const nisnVal = (window.AppConfig && AppConfig.getStudentNisn) ? AppConfig.getStudentNisn(student) : (student.nisn || '');
+  const nisnNisLabel = [nisnVal, nisVal].filter(Boolean).join(' / ') || '-';
+  const reportDateLabel = (window.AppConfig && AppConfig.formatReportDateId)
+    ? AppConfig.formatReportDateId(settings?.reportDate, year, sem, finalization)
+    : `___ ________ ${new Date().getFullYear()}`;
+  const coverDateRaw = schoolProfile.coverDate || '';
+  const coverDateLabel = coverDateRaw
+    ? ((window.AppConfig && AppConfig.formatReportDateId) ? AppConfig.formatReportDateId(coverDateRaw, year, sem) : coverDateRaw)
+    : reportDateLabel;
+  const addrParts = _resolveStudentAddressParts(student);
+  const guardianName = String(student.guardianName || '').trim();
+  const guardianJob = guardianName ? (String(student.guardianOccupation || '').trim() || '-') : '-';
+  const guardianAddr = guardianName ? addrParts.full : '-';
+  const logoSrc = schoolProfile.schoolLogo || 'assets/img/logo.webp';
+  const logoFallback = schoolProfile.schoolLogoFallback || 'assets/img/logo/logo.webp';
+  const schoolTitleUpper = String(schoolProfile.name || 'SD MUHAMMADIYAH 1 SEDATI')
+    .replace(/^SD\s+/i, 'SEKOLAH DASAR ')
+    .toUpperCase();
+  const shortTitleUpper = String(schoolProfile.shortName || 'SD MUSADA').toUpperCase();
+  const firstCoverClass = isFirst ? 'page cover-page' : 'page page-break cover-page';
+  return `
+    <div class="${firstCoverClass}">
+      <div class="cover-frame">
+        <div class="cover-top-brand">
+          <img src="${_escPrint(logoSrc)}" alt="Logo ${_escPrint(schoolProfile.name)}" class="cover-logo" data-fallback-src="${_escPrint(logoFallback)}">
+          <h1 class="cover-main-title">R A P O R</h1>
+          <div class="cover-sub-title">PESERTA DIDIK</div>
+          <div class="cover-school-title">${_escPrint(schoolTitleUpper)}</div>
+          <div class="cover-school-short">( ${_escPrint(shortTitleUpper)} )</div>
+        </div>
+        <div class="cover-student-section">
+          <div class="cover-field-label">Nama Peserta Didik :</div>
+          <div class="cover-field-box cover-student-name">${_escPrint(student.name || '-')}</div>
+          <div class="cover-field-label">NISN / NIS</div>
+          <div class="cover-field-box cover-student-id">${_escPrint(nisnNisLabel)}</div>
+        </div>
+        <div class="cover-footer-ministry">
+          <div class="cover-ministry-line">${_escPrint(String(schoolProfile.coverMinistry || 'KEMENTERIAN PENDIDIKAN DASAR DAN MENENGAH').toUpperCase())}</div>
+          <div class="cover-ministry-line">${_escPrint(String(schoolProfile.coverRepublic || 'REPUBLIK INDONESIA').toUpperCase())}</div>
+          <div class="cover-year-line">TAHUN AJARAN ${_escPrint(year)}</div>
+        </div>
+      </div>
+    </div>
+    <div class="page page-break cover-info-page">
+      <div class="cover-frame">
+        <div class="cover-info-header">
+          <h1 class="cover-main-title">R A P O R</h1>
+          <div class="cover-sub-title">PESERTA DIDIK</div>
+          <div class="cover-school-title">${_escPrint(schoolTitleUpper)}</div>
+          <div class="cover-school-short">( ${_escPrint(shortTitleUpper)} )</div>
+        </div>
+        <table class="cover-school-table">
+          <tr><td class="cover-tbl-label">Nama Sekolah</td><td class="cover-tbl-colon">:</td><td class="cover-tbl-val">${_escPrint(String(schoolProfile.name || '-').toUpperCase())}</td></tr>
+          <tr><td class="cover-tbl-label">NPSN</td><td class="cover-tbl-colon">:</td><td class="cover-tbl-val">${_escPrint(schoolProfile.npsn || '-')}</td></tr>
+          <tr><td class="cover-tbl-label">NSS</td><td class="cover-tbl-colon">:</td><td class="cover-tbl-val">${_escPrint(schoolProfile.nss || '-')}</td></tr>
+          <tr><td class="cover-tbl-label">Akreditasi</td><td class="cover-tbl-colon">:</td><td class="cover-tbl-val">${_escPrint(schoolProfile.accreditation || '-')}</td></tr>
+          <tr><td class="cover-tbl-label">Alamat Sekolah</td><td class="cover-tbl-colon">:</td><td class="cover-tbl-val">${_escPrint(schoolProfile.streetAddress || schoolProfile.shortAddress || '-')}</td></tr>
+          <tr><td class="cover-tbl-label">Kode Pos</td><td class="cover-tbl-colon">:</td><td class="cover-tbl-val">${_escPrint(schoolProfile.postalCode || '-')}</td></tr>
+          <tr><td class="cover-tbl-label">Desa / Kelurahan</td><td class="cover-tbl-colon">:</td><td class="cover-tbl-val">${_escPrint(schoolProfile.village || '-')}</td></tr>
+          <tr><td class="cover-tbl-label">Kecamatan</td><td class="cover-tbl-colon">:</td><td class="cover-tbl-val">${_escPrint(schoolProfile.district || '-')}</td></tr>
+          <tr><td class="cover-tbl-label">Kabupaten / Kota</td><td class="cover-tbl-colon">:</td><td class="cover-tbl-val">${_escPrint(schoolProfile.regency || '-')}</td></tr>
+          <tr><td class="cover-tbl-label">Provinsi</td><td class="cover-tbl-colon">:</td><td class="cover-tbl-val">${_escPrint(schoolProfile.province || '-')}</td></tr>
+          <tr><td class="cover-tbl-label">Telepon / WA</td><td class="cover-tbl-colon">:</td><td class="cover-tbl-val">${_escPrint(schoolProfile.phone || '-')}</td></tr>
+          <tr><td class="cover-tbl-label">Website</td><td class="cover-tbl-colon">:</td><td class="cover-tbl-val">${_escPrint(schoolProfile.website || '-')}</td></tr>
+          <tr><td class="cover-tbl-label">E-mail</td><td class="cover-tbl-colon">:</td><td class="cover-tbl-val">${_escPrint(schoolProfile.email || '-')}</td></tr>
+        </table>
+      </div>
+    </div>
+    <div class="page page-break student-identity-page">
+      <div class="cover-identity-inner">
+        <h1 class="cover-identity-heading">IDENTITAS PESERTA DIDIK</h1>
+        <table class="student-identity-table">
+          <tr><td class="sid-label">Nama Peserta Didik</td><td class="sid-colon">:</td><td class="sid-val"><strong>${_escPrint(student.name || '-')}</strong></td></tr>
+          <tr><td class="sid-label">NISN / NIS</td><td class="sid-colon">:</td><td class="sid-val">${_escPrint(nisnNisLabel)}</td></tr>
+          <tr><td class="sid-label">Tempat, Tanggal Lahir</td><td class="sid-colon">:</td><td class="sid-val">${_formatStudentBirthPrint(student)}</td></tr>
+          <tr><td class="sid-label">Jenis Kelamin</td><td class="sid-colon">:</td><td class="sid-val">${_formatGenderLabelPrint(student.gender)}</td></tr>
+          <tr><td class="sid-label">Agama</td><td class="sid-colon">:</td><td class="sid-val">${_escPrint(student.religion || 'Islam')}</td></tr>
+          <tr><td class="sid-label">Pendidikan sebelumnya</td><td class="sid-colon">:</td><td class="sid-val">${_escPrint(student.originSchool || '-')}</td></tr>
+          <tr><td class="sid-label">Alamat Peserta Didik</td><td class="sid-colon">:</td><td class="sid-val">${_escPrint(addrParts.full)}</td></tr>
+          <tr class="sid-group-row"><td class="sid-label" colspan="3"><strong>Nama Orang Tua</strong></td></tr>
+          <tr><td class="sid-label sid-sub">a. Ayah</td><td class="sid-colon">:</td><td class="sid-val">${_escPrint(student.fatherName || '-')}</td></tr>
+          <tr><td class="sid-label sid-sub">b. Ibu</td><td class="sid-colon">:</td><td class="sid-val">${_escPrint(student.motherName || '-')}</td></tr>
+          <tr class="sid-group-row"><td class="sid-label" colspan="3"><strong>Pekerjaan Orang Tua</strong></td></tr>
+          <tr><td class="sid-label sid-sub">a. Ayah</td><td class="sid-colon">:</td><td class="sid-val">${_escPrint(student.fatherOccupation || '-')}</td></tr>
+          <tr><td class="sid-label sid-sub">b. Ibu</td><td class="sid-colon">:</td><td class="sid-val">${_escPrint(student.motherOccupation || '-')}</td></tr>
+          <tr class="sid-group-row"><td class="sid-label" colspan="3"><strong>Alamat Orang Tua</strong></td></tr>
+          <tr><td class="sid-label sid-sub">a. Jalan</td><td class="sid-colon">:</td><td class="sid-val">${_escPrint(addrParts.streetLine)}</td></tr>
+          <tr><td class="sid-label sid-sub">b. Kelurahan/Desa</td><td class="sid-colon">:</td><td class="sid-val">${_escPrint(addrParts.village)}</td></tr>
+          <tr><td class="sid-label sid-sub">c. Kecamatan</td><td class="sid-colon">:</td><td class="sid-val">${_escPrint(addrParts.district)}</td></tr>
+          <tr><td class="sid-label sid-sub">d. Kabupaten / Kota</td><td class="sid-colon">:</td><td class="sid-val">${_escPrint(addrParts.regency)}</td></tr>
+          <tr><td class="sid-label sid-sub">e. Provinsi</td><td class="sid-colon">:</td><td class="sid-val">${_escPrint(addrParts.province)}</td></tr>
+          <tr class="sid-group-row"><td class="sid-label" colspan="3"><strong>Wali Peserta Didik</strong></td></tr>
+          <tr><td class="sid-label sid-sub">a. Nama</td><td class="sid-colon">:</td><td class="sid-val">${_escPrint(guardianName || '-')}</td></tr>
+          <tr><td class="sid-label sid-sub">b. Pekerjaan</td><td class="sid-colon">:</td><td class="sid-val">${_escPrint(guardianJob)}</td></tr>
+          <tr><td class="sid-label sid-sub">c. Alamat</td><td class="sid-colon">:</td><td class="sid-val">${_escPrint(guardianAddr)}</td></tr>
+        </table>
+        <div class="cover-signature-block">
+          <div class="cover-sig-box">
+            <div>${_escPrint(schoolProfile.coverCity || 'Sidoarjo')}, ${_escPrint(coverDateLabel)}</div>
+            <div>Kepala Sekolah,</div>
+            <div class="cover-sig-space"></div>
+            <div><strong><u>${_escPrint(String(kepsekName || '').toUpperCase())}</u></strong></div>
+            <div>${_escPrint(headmasterIdLabel)}. ${_escPrint(headmasterNBM)}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
 function _buildStudentReportPagesHtml(ctx, { student, academic = {}, cocu = null, stuEks = {}, att = null, note = null, chars = {}, rankResult = null, year, sem, isFirst = true }) {
   const { cls, subjects, ekskuls, characters, settings, finalization, kepsekName, headmasterNBM, headmasterIdLabel, waliKelasName, waliKelasNBM, waliKelasIdLabel, scoreLegendHtml } = ctx;
-  const schoolProfile = (window.AppConfig && AppConfig.SCHOOL_PROFILE) || { name: 'SD Muhammadiyah 1 Sedati', address: 'Jl. H. Syukur No. 65, Sedati' };
+  const schoolProfile = (window.AppConfig && AppConfig.getSchoolProfile)
+    ? AppConfig.getSchoolProfile(settings)
+    : ((window.AppConfig && AppConfig.SCHOOL_PROFILE) || { name: 'SD Muhammadiyah 1 Sedati', address: 'Jl. H. Syukur No. 65, Sedati' });
+  const includeCover = settings?.includeReportCover !== false;
+  const coverPagesHtml = includeCover ? _buildStudentReportCoverPagesHtml(ctx, { student, year, sem, isFirst }) : '';
   const reportDateLabel = (window.AppConfig && AppConfig.formatReportDateId)
     ? AppConfig.formatReportDateId(settings?.reportDate, year, sem, finalization)
     : `___ ________ ${new Date().getFullYear()}`;
@@ -260,7 +422,8 @@ function _buildStudentReportPagesHtml(ctx, { student, academic = {}, cocu = null
     ? `<div class="print-decision-box"><strong>Keputusan Kenaikan Kelas / Kelulusan:</strong> ${_escPrint(note.decision)}</div>`
     : '';
   return `
-    <div class="page ${isFirst ? '' : 'page-break'}">
+    ${coverPagesHtml}
+    <div class="page ${includeCover || !isFirst ? 'page-break' : ''}">
         <div class="report-title-header">
             <h1>LAPORAN HASIL BELAJAR MURID</h1>
             <div class="report-title-sub">(RAPOR)</div>
@@ -387,6 +550,12 @@ function _bindReportPrintBar() {
   if (btnClose) btnClose.addEventListener('click', () => window.close());
   const btnPrint = document.getElementById('btn-do-print');
   if (btnPrint) btnPrint.addEventListener('click', () => window.print());
+  document.querySelectorAll('.cover-logo[data-fallback-src]').forEach((img) => {
+    img.addEventListener('error', () => {
+      const fb = img.dataset.fallbackSrc;
+      if (fb && img.getAttribute('src') !== fb) img.setAttribute('src', fb);
+    }, { once: true });
+  });
 }
 async function generateReport(studentId, container) {
   try {
