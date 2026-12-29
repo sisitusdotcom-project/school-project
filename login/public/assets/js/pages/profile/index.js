@@ -195,7 +195,7 @@ window.ProfilePages = {
     const esc = AppConfig.escapeHtml;
     const profileAvatar = AppConfig.normalizePublicImageUrl(user?.photoURL || '', 320, '');
     const publicPhoto = AppConfig.normalizePublicImageUrl(emp?.publicPhotoURL || user?.publicPhotoURL || '/assets/img/logo/logo.webp', 400, '/assets/img/logo/logo.webp');
-    const assignmentLabels = AppConfig.getRoleAssignments(user || {}).map((a) => AppConfig.UNIT_LABELS?.[a] || String(a).split('_').map((w) => w.charAt(0) + w.slice(1).toLowerCase()).join(' ')).join(', ') || '-';
+    const assignmentLabels = (Auth.currentAssignments && Auth.currentAssignments.length ? Auth.currentAssignments : AppConfig.getRoleAssignments(user || {})).map((a) => AppConfig.formatAssignmentLabel(a)).join(', ') || '-';
     const renderView = async (freshEmp = emp, freshUser = user) => {
       const eData = freshEmp || {};
       const uData = freshUser || {};

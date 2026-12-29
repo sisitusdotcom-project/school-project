@@ -28,7 +28,15 @@ const Auth = {
           }
           this.userData = userData;
           this.currentRole = userData.role;
-          this.currentAssignments = AppConfig.getRoleAssignments(userData);
+          if (AppConfig.isGTK(userData)) {
+            const [classesMap, ekskulsMap] = await Promise.all([
+              DB.getClasses().catch(() => ({})),
+              DB.getExtracurriculars().catch(() => ({}))
+            ]);
+            this.currentAssignments = AppConfig.getUserEffectiveAssignments({ id: user.uid, ...userData }, { classesMap, ekskulsMap });
+          } else {
+            this.currentAssignments = AppConfig.getRoleAssignments(userData);
+          }
           this.updateProfileUI();
           if (typeof NotificationService !== 'undefined') NotificationService.init(user.uid);
           if (userData.role === AppConfig.ROLES.ADMIN) DB.backfillUnitFlags().catch((err) => console.error(err));

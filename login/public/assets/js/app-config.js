@@ -1095,10 +1095,7 @@
         if (!assignments.length) return getRoleLabel(user.role);
         const isPure = isPureGuruEkstra(user.role, assignments);
         const isPureUmmi = isPureGuruUmmi(user.role, assignments);
-        const unitLabels = assignments.map((item) => {
-            if (UNIT_LABELS[item]) return UNIT_LABELS[item];
-            return item.split('_').map(word => word.charAt(0) + word.slice(1).toLowerCase()).join(' ');
-        }).join(', ');
+        const unitLabels = assignments.map((item) => formatAssignmentLabel(item)).join(', ');
         let baseRole = getRoleLabel(user.role);
         if (isPure) baseRole = 'Guru Ekstrakurikuler';
         else if (isPureUmmi) baseRole = 'Guru UMMI';
@@ -1197,30 +1194,52 @@
         if (assignment.startsWith('GURU_EKSTRA_')) return 'badge-outline';
         return 'badge-outline';
     }
+    function buildMasterId(prefix = '', label = '', existingMap = {}, maxLen = 48) {
+        return S.buildMasterId(prefix, label, existingMap, maxLen);
+    }
+    function isRandomPushId(id = '') {
+        return S.isRandomPushId(id);
+    }
+    function extractClassIdFromAssignment(code = '') {
+        return S.extractClassIdFromAssignment(code);
+    }
+    function getWaliKelasAssignmentCode(classOrId = '') {
+        return S.getWaliKelasAssignmentCode(classOrId);
+    }
+    function normalizeAssignmentCode(code = '') {
+        return S.normalizeAssignmentCode(code);
+    }
     function getEkstraAssignmentCode(ekskul = {}) {
-        const raw = String(ekskul.id || ekskul.name || '').replace(/^EKS_/i, '').trim();
-        const slug = raw.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '').toUpperCase();
-        return slug ? `GURU_EKSTRA_${slug}` : '';
+        return S.getEkstraAssignmentCode(ekskul);
+    }
+    function getUserEffectiveAssignments(user = {}, refs = {}) {
+        return S.getUserEffectiveAssignments(user, refs);
+    }
+    function formatAssignmentLabel(code = '', refs = {}) {
+        return S.formatAssignmentLabel(code, { unitLabels: UNIT_LABELS, ...refs });
     }
     function getEkstraAssignmentOptions(ekskuls = {}) {
         const byCode = new Map();
         const seenNames = new Set();
         const normalizeName = (txt) => String(txt || '').toLowerCase().replace(/^(pembina|ekskul)\s+/i, '').replace(/[^a-z0-9]/g, '');
-        Object.entries(UNIT_LABELS).forEach(([code, label]) => {
-            if (!code.startsWith('GURU_EKSTRA_')) return;
-            byCode.set(code, label);
-            seenNames.add(normalizeName(label));
-        });
-        toArray(ekskuls).forEach((eks) => {
+        const eksList = toArray(ekskuls);
+        eksList.forEach((eks) => {
             const code = getEkstraAssignmentCode(eks);
             const name = String(eks?.name || '').trim();
             const normName = normalizeName(name);
             if (!code || !name) return;
             if (!byCode.has(code) && !seenNames.has(normName)) {
-                byCode.set(code, name.toLowerCase().startsWith('ekskul') || name.toLowerCase().startsWith('pembina') ? name : `Ekskul ${name}`);
+                const label = UNIT_LABELS[code] || (/^(ekskul|pembina)\b/i.test(name) ? name : `Ekskul ${name}`);
+                byCode.set(code, label);
                 seenNames.add(normName);
             }
         });
+        if (!byCode.size) {
+            Object.entries(UNIT_LABELS).forEach(([code, label]) => {
+                if (!code.startsWith('GURU_EKSTRA_')) return;
+                byCode.set(code, label);
+            });
+        }
         return Array.from(byCode.entries())
             .map(([code, label]) => ({ code, label }))
             .sort((a, b) => a.label.localeCompare(b.label, 'id'));
@@ -3062,7 +3081,14 @@
         toArray,
         getRoleLabel,
         getRoleAssignments,
+        getUserEffectiveAssignments,
         getRoleAssignmentLabel,
+        formatAssignmentLabel,
+        buildMasterId,
+        isRandomPushId,
+        extractClassIdFromAssignment,
+        getWaliKelasAssignmentCode,
+        normalizeAssignmentCode,
         getEkstraAssignmentCode,
         getEkstraAssignmentOptions,
         renderAssignmentCheckboxGrid,

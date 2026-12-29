@@ -299,8 +299,8 @@ ${teachingHtml}
 <td>
 <div class="user-badges-container">
 <span class="badge ${AppConfig.getRoleBadgeClass(u.role)}">${AppConfig.PRIMARY_ROLES[u.role] || u.role}</span>
-${AppConfig.getRoleAssignments(u).map((item) => {
-const label = AppConfig.UNIT_LABELS[item] || (item.startsWith('GURU_KELAS_') ? ('Wali Kelas ' + item.replace('GURU_KELAS_', '').replace(/_/g, ' ')) : item);
+${AppConfig.getUserEffectiveAssignments(u, { classesMap: classes, ekskulsMap: ekskuls }).map((item) => {
+const label = AppConfig.formatAssignmentLabel(item, { classesMap: classes, ekskulsMap: ekskuls });
 const badgeClass = AppConfig.getAssignmentBadgeClass ? AppConfig.getAssignmentBadgeClass(item) : 'badge-outline';
 return `<span class="badge ${badgeClass}">${AppConfig.escapeHtml(label)}</span>`;
 }).join('')}
@@ -337,7 +337,7 @@ if (ortuOpt) {
   ortuOpt.disabled = false;
 }
 document.getElementById('usr-ortu-notice')?.classList.add('hidden');
-const selectedAssignments = AppConfig.normalizeAssignments(u.assignments || []);
+const selectedAssignments = AppConfig.getUserEffectiveAssignments(u, { classesMap: classes, ekskulsMap: ekskuls });
 Array.from(document.querySelectorAll('#usr-assignments-group input[type="checkbox"]')).forEach((cb) => {
 cb.checked = selectedAssignments.includes(cb.value);
 });
@@ -474,7 +474,14 @@ btn.disabled = true;
 btn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Menyimpan...';
 const id = document.getElementById('usr-id').value || null;
 const pwd = document.getElementById('usr-password').value;
-const assignments = Array.from(document.querySelectorAll('#usr-assignments-group input[type="checkbox"]:checked')).map((cb) => cb.value);
+const allCheckboxes = Array.from(document.querySelectorAll('#usr-assignments-group input[type="checkbox"]'));
+const checkboxValues = new Set(allCheckboxes.map((cb) => cb.value));
+const checkedAssignments = allCheckboxes.filter((cb) => cb.checked).map((cb) => cb.value);
+const existingForPreserve = id ? userArr.find(x => x.id === id) : null;
+const preservedAssignments = existingForPreserve
+  ? AppConfig.getUserEffectiveAssignments(existingForPreserve, { classesMap: classes, ekskulsMap: ekskuls }).filter((a) => !checkboxValues.has(a))
+  : [];
+const assignments = [...new Set([...preservedAssignments, ...checkedAssignments])];
 const name = document.getElementById('usr-name').value.trim();
 let email = document.getElementById('usr-email').value.trim();
 try {
@@ -499,6 +506,7 @@ const authRes = await DB._createSecondaryAuthAccount(email, pwd, name, desiredUi
 const newUid = authRes.uid;
 if (newUid) {
 await DB.createUserInDB(newUid, data);
+await DB.syncAssignmentsToMasters(newUid, assignments, { classesMap: classes, ekskulsMap: ekskuls }).catch(() => {});
 if (isGtkRole && DB.saveGtkProfile) {
 await DB.saveGtkProfile(newUid, { ...data, userId: newUid, status: 'Aktif' });
 }
@@ -515,6 +523,7 @@ assignments: assignments
 };
 if (pwd) data.password = pwd;
 await DB.saveUser(id, data);
+await DB.syncAssignmentsToMasters(id, assignments, { classesMap: classes, ekskulsMap: ekskuls }).catch(() => {});
 if (isGtkRole && DB.saveGtkProfile) {
 await DB.saveGtkProfile(id, { ...data, userId: id });
 }
@@ -842,38 +851,11 @@ return;
 const newTeacherId = document.getElementById('cls-teacher').value || null;
 const oldClass = id ? classArr.find(x => x.id === id) : null;
 const oldTeacherId = oldClass ? oldClass.teacherId : null;
-const savedId = await DB.saveClass(id, {
+await DB.saveClass(id, {
 name: clsName,
 phase: AppConfig.getClassPhase({ name: clsName, id }),
 teacherId: newTeacherId
 });
-const targetClassId = id || savedId;
-if (newTeacherId && targetClassId) {
-const newTeacher = guruArr.find(g => g.id === newTeacherId);
-if (newTeacher) {
-const curAssigns = AppConfig.normalizeAssignments(newTeacher.assignments || []);
-const code = 'GURU_KELAS_' + targetClassId;
-if (!curAssigns.includes(code)) {
-curAssigns.push(code);
-const unitFlags = DB._buildUnitFlags ? DB._buildUnitFlags(curAssigns) : (newTeacher.unitFlags || {});
-await DB.saveUser(newTeacherId, { ...newTeacher, assignments: curAssigns, unitFlags });
-newTeacher.assignments = curAssigns;
-}
-}
-}
-if (oldTeacherId && oldTeacherId !== newTeacherId && targetClassId) {
-const oldTeacher = guruArr.find(g => g.id === oldTeacherId);
-if (oldTeacher) {
-const curAssigns = AppConfig.normalizeAssignments(oldTeacher.assignments || []);
-const code = 'GURU_KELAS_' + targetClassId;
-const filteredAssigns = curAssigns.filter(a => a !== code);
-if (filteredAssigns.length !== curAssigns.length) {
-const unitFlags = DB._buildUnitFlags ? DB._buildUnitFlags(filteredAssigns) : (oldTeacher.unitFlags || {});
-await DB.saveUser(oldTeacherId, { ...oldTeacher, assignments: filteredAssigns, unitFlags });
-oldTeacher.assignments = filteredAssigns;
-}
-}
-}
 App.closeModal('modal-cls');
 AdminPages.renderClasses(container);
 } catch (err) {

@@ -40,6 +40,70 @@ const DB = {
   _currentUserIsAdmin() {
     return !!(typeof Auth !== 'undefined' && (Auth.currentRole === AppConfig.ROLES.ADMIN || (Auth.currentAssignments || []).some((a) => a.startsWith('WAKA_') || a === 'TIM_IT')));
   },
+  _currentUserCanWriteAssignments() {
+    if (typeof Auth === 'undefined') return false;
+    const assigns = Auth.currentAssignments || [];
+    return Auth.currentRole === AppConfig.ROLES.ADMIN || assigns.includes('TIM_IT') || assigns.includes('WAKA_HUMAS_PERSONALIA');
+  },
+  _currentUserCanWriteClasses() {
+    if (typeof Auth === 'undefined') return false;
+    const assigns = Auth.currentAssignments || [];
+    return Auth.currentRole === AppConfig.ROLES.ADMIN || Auth.currentRole === AppConfig.ROLES.CURRICULUM || assigns.includes('WAKA_KURIKULUM') || assigns.includes('STAF_KURIKULUM') || assigns.includes('TIM_IT');
+  },
+  _currentUserCanWriteEkstras() {
+    if (typeof Auth === 'undefined') return false;
+    const assigns = Auth.currentAssignments || [];
+    return Auth.currentRole === AppConfig.ROLES.ADMIN || Auth.currentRole === AppConfig.ROLES.KEPSEK || Auth.currentRole === AppConfig.ROLES.STUDENT_AFFAIRS || Auth.currentRole === AppConfig.ROLES.PERSONNEL || assigns.includes('WAKA_KESISWAAN') || assigns.includes('STAF_KESISWAAN') || assigns.includes('WAKA_HUMAS_PERSONALIA') || assigns.includes('STAF_HUMAS_PERSONALIA') || assigns.includes('TIM_IT');
+  },
+  async _syncUserMasterAssignmentCode(uid, assignmentCode, shouldHave, prefix = '') {
+    if (!isDBReady() || !uid || !assignmentCode || !this._currentUserCanWriteAssignments()) return;
+    const user = await this.getUser(uid);
+    if (!user) return;
+    const baseList = AppConfig.normalizeAssignments(user.assignments || []).map((a) => AppConfig.normalizeAssignmentCode(a));
+    const filtered = baseList.filter((a) => a && a !== assignmentCode && !(prefix === 'GURU_KELAS_' && AppConfig.extractClassIdFromAssignment(a) === AppConfig.extractClassIdFromAssignment(assignmentCode)));
+    if (shouldHave) filtered.push(assignmentCode);
+    const nextList = [...new Set(filtered)];
+    const prevList = [...new Set(baseList)];
+    if (nextList.length === prevList.length && nextList.every((v, i) => v === prevList[i])) return;
+    await this.saveUser(uid, { assignments: nextList });
+  },
+  async syncAssignmentsToMasters(uid, nextAssignments = [], { classesMap = null, ekskulsMap = null } = {}) {
+    if (!isDBReady() || !uid) return;
+    const normalized = AppConfig.normalizeAssignments(nextAssignments).map((a) => AppConfig.normalizeAssignmentCode(a));
+    const updates = {};
+    if (this._currentUserCanWriteClasses()) {
+      const classes = classesMap || await this.getClasses();
+      const wantedClassIds = new Set(normalized.filter((a) => a.startsWith('GURU_KELAS_')).map((a) => AppConfig.extractClassIdFromAssignment(a)).filter(Boolean));
+      Object.entries(classes || {}).forEach(([cid, cls]) => {
+        if (!cls) return;
+        if (wantedClassIds.has(cid) && cls.teacherId !== uid) {
+          updates[`classes/${cid}/teacherId`] = uid;
+          cls.teacherId = uid;
+        } else if (!wantedClassIds.has(cid) && cls.teacherId === uid) {
+          updates[`classes/${cid}/teacherId`] = null;
+          cls.teacherId = null;
+        }
+      });
+    }
+    if (this._currentUserCanWriteEkstras()) {
+      const ekskuls = ekskulsMap || await this.getExtracurriculars();
+      const wantedEkstraCodes = new Set(normalized.filter((a) => a.startsWith('GURU_EKSTRA_')));
+      Object.entries(ekskuls || {}).forEach(([eid, eks]) => {
+        if (!eks) return;
+        const code = AppConfig.getEkstraAssignmentCode({ id: eid, name: eks.name });
+        if (code && wantedEkstraCodes.has(code) && eks.teacherId !== uid) {
+          updates[`extracurriculars/${eid}/teacherId`] = uid;
+          eks.teacherId = uid;
+        } else if ((!code || !wantedEkstraCodes.has(code)) && eks.teacherId === uid) {
+          updates[`extracurriculars/${eid}/teacherId`] = null;
+          eks.teacherId = null;
+        }
+      });
+    }
+    if (Object.keys(updates).length) {
+      await db.ref().update(updates);
+    }
+  },
   async _canManageClass(classId) {
     if (!classId || typeof Auth === 'undefined' || !Auth.currentUser) return true;
     if (this._currentUserIsAdmin()) return true;
@@ -606,9 +670,13 @@ const DB = {
   },
   async saveCharacter(id, data) {
     if (!isDBReady()) return null;
-    const ref = id ? db.ref(`characters/${id}`) : db.ref('characters').push();
-    await ref.set(data);
-    return ref.key;
+    let targetId = id;
+    if (!targetId) {
+      const existing = await this.getCharacters();
+      targetId = AppConfig.buildMasterId('CHAR', data?.name, existing, 28);
+    }
+    await db.ref(`characters/${targetId}`).set({ id: targetId, ...data });
+    return targetId;
   },
   async deleteCharacter(id) {
     if (!isDBReady()) return;
@@ -633,17 +701,35 @@ const DB = {
   },
   async saveClass(id, data) {
     if (!isDBReady()) return null;
-    if (id) {
-      await db.ref(`classes/${id}`).update(data);
-      return id;
+    const oldClass = id ? await this._read(`classes/${id}`, null) : null;
+    let targetId = id;
+    if (!targetId) {
+      const existing = await this.getClasses();
+      targetId = AppConfig.buildMasterId('CLASS', data?.name, existing);
+      await db.ref(`classes/${targetId}`).set({ id: targetId, ...data });
+    } else {
+      await db.ref(`classes/${targetId}`).update(data);
     }
-    const ref = db.ref('classes').push();
-    await ref.set(data);
-    return ref.key;
+    if (data && data.teacherId !== undefined) {
+      const code = AppConfig.getWaliKelasAssignmentCode({ id: targetId, name: data.name || oldClass?.name });
+      const oldTeacherId = oldClass ? oldClass.teacherId : null;
+      if (oldTeacherId && oldTeacherId !== data.teacherId) {
+        await this._syncUserMasterAssignmentCode(oldTeacherId, code, false, 'GURU_KELAS_').catch(() => {});
+      }
+      if (data.teacherId) {
+        await this._syncUserMasterAssignmentCode(data.teacherId, code, true, 'GURU_KELAS_').catch(() => {});
+      }
+    }
+    return targetId;
   },
   async deleteClass(id) {
     if (!isDBReady()) return;
+    const oldCls = await this._read(`classes/${id}`, null);
     await db.ref(`classes/${id}`).remove();
+    if (oldCls?.teacherId) {
+      const code = AppConfig.getWaliKelasAssignmentCode({ id, name: oldCls.name });
+      await this._syncUserMasterAssignmentCode(oldCls.teacherId, code, false, 'GURU_KELAS_').catch(() => {});
+    }
   },
   async saveClassSubjectTeachers(classId, subjectTeachers) {
     if (!isDBReady() || !classId) return;
@@ -1692,13 +1778,18 @@ const DB = {
         payload.code = AppConfig.normalizeSubjectCode(payload.code) || AppConfig.resolveSubjectCode({ name: payload.name, code: payload.code });
       }
     }
-    const ref = id ? db.ref(`subjects/${id}`) : db.ref('subjects').push();
+    let targetId = id;
+    if (!targetId) {
+      const existing = await this.getSubjects();
+      targetId = AppConfig.buildMasterId('SUB', payload.code || payload.name, existing);
+    }
+    const ref = db.ref(`subjects/${targetId}`);
     if (id) {
       await ref.update(payload);
     } else {
-      await ref.set({ id: ref.key, active: true, ...payload });
+      await ref.set({ id: targetId, active: true, ...payload });
     }
-    return ref.key;
+    return targetId;
   },
   async deleteSubject(id) {
     if (!isDBReady()) return;
@@ -1764,20 +1855,43 @@ const DB = {
   },
   async saveExtracurricular(id, data) {
     if (!isDBReady()) return null;
-    const ref = id ? db.ref(`extracurriculars/${id}`) : db.ref('extracurriculars').push();
-    await ref.set(data);
-    return ref.key;
+    const oldEks = id ? await this._read(`extracurriculars/${id}`, null) : null;
+    let targetId = id;
+    if (!targetId) {
+      const existing = await this.getExtracurriculars();
+      targetId = AppConfig.buildMasterId('EKS', data?.name, existing);
+    }
+    await db.ref(`extracurriculars/${targetId}`).set({ id: targetId, ...data });
+    if (data && data.teacherId !== undefined) {
+      const code = AppConfig.getEkstraAssignmentCode({ id: targetId, name: data.name || oldEks?.name });
+      const oldTeacherId = oldEks ? oldEks.teacherId : null;
+      if (oldTeacherId && oldTeacherId !== data.teacherId) {
+        await this._syncUserMasterAssignmentCode(oldTeacherId, code, false, 'GURU_EKSTRA_').catch(() => {});
+      }
+      if (data.teacherId) {
+        await this._syncUserMasterAssignmentCode(data.teacherId, code, true, 'GURU_EKSTRA_').catch(() => {});
+      }
+    }
+    return targetId;
   },
   async deleteExtracurricular(id) {
     if (!isDBReady()) return;
-    const snap = await db.ref(`extracurriculars/${id}/students`).once('value');
-    const stu = snap.val() || {};
+    const [eksSnap, stuSnap] = await Promise.all([
+      db.ref(`extracurriculars/${id}`).once('value'),
+      db.ref(`extracurriculars/${id}/students`).once('value')
+    ]);
+    const oldEks = eksSnap.val() || null;
+    const stu = stuSnap.val() || {};
     const updates = {};
     updates[`extracurriculars/${id}`] = null;
     Object.keys(stu).forEach(sid => {
       updates[`students/${sid}/extracurriculars/${id}`] = null;
     });
     await db.ref().update(updates);
+    if (oldEks?.teacherId) {
+      const code = AppConfig.getEkstraAssignmentCode({ id, name: oldEks.name });
+      await this._syncUserMasterAssignmentCode(oldEks.teacherId, code, false, 'GURU_EKSTRA_').catch(() => {});
+    }
   },
   async getGtkLeaves() {
     return this._readCollection('personnel/leaves', {});
@@ -1888,11 +2002,12 @@ const DB = {
   },
   async auditAndSyncMasterSSOT({ dryRun = false, actorName = '' } = {}) {
     if (!isDBReady()) return null;
-    const [students, users, classes, ummiClasses, dir, libMembers, publicGtk, lastNisSnap, spmbRegs] = await Promise.all([
+    const [students, users, classes, ummiClasses, ekskuls, dir, libMembers, publicGtk, lastNisSnap, spmbRegs] = await Promise.all([
       this._readCollection('students', {}),
       this.getAllUsers(),
       this.getClasses(),
       this.getUmmiClasses(),
+      this.getExtracurriculars(),
       this.getPersonnelDirectory(),
       this._readCollection('library/members', {}),
       this._readCollection('public/gtk', {}),
@@ -1910,6 +2025,7 @@ const DB = {
       unlinkedDirectoryGtk: 0,
       missingPublicGtk: 0,
       missingGtkLib: 0,
+      assignmentSyncFixes: 0,
       staleLastNis: false
     };
     let maxNis = Math.max(this._computeActualMaxNis(students, spmbRegs), 996);
@@ -2047,6 +2163,17 @@ const DB = {
         };
         updates[`personnel/directory/${empId}`] = newEmp;
         updates[`public/gtk/${empId}`] = AppConfig.buildGtkPublicRecord(empId, newEmp, { id: uid, ...u });
+      }
+    });
+    Object.entries(users || {}).forEach(([uid, u]) => {
+      if (!u || !AppConfig.isGTK(u)) return;
+      const curRaw = AppConfig.normalizeAssignments(u.assignments || []);
+      const effective = AppConfig.getUserEffectiveAssignments({ id: uid, ...u }, { classesMap: classes, ekskulsMap: ekskuls });
+      if (JSON.stringify(curRaw) !== JSON.stringify(effective)) {
+        issues.assignmentSyncFixes++;
+        updates[`users/${uid}/assignments`] = effective.length ? effective : null;
+        const flags = this._buildUnitFlags(effective);
+        updates[`users/${uid}/unitFlags`] = Object.keys(flags).length ? flags : null;
       }
     });
     if (maxNis !== (parseInt(lastNisSnap, 10) || 0)) {

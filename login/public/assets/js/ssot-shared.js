@@ -527,6 +527,158 @@
     const clean = String(uid || '').toLowerCase().replace(/[^a-z0-9]/g, '');
     return clean ? `${clean}@musada.sch.id` : '';
   }
+  function _slugifyMasterToken(raw = '') {
+    return String(raw || '')
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/['’`]/g, '')
+      .replace(/[^A-Za-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .toUpperCase();
+  }
+  function isRandomPushId(id = '') {
+    return /^-[A-Za-z0-9_-]{10,}$/.test(String(id || '').trim());
+  }
+  function buildMasterId(prefix = '', label = '', existingMap = {}, maxLen = 48) {
+    const cleanPrefix = _slugifyMasterToken(prefix);
+    let slug = _slugifyMasterToken(label);
+    if (!slug) slug = `ITEM_${Date.now()}`;
+    if (slug.length > maxLen) {
+      slug = slug.slice(0, maxLen).replace(/_+$/g, '') || slug.slice(0, maxLen);
+    }
+    const base = cleanPrefix ? `${cleanPrefix}_${slug}` : slug;
+    if (!existingMap || typeof existingMap !== 'object' || !Object.prototype.hasOwnProperty.call(existingMap, base)) {
+      return base;
+    }
+    let idx = 2;
+    while (Object.prototype.hasOwnProperty.call(existingMap, `${base}_${idx}`)) {
+      idx++;
+    }
+    return `${base}_${idx}`;
+  }
+  function extractClassIdFromAssignment(code = '') {
+    const raw = String(code || '').trim().toUpperCase();
+    if (!raw.startsWith('GURU_KELAS_')) return '';
+    const stripped = raw.replace(/^GURU_KELAS_(?:CLASS_)?/, '');
+    return stripped ? `CLASS_${stripped}` : '';
+  }
+  function getWaliKelasAssignmentCode(classOrId = '') {
+    const raw = (classOrId && typeof classOrId === 'object')
+      ? (classOrId.id || classOrId.name || '')
+      : String(classOrId || '');
+    const stripped = String(raw || '').trim().replace(/^GURU_KELAS_/i, '').replace(/^CLASS_/i, '');
+    const slug = _slugifyMasterToken(stripped);
+    return slug ? `GURU_KELAS_${slug}` : '';
+  }
+  function getEkstraAssignmentCode(ekskul = {}) {
+    const rawId = String(ekskul?.id || '').trim();
+    const rawName = String(ekskul?.name || '').trim();
+    const source = (!rawId || isRandomPushId(rawId)) ? rawName : rawId.replace(/^EKS_/i, '');
+    const slug = _slugifyMasterToken(source);
+    return slug ? `GURU_EKSTRA_${slug}` : '';
+  }
+  function normalizeAssignmentCode(code = '') {
+    const str = String(code || '').trim();
+    if (!str) return '';
+    if (str.startsWith('GURU_KELAS_CLASS_')) {
+      return `GURU_KELAS_${str.slice('GURU_KELAS_CLASS_'.length)}`;
+    }
+    return str;
+  }
+  function getUserEffectiveAssignments(user = {}, { classesMap = null, ekskulsMap = null } = {}) {
+    const rawList = Array.isArray(user?.assignments)
+      ? user.assignments
+      : (user?.assignments && typeof user.assignments === 'object' ? Object.values(user.assignments) : []);
+    const normalized = [];
+    const seen = new Set();
+    const pushUnique = (code) => {
+      const clean = normalizeAssignmentCode(code);
+      if (clean && !seen.has(clean)) {
+        seen.add(clean);
+        normalized.push(clean);
+      }
+    };
+    rawList.forEach(pushUnique);
+    const uid = String(user?.id || user?.uid || '').trim();
+    const hasClasses = Boolean(classesMap && typeof classesMap === 'object' && Object.keys(classesMap).length);
+    const hasEkskuls = Boolean(ekskulsMap && typeof ekskulsMap === 'object' && Object.keys(ekskulsMap).length);
+    let result = normalized;
+    if (uid && hasClasses) {
+      result = result.filter((code) => {
+        if (!code.startsWith('GURU_KELAS_')) return true;
+        const clsId = extractClassIdFromAssignment(code);
+        const cls = clsId ? classesMap[clsId] : null;
+        if (!cls) return true;
+        return cls.teacherId === uid;
+      });
+      Object.entries(classesMap).forEach(([cid, cls]) => {
+        if (cls && cls.teacherId === uid) {
+          const code = getWaliKelasAssignmentCode({ id: cid, name: cls.name });
+          if (code && !result.includes(code)) result.push(code);
+        }
+      });
+    }
+    if (uid && hasEkskuls) {
+      const knownEkskulCodes = new Set();
+      Object.entries(ekskulsMap).forEach(([eid, eks]) => {
+        if (!eks) return;
+        const c = getEkstraAssignmentCode({ id: eid, name: eks.name });
+        if (c) knownEkskulCodes.add(c);
+        if (isRandomPushId(eid)) {
+          knownEkskulCodes.add(`GURU_EKSTRA_${_slugifyMasterToken(eid)}`);
+        }
+      });
+      result = result.filter((code) => {
+        if (!code.startsWith('GURU_EKSTRA_')) return true;
+        const suffix = code.slice('GURU_EKSTRA_'.length);
+        if (/^P[A-Z0-9]*\d[A-Z0-9_]{14,}$/.test(suffix)) return false;
+        if (!knownEkskulCodes.has(code)) return true;
+        return Object.entries(ekskulsMap).some(([eid, eks]) => {
+          if (!eks || eks.teacherId !== uid) return false;
+          if (getEkstraAssignmentCode({ id: eid, name: eks.name }) === code) return true;
+          return isRandomPushId(eid) && `GURU_EKSTRA_${_slugifyMasterToken(eid)}` === code;
+        });
+      });
+      Object.entries(ekskulsMap).forEach(([eid, eks]) => {
+        if (eks && eks.teacherId === uid) {
+          const code = getEkstraAssignmentCode({ id: eid, name: eks.name });
+          if (code && !result.includes(code)) result.push(code);
+        }
+      });
+    }
+    return [...new Set(result)];
+  }
+  function formatAssignmentLabel(code = '', { unitLabels = {}, classesMap = {}, ekskulsMap = {} } = {}) {
+    const clean = normalizeAssignmentCode(code);
+    if (!clean) return '';
+    if (clean.startsWith('GURU_KELAS_')) {
+      const clsId = extractClassIdFromAssignment(clean);
+      const clsName = clsId && classesMap?.[clsId]?.name;
+      if (clsName) return `Wali Kelas ${clsName}`;
+      const fallbackName = formatTitleCase(clsId.replace(/^CLASS_/i, '').replace(/_/g, ' '));
+      return fallbackName ? `Wali Kelas ${fallbackName}` : 'Wali Kelas';
+    }
+    if (clean.startsWith('GURU_EKSTRA_')) {
+      const matchedEks = Object.entries(ekskulsMap || {}).find(([eid, eks]) => {
+        if (!eks) return false;
+        if (getEkstraAssignmentCode({ id: eid, name: eks.name }) === clean) return true;
+        return isRandomPushId(eid) && `GURU_EKSTRA_${_slugifyMasterToken(eid)}` === clean;
+      });
+      if (matchedEks && matchedEks[1]?.name) {
+        const eksName = String(matchedEks[1].name).trim();
+        return /^(ekskul|pembina)\b/i.test(eksName) ? eksName : `Ekskul ${eksName}`;
+      }
+      if (unitLabels?.[clean]) return unitLabels[clean];
+      const suffix = clean.replace(/^GURU_EKSTRA_/, '');
+      if (suffix.length >= 16 && /^[A-Z0-9_]+$/.test(suffix) && !suffix.includes('_')) {
+        return 'Pembina Ekstrakurikuler';
+      }
+      const readable = formatTitleCase(suffix.replace(/_/g, ' '));
+      return readable ? `Ekskul ${readable}` : 'Pembina Ekstrakurikuler';
+    }
+    if (unitLabels?.[clean]) return unitLabels[clean];
+    return formatTitleCase(clean.replace(/_/g, ' '));
+  }
   function formatClassLabelFromId(classId = '', status = '', classesMap = null) {
     if (status === 'Lulus' || classId === 'ALUMNI') return 'Alumni';
     if (status && status !== 'Aktif' && status !== 'Calon Siswa') return status;
@@ -1565,6 +1717,14 @@
     getGtkUid,
     getGtkEmpId,
     getDefaultEmailFromUid,
+    buildMasterId,
+    isRandomPushId,
+    extractClassIdFromAssignment,
+    getWaliKelasAssignmentCode,
+    normalizeAssignmentCode,
+    getEkstraAssignmentCode,
+    getUserEffectiveAssignments,
+    formatAssignmentLabel,
     formatClassLabelFromId,
     normalizePublicImageUrl,
     normalizeGraduationYear,

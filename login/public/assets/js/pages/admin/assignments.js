@@ -19,7 +19,7 @@ window.AdminAssignmentsModule = {
     const renderTable = () => {
       const q = searchQuery.trim().toLowerCase();
       const filtered = gtkList.filter(u => {
-        const assigns = AppConfig.getRoleAssignments(u);
+        const assigns = AppConfig.getUserEffectiveAssignments(u, { classesMap: classesData, ekskulsMap: ekskulsData });
         const waliClasses = classList.filter(c => c.teacherId === u.id);
         const resolvedEmail = (u.email || AppConfig.getDefaultEmailFromUid(u.id)).toLowerCase();
         const matchSearch = !q || (u.name || '').toLowerCase().includes(q) || resolvedEmail.includes(q) || (u.id || '').toLowerCase().includes(q) || assigns.some(a => a.toLowerCase().includes(q)) || waliClasses.some(c => (c.name || '').toLowerCase().includes(q));
@@ -31,36 +31,18 @@ window.AdminAssignmentsModule = {
         if (activeFilter === 'HUMAS') return assigns.some(a => a.includes('HUMAS'));
         if (activeFilter === 'KEUANGAN') return assigns.some(a => a.includes('KEUANGAN'));
         if (activeFilter === 'SARPRAS') return assigns.some(a => a.includes('SARPRAS'));
-        if (activeFilter === 'UMMI') return AppConfig.isUserUmmi(u);
+        if (activeFilter === 'UMMI') return AppConfig.isUserUmmi(u.role, assigns);
         if (activeFilter === 'WALI') return assigns.some(a => a.startsWith('GURU_KELAS_')) || waliClasses.length > 0;
-        if (activeFilter === 'EKSKUL') return AppConfig.isUserEkstra(u) || eksList.some(e => e.teacherId === u.id);
+        if (activeFilter === 'EKSKUL') return AppConfig.isUserEkstra(u.role, assigns) || eksList.some(e => e.teacherId === u.id);
         if (activeFilter === 'IT') return assigns.some(a => a === 'TIM_IT');
         return true;
       });
       const rows = filtered.length ? filtered.map((u, idx) => {
-        const assigns = AppConfig.getRoleAssignments(u);
-        const waliClasses = classList.filter(c => c.teacherId === u.id);
-        const displayItems = [];
-        const seenCodes = new Set();
-        assigns.forEach(item => {
-          if (item.startsWith('GURU_KELAS_')) {
-            const rawId = item.replace('GURU_KELAS_', '');
-            const foundCls = classList.find(c => c.id === rawId || c.name.replace(/[^A-Za-z0-9]/g, '_').toUpperCase() === rawId);
-            const label = foundCls ? ('Wali ' + foundCls.name) : ('Wali Kelas ' + rawId.replace(/_/g, ' '));
-            seenCodes.add(foundCls ? foundCls.id : rawId);
-            displayItems.push({ label, badgeClass: 'badge-primary' });
-          } else {
-            const label = AppConfig.UNIT_LABELS[item] || item.replace(/_/g, ' ');
-            const badgeClass = AppConfig.getAssignmentBadgeClass ? AppConfig.getAssignmentBadgeClass(item) : 'badge-outline';
-            displayItems.push({ label, badgeClass });
-          }
-        });
-        waliClasses.forEach(c => {
-          if (!seenCodes.has(c.id)) {
-            seenCodes.add(c.id);
-            displayItems.push({ label: 'Wali ' + c.name, badgeClass: 'badge-primary' });
-          }
-        });
+        const effectiveAssigns = AppConfig.getUserEffectiveAssignments(u, { classesMap: classesData, ekskulsMap: ekskulsData });
+        const displayItems = effectiveAssigns.map(item => ({
+          label: AppConfig.formatAssignmentLabel(item, { classesMap: classesData, ekskulsMap: ekskulsData }),
+          badgeClass: item.startsWith('GURU_KELAS_') ? 'badge-primary' : (AppConfig.getAssignmentBadgeClass ? AppConfig.getAssignmentBadgeClass(item) : 'badge-outline')
+        }));
         const badgesHtml = displayItems.length ? displayItems.map(d => `<span class="badge ${d.badgeClass}">${AppConfig.escapeHtml(d.label)}</span>`).join('') : '<span class="text-muted">Hanya Tugas Utama Guru / Tendik</span>';
         return `
           <tr>
@@ -86,12 +68,12 @@ window.AdminAssignmentsModule = {
           document.getElementById('assign-user-id').value = u.id;
           document.getElementById('assign-user-name').innerText = u.name;
           document.getElementById('assign-user-role').innerText = AppConfig.PRIMARY_ROLES[u.role] || u.role;
-          const currentAssigns = AppConfig.normalizeAssignments(u.assignments || []);
+          const currentAssigns = AppConfig.getUserEffectiveAssignments(u, { classesMap: classesData, ekskulsMap: ekskulsData });
           document.querySelectorAll('#form-assign-modal input[type="checkbox"]').forEach(cb => {
             const clsId = cb.dataset.classId;
             if (clsId) {
               const clsObj = classList.find(c => c.id === clsId);
-              const isAssigned = (clsObj && clsObj.teacherId === u.id) || currentAssigns.includes(cb.value) || currentAssigns.includes('GURU_KELAS_' + clsId);
+              const isAssigned = (clsObj && clsObj.teacherId === u.id) || currentAssigns.includes(cb.value);
               cb.checked = Boolean(isAssigned);
             } else {
               cb.checked = currentAssigns.includes(cb.value);
@@ -103,7 +85,7 @@ window.AdminAssignmentsModule = {
     };
     const waliCheckboxesHtml = classList.length ? classList.map(c => `
       <label class="checkbox-card" title="${AppConfig.escapeHtml(c.name)}">
-        <input type="checkbox" value="GURU_KELAS_${c.id}" data-class-id="${c.id}">
+        <input type="checkbox" value="${AppConfig.escapeHtml(AppConfig.getWaliKelasAssignmentCode(c))}" data-class-id="${c.id}">
         <span>Wali ${AppConfig.escapeHtml(c.name)}</span>
       </label>
     `).join('') : '<p class="text-muted text-xs">Belum ada data rombel di master data.</p>';
@@ -248,52 +230,31 @@ window.AdminAssignmentsModule = {
         e.preventDefault();
         const userId = document.getElementById('assign-user-id').value;
         if (!userId) return;
-        const selected = [];
-        const selectedWaliClassIds = [];
-        container.querySelectorAll('#form-assign-modal input[type="checkbox"]:checked').forEach(cb => {
-          selected.push(cb.value);
-          if (cb.dataset.classId) {
-            selectedWaliClassIds.push(cb.dataset.classId);
-          }
-        });
+        const selected = Array.from(container.querySelectorAll('#form-assign-modal input[type="checkbox"]:checked')).map(cb => cb.value);
+        const normalizedSelected = [...new Set(selected.map((code) => AppConfig.normalizeAssignmentCode(code)).filter(Boolean))];
         const targetUser = gtkList.find(u => u.id === userId);
         if (!targetUser) return;
         const submitBtn = container.querySelector('#btn-save-assign');
         submitBtn.disabled = true;
         submitBtn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Menyimpan...';
         try {
-          const unitFlags = {};
-          selected.forEach(code => {
-            if (code) unitFlags[code] = true;
-          });
+          const unitFlags = DB._buildUnitFlags(normalizedSelected);
           await DB.saveUser(userId, {
-            ...targetUser,
-            assignments: selected,
-            unitFlags: unitFlags
+            assignments: normalizedSelected
           });
-          targetUser.assignments = selected;
+          targetUser.assignments = normalizedSelected;
           targetUser.unitFlags = unitFlags;
-          const classSyncPromises = [];
-          for (const c of classList) {
-            const isChecked = selectedWaliClassIds.includes(c.id);
-            if (isChecked && c.teacherId !== userId) {
-              c.teacherId = userId;
-              classSyncPromises.push(DB.saveClass(c.id, { ...c, teacherId: userId }));
-            } else if (!isChecked && c.teacherId === userId) {
-              c.teacherId = null;
-              classSyncPromises.push(DB.saveClass(c.id, { ...c, teacherId: null }));
-            }
-          }
-          if (classSyncPromises.length > 0) {
-            await Promise.all(classSyncPromises);
-          }
+          await DB.syncAssignmentsToMasters(userId, normalizedSelected, { classesMap: classesData, ekskulsMap: ekskulsData }).catch(() => {});
           alert('Penugasan untuk ' + targetUser.name + ' berhasil diperbarui!');
           closeModal();
           renderTable();
           if (Auth.currentUser && Auth.currentUser.uid === userId) {
-            Auth.currentUser.assignments = selected;
-            Auth.currentUser.unitFlags = unitFlags;
-            App.renderSidebar(targetUser.role, Auth.currentUser);
+            Auth.currentAssignments = normalizedSelected;
+            if (Auth.userData) {
+              Auth.userData.assignments = normalizedSelected;
+              Auth.userData.unitFlags = unitFlags;
+            }
+            App.renderSidebar(targetUser.role, Auth.userData || targetUser);
           }
         } catch (err) {
           alert('Gagal menyimpan penugasan: ' + err.message);

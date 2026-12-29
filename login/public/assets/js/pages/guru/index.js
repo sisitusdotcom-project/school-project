@@ -3741,11 +3741,11 @@ const isSpecialRole = Auth.currentUser.role === AppConfig.ROLES.ADMIN || Auth.cu
 let coachEkskuls = eksArr.filter(e => e.teacherId === uid);
 if (!coachEkskuls.length && isSpecialRole) coachEkskuls = eksArr;
 if (!coachEkskuls.length) {
-const userAssignments = AppConfig.getRoleAssignments(Auth.currentUser);
+const userAssignments = Auth.currentAssignments || AppConfig.getRoleAssignments(Auth.userData || Auth.currentUser);
 const matched = eksArr.filter(e => {
-const cleanId = (e.id || '').replace('EKS_', '');
-const simpleName = (e.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-return userAssignments.some(a => a.includes(cleanId) || a.toLowerCase().includes(simpleName) || (cleanId === 'TS' && a.includes('TS')));
+if (e.teacherId && e.teacherId !== uid) return false;
+const canonical = AppConfig.getEkstraAssignmentCode(e);
+return canonical && userAssignments.includes(canonical);
 });
 if (matched.length) coachEkskuls = matched;
 }
@@ -4111,11 +4111,11 @@ DB.getSettings()
 const eksArr = DB.toArray(ekskuls);
 let myEks = eksArr.filter(e => e.teacherId === uid);
 if (!myEks.length) {
-const assigns = AppConfig.getRoleAssignments(Auth.currentUser);
+const assigns = Auth.currentAssignments || AppConfig.getRoleAssignments(Auth.userData || Auth.currentUser);
 myEks = eksArr.filter(e => {
-const cleanId = (e.id || '').replace('EKS_', '');
-const simpleName = (e.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-return assigns.some(a => a.includes(cleanId) || a.toLowerCase().includes(simpleName) || (cleanId === 'TS' && a.includes('TS')));
+if (e.teacherId && e.teacherId !== uid) return false;
+const canonical = AppConfig.getEkstraAssignmentCode(e);
+return canonical && assigns.includes(canonical);
 });
 }
 if (!myEks.length) {
