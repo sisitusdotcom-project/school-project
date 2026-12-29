@@ -9636,21 +9636,76 @@ td[colspan]>.text-muted {
     font-size: 15px;
     box-shadow: 0 4px 12px rgb(0 0 0 / .15)
 }
-.eks-wali-row {
-    border: 1px solid #e2e8f0;
-    padding: 12px;
-    border-radius: 8px;
+.add-section-card {
+    margin-bottom: 20px
+}
+.add-card-heading {
+    margin-bottom: 14px
+}
+.add-card-header-compact {
+    padding: 0 0 10px 0;
     margin-bottom: 10px;
-    background: #fff
+    gap: 8px;
+    flex-wrap: wrap
 }
-.eks-wali-fields {
+.add-card-header-compact .card-title {
+    margin: 0
+}
+.add-section-hint {
+    margin: 0 0 12px 0
+}
+.add-eks-readonly-list {
     display: flex;
-    gap: 10px;
-    flex-wrap: wrap;
-    margin-top: 8px
+    flex-direction: column;
+    gap: 10px
 }
-.eks-wali-fields.hidden {
-    display: none
+.add-eks-readonly-item {
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 10px 12px;
+    background: #f8fafc
+}
+.add-eks-readonly-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 4px
+}
+.add-att-sync-note {
+    margin-bottom: 10px
+}
+.add-att-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px
+}
+.add-att-grid>* {
+    min-width: 0;
+    margin-bottom: 0
+}
+.add-ach-alert,
+.add-section-empty {
+    margin: 0
+}
+.add-ach-title {
+    margin: 0 0 6px 0
+}
+.add-ach-list {
+    margin: 0 0 8px 16px;
+    padding: 0
+}
+.add-save-btn {
+    width: 100%;
+    margin-bottom: 36px;
+    justify-content: center
+}
+@media (max-width:640px) {
+    .add-att-grid {
+        grid-template-columns: 1fr;
+        gap: 8px
+    }
 }
 @media (max-width:768px) {
     .academic-excel-bar {

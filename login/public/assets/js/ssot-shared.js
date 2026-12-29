@@ -252,7 +252,7 @@
       'reason', 'description', 'notes', 'note', 'material', 'tasks', 'observation', 'findings', 'followUp',
       'target', 'humasFeedback', 'reviewerFeedback', 'catatan', 'teachingDuty', 'response', 'action', 'purpose', 'achievements',
       'fb-inp-desc', 'attendance-late-reason-input', 'attendance-proof-note', 'corr-reason',
-      'req-notes', 'res-notes', 'res-tasmi-notes', 'eval-tasmi-notes', 'prog-notes', 'self-ummi-desc', 'p5-desc', 'p5-narrative', 'input-att-note'
+      'req-notes', 'res-notes', 'res-tasmi-notes', 'eval-tasmi-notes', 'prog-notes', 'self-ummi-desc', 'p5-desc', 'p5-narrative', 'input-att-note', 'add-decision'
     ])
   });
   function resolveFieldCasingMode(elOrKey, context = {}) {

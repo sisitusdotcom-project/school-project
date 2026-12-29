@@ -1666,7 +1666,7 @@ renderEmptyState('Belum ada mata pelajaran aktif yang tersedia untuk kelas ini.'
 }
 },
 async renderAdditionalData(container) {
-Router.setTitle('Data Tambahan', 'Input Kokurikuler, Ekstrakurikuler, Kehadiran, dan Catatan Wali Kelas.');
+Router.setTitle('Catatan Rapor', 'Input Kokurikuler, Ketidakhadiran, Catatan Wali Kelas, serta pantau Ekstrakurikuler & Prestasi.');
 const uid = Auth.currentUser.uid;
 const isAdmin = DB._currentUserIsAdmin();
 const [classes, ekskuls, settings] = await Promise.all([
@@ -1687,16 +1687,16 @@ const addParams = new URLSearchParams(addHashQuery);
 const preAddCls = addParams.get('classId') || '';
 let activeAddSem = AppConfig.normalizeSemesterCode ? AppConfig.normalizeSemesterCode(settings?.currentSemester || '1') : (String(settings?.currentSemester || '1') === '2' ? '2' : '1');
 container.innerHTML = `
-<div class="card" style="margin-bottom:20px">
+<div class="card add-section-card">
 <div class="inline-form">
-<div class="form-group filter-group-wide" style="margin-bottom:0">
+<div class="form-group filter-group-wide compact-field">
 <label>Pilih Kelas</label>
 <select id="add-class">
 <option value="">— Pilih Kelas —</option>
 ${classOpts}
 </select>
 </div>
-<div class="form-group filter-group-compact" style="margin-bottom:0">
+<div class="form-group filter-group-compact compact-field">
 <label>Semester</label>
 <select id="add-semester">
 <option value="1" ${activeAddSem === '1' ? 'selected' : ''}>Semester 1 (Ganjil)</option>
@@ -1726,7 +1726,7 @@ if (!classId) {
 stuContainer.innerHTML = '';
 return;
 }
-stuContainer.innerHTML = '<div class="loader" style="margin: 20px auto"></div>';
+stuContainer.innerHTML = '<div class="loader"></div>';
 const students = await DB.getStudentsByClass(classId);
 const studentArr = DB.toArray(students).filter(s => AppConfig.isActiveStudent(s)).sort((a, b) => a.name.localeCompare(b.name));
 if (!studentArr.length) {
@@ -1735,8 +1735,8 @@ return;
 }
 const stuOpts = studentArr.map(s => `<option value="${s.id}">${AppConfig.escapeHtml(s.name)}</option>`).join('');
 stuContainer.innerHTML = `
-<div class="card" style="margin-bottom:20px">
-<div class="form-group" style="margin-bottom:0">
+<div class="card add-section-card">
+<div class="form-group compact-field">
 <label>Pilih Siswa</label>
 <select id="add-student">
 <option value="">— Pilih Siswa —</option>
@@ -1745,35 +1745,36 @@ ${stuOpts}
 </div>
 </div>
 `;
-document.getElementById('add-student').onchange = async (e) => {
-const studentId = e.target.value;
+document.getElementById('add-student').onchange = async (ev) => {
+const studentId = ev.target.value;
 if (!studentId) {
 formContainer.innerHTML = '';
 return;
 }
-formContainer.innerHTML = '<div class="loader" style="margin: 20px auto"></div>';
+formContainer.innerHTML = '<div class="loader"></div>';
 const year = settings.currentAcademicYear;
 const sem = activeAddSem;
 const isAdminOrCurrAdd = DB._currentUserIsAdmin() || Auth.hasRole(AppConfig.ROLES.CURRICULUM) || Auth.hasUnit('WAKA_KURIKULUM') || Auth.hasUnit('STAF_KURIKULUM');
-const [cocu, stuEks, att, note, snapAch, p5Projects, finStatus] = await Promise.all([
+const [cocu, stuEks, att, dailyAttRekap, note, snapAch, p5Projects, finStatus] = await Promise.all([
 DB.getCocurricular(year, sem, studentId),
 DB.getStudentExtracurriculars(year, sem, studentId),
 DB.getAttendance(year, sem, studentId),
+DB.recalculateStudentAttendanceFromDaily(classId, year, sem).catch(() => ({})),
 DB.getTeacherNote(year, sem, studentId),
 db.ref('student_affairs/achievements').orderByChild('studentId').equalTo(studentId).once('value'),
 DB.getCocurricularProjects(),
 DB.getRaporFinalization(year, sem, classId)
 ]);
 const isAddLocked = Boolean(finStatus?.finalized) && !isAdminOrCurrAdd;
-const initialEksSnapshot = {};
-eksArr.forEach(e => {
-const saved = (stuEks && stuEks[e.id]) || null;
-initialEksSnapshot[e.id] = {
-checked: Boolean((e.students && e.students[studentId]) || saved),
-score: saved?.score || '',
-short: saved?.shortDescription || AppConfig.extractEkstraShortDesc(saved?.description || saved?.desc || '')
-};
-});
+const dailyRec = dailyAttRekap[studentId] || { sakit: 0, izin: 0, alpa: 0 };
+const initSakit = att ? (att.sakit ?? 0) : dailyRec.sakit;
+const initIzin = att ? (att.izin ?? 0) : dailyRec.izin;
+const initAlpa = att ? (att.alpa ?? 0) : dailyRec.alpa;
+const attDiffersFromDaily = Boolean(att) && (
+Number(att.sakit || 0) !== Number(dailyRec.sakit || 0) ||
+Number(att.izin || 0) !== Number(dailyRec.izin || 0) ||
+Number(att.alpa || 0) !== Number(dailyRec.alpa || 0)
+);
 const achList = [];
 snapAch.forEach(c => { achList.push({ id: c.key, ...c.val() }); });
 const currentCls = classes[classId];
@@ -1781,39 +1782,40 @@ const phase = currentCls ? AppConfig.getClassPhase(currentCls) : '';
 const phaseTarget = `FASE_${phase}`;
 const p5Arr = Object.values(p5Projects || {});
 const activeP5 = p5Arr.find(p => (p.target === phaseTarget || p.target === classId || p.target === 'ALL') && (p.semester == sem || !p.semester) && (p.academicYear == year || !p.academicYear)) || p5Arr.find(p => p.target === phaseTarget || p.target === classId || p.target === 'ALL');
-const eksList = eksArr.map(e => {
-const saved = (stuEks && stuEks[e.id]) || null;
-const isEnrolled = (e.students && e.students[studentId]) || saved;
-const selected = Boolean(isEnrolled);
-const curScore = saved?.score || '';
-const curShort = saved?.shortDescription || AppConfig.extractEkstraShortDesc(saved?.description || saved?.desc || '');
-const previewTxt = AppConfig.formatEkstraDescription(curScore, curShort, e.name);
-return `
-<div class="eks-wali-row" data-eks-id="${e.id}" data-eks-name="${AppConfig.escapeHtml(e.name)}">
-<label class="checkbox-label">
-<input type="checkbox" class="chk-eks" data-id="${e.id}" ${selected ? 'checked' : ''}>
-<span>${AppConfig.escapeHtml(e.name)}</span>${e.students && e.students[studentId] ? ' <span class="badge badge-success badge-xs">Terdaftar Resmi</span>' : ''}
-</label>
-<div id="eks-fields-${e.id}" class="eks-wali-fields ${selected ? '' : 'hidden'}">
-<div class="form-group eks-grade-score-group">
-<label>Predikat (A/B/C/D)</label>
-<select id="score-eks-${e.id}" class="wali-eks-score">${GuruPages._renderEkstraGradeOptions(curScore)}</select>
+const enrolledOrGradedEks = eksArr
+.map((eks) => {
+const isOfficial = Boolean(eks.students && eks.students[studentId]);
+const saved = (stuEks && stuEks[eks.id]) || null;
+if (!isOfficial && !saved) return null;
+const scoreVal = saved?.score || '';
+const rawShort = saved?.shortDescription || AppConfig.extractEkstraShortDesc(saved?.description || saved?.desc || '');
+const descText = AppConfig.formatEkstraDescription(scoreVal, rawShort, eks.name);
+return {
+id: eks.id,
+name: eks.name,
+isOfficial,
+scoreVal,
+descText
+};
+})
+.filter(Boolean);
+const eksReadonlyHtml = enrolledOrGradedEks.length
+? `<div class="add-eks-readonly-list">${enrolledOrGradedEks.map((item) => `
+<div class="add-eks-readonly-item">
+<div class="add-eks-readonly-head">
+<strong>${AppConfig.escapeHtml(item.name)}</strong>
+<div class="badge-group">
+${item.isOfficial ? '<span class="badge badge-success badge-xs">Terdaftar Resmi</span>' : '<span class="badge badge-outline badge-xs">Nilai Pembina</span>'}
+${item.scoreVal ? `<span class="badge badge-primary badge-xs">Predikat ${AppConfig.escapeHtml(item.scoreVal)}</span>` : '<span class="badge badge-warning badge-xs">Belum Dinilai Pembina</span>'}
 </div>
-<div class="form-group eks-grade-desc-group">
-<label>Keterangan Singkat</label>
-<input type="text" id="short-eks-${e.id}" class="wali-eks-short" value="${AppConfig.escapeHtml(curShort)}" placeholder="Contoh: memperagakan jurus tunggal IPSI">
 </div>
-<div class="eks-desc-preview">
-<span class="eks-desc-preview-label"><i class="ph ph-sparkle"></i> Kalimat Deskripsi Rapor (Otomatis):</span>
-<span class="eks-desc-preview-text ${previewTxt ? '' : 'eks-desc-preview-text--empty'}">${AppConfig.escapeHtml(previewTxt || 'Pilih predikat A/B/C/D dan isi keterangan singkat untuk menghasilkan kalimat rapor otomatis.')}</span>
+<div class="text-xs text-muted">${AppConfig.escapeHtml(item.descText || 'Menunggu penilaian predikat dan deskripsi dari Pembina Ekstrakurikuler.')}</div>
 </div>
-</div>
-</div>
-`;
-}).join('');
+`).join('')}</div>`
+: '<p class="text-muted">Siswa ini belum terdaftar pada cabang ekstrakurikuler resmi di Kesiswaan/Pembina.</p>';
 formContainer.innerHTML = `
-<div class="card" style="margin-bottom:20px">
-<h3 class="card-title" style="margin-bottom:16px">Kokurikuler (P5)</h3>
+<div class="card add-section-card">
+<h3 class="card-title add-card-heading">Kokurikuler (P5)</h3>
 ${activeP5 ? `
 <div class="alert alert-info">
 <div><strong>Proyek P5: ${AppConfig.escapeHtml(activeP5.title || '-')}</strong> <span class="badge badge-primary">${AppConfig.escapeHtml(activeP5.theme || 'P5')}</span></div>
@@ -1826,59 +1828,64 @@ ${activeP5.narrativeTemplate ? `
 </div>
 ` : ''}
 <div class="form-group">
-<textarea id="add-cocu" rows="3" placeholder="Contoh: Ananda mandiri dan aktif dalam kegiatan sekolah...">${cocu ? (cocu.description || '') : ''}</textarea>
+<textarea id="add-cocu" rows="3" placeholder="Contoh: Ananda mandiri dan aktif dalam kegiatan sekolah..." ${isAddLocked ? 'disabled' : ''}>${AppConfig.escapeHtml(cocu ? (cocu.description || '') : '')}</textarea>
 </div>
 </div>
-<div class="card" style="margin-bottom:20px">
-<h3 class="card-title" style="margin-bottom:16px">Ekstrakurikuler</h3>
-${eksArr.length ? eksList : '<p class="text-muted">Belum ada master ekstrakurikuler.</p>'}
+<div class="card add-section-card">
+<div class="card-header add-card-header-compact">
+<h3 class="card-title">Ekstrakurikuler (Pantauan SSOT)</h3>
+<span class="badge badge-outline">Dikelola Pembina &amp; Kesiswaan</span>
 </div>
-<div class="card" style="margin-bottom:20px">
-<div class="card-header" style="padding:0 0 12px 0; margin-bottom:14px;">
-<h3 class="card-title" style="margin:0">Ketidakhadiran (Hari)</h3>
-<button type="button" class="btn btn-outline btn-xs" id="btn-auto-rekap-att" ${isAddLocked ? 'disabled' : ''}><i class="ph ph-arrows-clockwise"></i> Auto-Rekap Presensi Harian</button>
+<p class="text-xs text-muted add-section-hint">Pendaftaran peserta dikelola oleh Kesiswaan dan pengisian nilai rapor dilakukan oleh Pembina Ekstrakurikuler pada menu Nilai E-Rapor Ekstrakurikuler.</p>
+${eksReadonlyHtml}
 </div>
-<div style="display:flex; gap:12px; flex-wrap:wrap">
-<div class="form-group" style="flex:1; min-width:80px">
-<label>Sakit</label>
-<input type="number" id="add-sakit" value="${att ? (att.sakit || 0) : 0}" min="0" ${isAddLocked ? 'disabled' : ''}>
+<div class="card add-section-card">
+<div class="card-header add-card-header-compact">
+<h3 class="card-title">Ketidakhadiran (Hari)</h3>
+<button type="button" class="btn btn-outline btn-xs" id="btn-auto-rekap-att" ${isAddLocked ? 'disabled' : ''}><i class="ph ph-arrows-clockwise"></i> Sinkronkan Presensi Harian</button>
 </div>
-<div class="form-group" style="flex:1; min-width:80px">
-<label>Izin</label>
-<input type="number" id="add-izin" value="${att ? (att.izin || 0) : 0}" min="0" ${isAddLocked ? 'disabled' : ''}>
+<div class="add-att-sync-note text-xs text-muted">Tercatat di Presensi Harian Kelas: Sakit <strong>${dailyRec.sakit}</strong> · Izin <strong>${dailyRec.izin}</strong> · Tanpa Keterangan <strong>${dailyRec.alpa}</strong>${attDiffersFromDaily ? ' <span class="badge badge-warning badge-xs">Berbeda dari angka tersimpan</span>' : ''}</div>
+<div class="add-att-grid">
+<div class="form-group">
+<label for="add-sakit">Sakit</label>
+<input type="number" id="add-sakit" value="${initSakit}" min="0" ${isAddLocked ? 'disabled' : ''}>
 </div>
-<div class="form-group" style="flex:1; min-width:80px">
-<label>Tanpa Keterangan</label>
-<input type="number" id="add-alpa" value="${att ? (att.alpa || 0) : 0}" min="0" ${isAddLocked ? 'disabled' : ''}>
+<div class="form-group">
+<label for="add-izin">Izin</label>
+<input type="number" id="add-izin" value="${initIzin}" min="0" ${isAddLocked ? 'disabled' : ''}>
+</div>
+<div class="form-group">
+<label for="add-alpa">Tanpa Keterangan</label>
+<input type="number" id="add-alpa" value="${initAlpa}" min="0" ${isAddLocked ? 'disabled' : ''}>
 </div>
 </div>
 </div>
-<div class="card" style="margin-bottom:20px">
-<h3 class="card-title" style="margin-bottom:16px"><i class="ph ph-trophy"></i> Prestasi Siswa (Terintegrasi Kesiswaan)</h3>
+<div class="card add-section-card">
+<h3 class="card-title add-card-heading"><i class="ph ph-trophy"></i> Prestasi Siswa (Terintegrasi Kesiswaan)</h3>
 ${achList.length ? `
-<div class="alert alert-info" style="margin-bottom:0">
-<p style="margin:0 0 6px 0"><strong>Tercatat ${achList.length} Prestasi di Kesiswaan:</strong></p>
-<ul style="margin:0 0 8px 16px; padding:0">
+<div class="alert alert-info add-ach-alert">
+<p class="add-ach-title"><strong>Tercatat ${achList.length} Prestasi di Kesiswaan:</strong></p>
+<ul class="add-ach-list">
 ${achList.map(a => `<li><strong>${AppConfig.escapeHtml(a.title || a.competition || 'Prestasi')}</strong> — Juara ${AppConfig.escapeHtml(a.rank || '-')} (${AppConfig.escapeHtml(a.level || '-')})</li>`).join('')}
 </ul>
 <button type="button" class="btn btn-sm btn-outline" id="btn-copy-ach" ${isAddLocked ? 'disabled' : ''}><i class="ph ph-copy"></i> Sisipkan ke Catatan Rapor</button>
 </div>
-` : '<p class="text-muted" style="margin:0">Belum ada catatan prestasi dari Kesiswaan untuk siswa ini.</p>'}
+` : '<p class="text-muted add-section-empty">Belum ada catatan prestasi dari Kesiswaan untuk siswa ini.</p>'}
 </div>
-<div class="card" style="margin-bottom:20px">
-<h3 class="card-title" style="margin-bottom:16px">Catatan Wali Kelas &amp; Keputusan</h3>
+<div class="card add-section-card">
+<h3 class="card-title add-card-heading">Catatan Wali Kelas &amp; Keputusan</h3>
 <div class="form-group">
-<label>Catatan Wali Kelas</label>
-<textarea id="add-note" rows="3" placeholder="Contoh: Ananda anak yang santun, aktif dalam ibadah berjamaah..." ${isAddLocked ? 'disabled' : ''}>${note ? (note.note || '') : ''}</textarea>
+<label for="add-note">Catatan Wali Kelas</label>
+<textarea id="add-note" rows="3" placeholder="Contoh: Ananda anak yang santun, aktif dalam ibadah berjamaah..." ${isAddLocked ? 'disabled' : ''}>${AppConfig.escapeHtml(note ? (note.note || '') : '')}</textarea>
 </div>
 ${String(sem) === '2' ? `
-<div class="form-group" style="margin-bottom:0">
-<label>Keputusan Kenaikan Kelas / Kelulusan</label>
+<div class="form-group compact-field">
+<label for="add-decision">Keputusan Kenaikan Kelas / Kelulusan</label>
 <input type="text" id="add-decision" value="${AppConfig.escapeHtml(note?.decision || '')}" placeholder="Contoh: Naik ke Kelas ... / Lulus" ${isAddLocked ? 'disabled' : ''}>
 </div>
 ` : ''}
 </div>
-<button id="btn-save-additional" class="btn btn-primary" style="width:100%; margin-bottom:40px" ${isAddLocked ? 'disabled' : ''}><i class="ph ph-floppy-disk"></i> ${isAddLocked ? 'Terkunci (Rapor Sudah Difinalisasi)' : 'Simpan Data Tambahan'}</button>
+<button id="btn-save-additional" class="btn btn-primary add-save-btn" ${isAddLocked ? 'disabled' : ''}><i class="ph ph-floppy-disk"></i> ${isAddLocked ? 'Terkunci (Rapor Sudah Difinalisasi)' : 'Simpan Catatan Rapor'}</button>
 `;
 const btnAutoRekap = document.getElementById('btn-auto-rekap-att');
 if (btnAutoRekap) {
@@ -1890,7 +1897,7 @@ const mine = rekap[studentId] || { sakit: 0, izin: 0, alpa: 0 };
 document.getElementById('add-sakit').value = mine.sakit;
 document.getElementById('add-izin').value = mine.izin;
 document.getElementById('add-alpa').value = mine.alpa;
-if (typeof App !== 'undefined' && App.showToast) App.showToast('Rekap presensi harian berhasil dimuat.', 'success');
+if (typeof App !== 'undefined' && App.showToast) App.showToast('Rekap presensi harian berhasil disinkronkan.', 'success');
 } catch (err) {
 alert('Gagal merekap presensi harian: ' + (err.message || err));
 } finally {
@@ -1898,19 +1905,6 @@ btnAutoRekap.disabled = false;
 }
 };
 }
-document.querySelectorAll('.chk-eks').forEach(chk => {
-chk.onchange = (e) => {
-const box = document.getElementById(`eks-fields-${e.target.dataset.id}`);
-if (box) box.classList.toggle('hidden', !e.target.checked);
-};
-});
-GuruPages._bindEkstraCardAutoDesc(formContainer, {
-cardSel: '.eks-wali-row',
-scoreSel: '.wali-eks-score',
-shortSel: '.wali-eks-short',
-previewSel: '.eks-desc-preview-text',
-getEksName: (card) => card.dataset.eksName || ''
-});
 const btnCopy = document.getElementById('btn-copy-ach');
 if (btnCopy) {
 btnCopy.onclick = () => {
@@ -1936,72 +1930,37 @@ cocuEl.value = curVal + '\n' + activeP5.narrativeTemplate;
 }
 };
 }
-document.getElementById('btn-save-additional').onclick = async (e) => {
-const btn = e.target;
-const cocuDesc = document.getElementById('add-cocu').value.trim();
-const noteDesc = document.getElementById('add-note').value.trim();
-const decisionVal = document.getElementById('add-decision')?.value.trim() || '';
+document.getElementById('btn-save-additional').onclick = async (evSave) => {
+const btn = evSave.currentTarget;
+const cocuEl = document.getElementById('add-cocu');
+const noteEl = document.getElementById('add-note');
+const decisionEl = document.getElementById('add-decision');
+const cocuDesc = AppConfig.normalizeFieldValueByMode ? AppConfig.normalizeFieldValueByMode('sentence', cocuEl.value) : cocuEl.value.trim();
+const noteDesc = AppConfig.normalizeFieldValueByMode ? AppConfig.normalizeFieldValueByMode('sentence', noteEl.value) : noteEl.value.trim();
+const decisionVal = decisionEl ? (AppConfig.normalizeFieldValueByMode ? AppConfig.normalizeFieldValueByMode('sentence', decisionEl.value) : decisionEl.value.trim()) : '';
+cocuEl.value = cocuDesc;
+noteEl.value = noteDesc;
+if (decisionEl) decisionEl.value = decisionVal;
 const sakit = Math.max(0, parseInt(document.getElementById('add-sakit').value, 10) || 0);
 const izin = Math.max(0, parseInt(document.getElementById('add-izin').value, 10) || 0);
 const alpa = Math.max(0, parseInt(document.getElementById('add-alpa').value, 10) || 0);
-const eksOps = [];
-for (const chk of document.querySelectorAll('.chk-eks')) {
-const id = chk.dataset.id;
-const eksObj = eksArr.find(x => x.id === id);
-const snap = initialEksSnapshot[id] || { checked: false, score: '', short: '' };
-const score = (document.getElementById(`score-eks-${id}`)?.value || '').trim();
-const shortDesc = (document.getElementById(`short-eks-${id}`)?.value || '').trim();
-if (chk.checked) {
-if (!score && shortDesc) {
-alert(`Pilih predikat (A/B/C/D) untuk ekstrakurikuler ${eksObj?.name || id} sebelum menyimpan.`);
-return;
-}
-const changed = !snap.checked || score !== snap.score || shortDesc !== snap.short;
-if (changed && (score || shortDesc)) {
-const desc = AppConfig.formatEkstraDescription(score, shortDesc, eksObj?.name || '');
-eksOps.push({ type: 'save', id, score, shortDesc, desc });
-}
-} else if (snap.checked && !(eksObj?.students && eksObj.students[studentId])) {
-eksOps.push({ type: 'delete', id });
-}
-}
 btn.disabled = true;
 btn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Menyimpan...';
-const pCocu = DB.saveCocurricular(year, sem, studentId, {
-description: cocuDesc,
-updatedBy: Auth.currentUser.uid
-});
-const pNote = DB.saveTeacherNote(year, sem, studentId, {
-note: noteDesc,
-decision: decisionVal,
-updatedBy: Auth.currentUser.uid
-});
-const pAtt = DB.saveAttendance(year, sem, studentId, {
-sakit,
-izin,
-alpa,
-updatedBy: Auth.currentUser.uid
-});
-const pEks = eksOps.map(op => op.type === 'save'
-? DB.saveStudentExtracurricular(year, sem, studentId, op.id, { score: op.score, shortDescription: op.shortDesc, description: op.desc, updatedBy: Auth.currentUser.uid })
-: DB.deleteStudentExtracurricular(year, sem, studentId, op.id)
-);
 try {
-await Promise.all([pCocu, pNote, pAtt, ...pEks]);
-eksOps.forEach(op => {
-initialEksSnapshot[op.id] = op.type === 'save'
-? { checked: true, score: op.score, short: op.shortDesc }
-: { checked: false, score: '', short: '' };
-});
+await Promise.all([
+DB.saveCocurricular(year, sem, studentId, { description: cocuDesc, updatedBy: Auth.currentUser.uid }),
+DB.saveTeacherNote(year, sem, studentId, { note: noteDesc, decision: decisionVal, updatedBy: Auth.currentUser.uid }),
+DB.saveAttendance(year, sem, studentId, { sakit, izin, alpa, updatedBy: Auth.currentUser.uid })
+]);
 btn.innerHTML = '<i class="ph ph-check"></i> Tersimpan';
 setTimeout(() => {
 btn.disabled = false;
-btn.innerHTML = '<i class="ph ph-floppy-disk"></i> Simpan Data Tambahan';
+btn.innerHTML = '<i class="ph ph-floppy-disk"></i> Simpan Catatan Rapor';
 }, 2000);
 } catch (err) {
 alert('Gagal menyimpan data: ' + (err.message || err));
 btn.disabled = false;
-btn.innerHTML = '<i class="ph ph-floppy-disk"></i> Simpan Data Tambahan';
+btn.innerHTML = '<i class="ph ph-floppy-disk"></i> Simpan Catatan Rapor';
 }
 };
 };
@@ -2045,133 +2004,6 @@ const shEl = card.querySelector(shortSel);
 if (scEl) scEl.addEventListener('change', () => updatePreview(card));
 if (shEl) shEl.addEventListener('input', () => updatePreview(card));
 });
-},
-async renderEkskulInput(container, eksId) {
-const [ekskuls, classes, settings] = await Promise.all([
-DB.getExtracurriculars(),
-DB.getClasses(),
-DB.getSettings()
-]);
-const eks = ekskuls[eksId];
-if (!eks || eks.teacherId !== Auth.currentUser.uid) {
-container.innerHTML = '<div class="card"><p class="error-text">Ekstrakurikuler tidak ditemukan atau Anda tidak memiliki akses.</p></div>';
-return;
-}
-Router.setTitle(`Nilai Ekskul: ${eks.name}`, 'Pilih kelas untuk menginput nilai siswa.');
-const classArr = DB.toArray(classes);
-const classOpts = classArr.map(c => `<option value="${c.id}">${AppConfig.escapeHtml(c.name)}</option>`).join('');
-container.innerHTML = `
-<div style="margin-bottom:16px"><a href="#/dashboard" class="btn btn-outline"><i class="ph ph-arrow-left"></i> Kembali</a></div>
-<div class="card" style="margin-bottom:20px">
-<form id="filter-eks" class="inline-form" style="display:flex;gap:12px;align-items:flex-end">
-<div class="form-group" style="margin-bottom:0;flex:1">
-<label>Pilih Kelas</label>
-<select id="eks-class" required>
-<option value="">— Pilih Kelas —</option>
-${classOpts}
-</select>
-</div>
-<button type="submit" class="btn btn-primary"><i class="ph ph-magnifying-glass"></i> Tampilkan</button>
-</form>
-</div>
-<div id="eks-container"></div>
-`;
-document.getElementById('filter-eks').onsubmit = async (e) => {
-e.preventDefault();
-const classId = document.getElementById('eks-class').value;
-if (!classId) return;
-const eksCont = document.getElementById('eks-container');
-eksCont.innerHTML = '<div class="loader" style="margin: 20px auto"></div>';
-const students = await DB.getStudentsByClass(classId);
-const studentArr = DB.toArray(students).filter(s => AppConfig.isActiveStudent(s)).sort((a, b) => a.name.localeCompare(b.name));
-if (!studentArr.length) {
-eksCont.innerHTML = `<div class="card"><p class="text-muted">Belum ada siswa di kelas ini.</p></div>`;
-return;
-}
-const year = settings.currentAcademicYear;
-const sem = settings.currentSemester;
-const sEksData = {};
-await Promise.all(studentArr.map(async (s) => {
-const dt = await DB.getStudentExtracurriculars(year, sem, s.id);
-sEksData[s.id] = dt[eks.id] || { score: '', description: '' };
-}));
-const rows = studentArr.map((s, idx) => {
-const g = sEksData[s.id] || {};
-const curScore = g.score || '';
-const curShort = g.shortDescription || AppConfig.extractEkstraShortDesc(g.description || '');
-const previewTxt = AppConfig.formatEkstraDescription(curScore, curShort, eks.name);
-return `
-<div class="card eks-grade-card">
-<h4 class="eks-grade-student-title">${idx + 1}. ${AppConfig.escapeHtml(s.name)}</h4>
-<div class="eks-grade-inputs-row">
-<div class="form-group eks-grade-score-group">
-<label>Predikat (A/B/C/D)</label>
-<select class="input-score" data-stu="${s.id}">${GuruPages._renderEkstraGradeOptions(curScore)}</select>
-</div>
-<div class="form-group eks-grade-desc-group">
-<label>Keterangan Singkat Materi / Kompetensi</label>
-<input type="text" class="input-desc" data-stu="${s.id}" value="${AppConfig.escapeHtml(curShort)}" placeholder="Contoh: memperagakan jurus tunggal IPSI">
-</div>
-</div>
-<div class="eks-desc-preview">
-<span class="eks-desc-preview-label"><i class="ph ph-sparkle"></i> Kalimat Deskripsi Rapor (Otomatis):</span>
-<span class="eks-desc-preview-text ${previewTxt ? '' : 'eks-desc-preview-text--empty'}">${AppConfig.escapeHtml(previewTxt || 'Pilih predikat A/B/C/D dan isi keterangan singkat untuk menghasilkan kalimat rapor otomatis.')}</span>
-</div>
-</div>
-`;
-}).join('');
-eksCont.innerHTML = `
-<form id="form-save-eks">
-${rows}
-<div class="eks-save-sticky">
-<button type="submit" class="btn btn-primary eks-save-btn"><i class="ph ph-floppy-disk"></i> Simpan Semua Nilai</button>
-</div>
-</form>
-`;
-GuruPages._bindEkstraCardAutoDesc(eksCont, {
-cardSel: '.eks-grade-card',
-scoreSel: '.input-score',
-shortSel: '.input-desc',
-previewSel: '.eks-desc-preview-text',
-getEksName: eks.name
-});
-document.getElementById('form-save-eks').onsubmit = async (ev) => {
-ev.preventDefault();
-const btn = ev.target.querySelector('button[type="submit"]');
-btn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Menyimpan...';
-btn.disabled = true;
-try {
-const scores = document.querySelectorAll('.input-score');
-const descs = document.querySelectorAll('.input-desc');
-const tasks = [];
-for (let i = 0; i < scores.length; i++) {
-const stu = scores[i].dataset.stu;
-const score = scores[i].value;
-const shortDesc = descs[i].value.trim();
-if (shortDesc && !score) {
-alert('Pilih predikat (A/B/C/D) untuk siswa yang sudah diisi keterangannya.');
-scores[i].focus();
-btn.innerHTML = '<i class="ph ph-floppy-disk"></i> Simpan Semua Nilai';
-btn.disabled = false;
-return;
-}
-const desc = AppConfig.formatEkstraDescription(score, shortDesc, eks.name);
-if (score) {
-tasks.push(DB.saveStudentExtracurricular(year, sem, stu, eks.id, { score, shortDescription: shortDesc, description: desc, updatedBy: Auth.currentUser.uid }));
-} else {
-tasks.push(DB.deleteStudentExtracurricular(year, sem, stu, eks.id));
-}
-}
-await Promise.all(tasks);
-alert('Berhasil menyimpan nilai ekstrakurikuler!');
-} catch (err) {
-alert('Gagal menyimpan: ' + err.message);
-} finally {
-btn.innerHTML = '<i class="ph ph-floppy-disk"></i> Simpan Semua Nilai';
-btn.disabled = false;
-}
-};
-};
 },
 async renderTeacherAttendance(container) {
 Router.setTitle('Presensi Kehadiran', 'Rekam kehadiran harian Anda di area sekolah.');
