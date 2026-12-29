@@ -5955,7 +5955,10 @@ td[colspan]>.text-muted {
         color: #000 !important;
         text-transform: uppercase !important;
         margin: 0 0 2px 0 !important;
-        text-decoration: underline !important
+        text-decoration: underline !important;
+        text-decoration-skip-ink: none !important;
+        text-underline-offset: 2.5px !important;
+        text-decoration-thickness: 1px !important
     }
     .salary-slip-doc-sub {
         font-size: 11px !important;
@@ -11939,6 +11942,9 @@ td[colspan]>.text-muted {
         font-weight: 700 !important;
         color: #000 !important;
         text-decoration: underline !important;
+        text-decoration-skip-ink: none !important;
+        text-underline-offset: 2.5px !important;
+        text-decoration-thickness: 1px !important;
         font-size: 7.2pt !important
     }
     .leger-sig-nbm {
@@ -13520,6 +13526,9 @@ td[colspan]>.text-muted {
         font-size: 8pt !important;
         font-weight: 700 !important;
         text-decoration: underline !important;
+        text-decoration-skip-ink: none !important;
+        text-underline-offset: 2.5px !important;
+        text-decoration-thickness: 1px !important;
         margin: 0 !important;
         color: #000 !important
     }

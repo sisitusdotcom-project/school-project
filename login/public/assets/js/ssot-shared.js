@@ -101,6 +101,64 @@
       .replace(/,\s*(s\.pd\.i|s\.pd|m\.pd|s\.e|s\.tr\.t|s\.sos|s\.ag|m\.ag|s\.si|m\.si|s\.kom|s\.sn|s\.t|s\.h\.i|s\.h|s\.hum|gr\.)/gi, '')
       .replace(/[^a-z0-9]/g, '');
   }
+  function formatPersonTitleCase(raw = '') {
+    const clean = String(raw || '').trim().replace(/\s+/g, ' ');
+    if (!clean || clean === '-') return '';
+    const degreeMap = {
+      's.pd': 'S.Pd.', 's.pd.i': 'S.Pd.I.', 's.pd.sd': 'S.Pd.SD.', 'm.pd': 'M.Pd.', 'm.pd.i': 'M.Pd.I.',
+      's.e': 'S.E.', 'm.e': 'M.E.', 's.h': 'S.H.', 's.h.i': 'S.H.I.', 'm.h': 'M.H.', 's.ag': 'S.Ag.', 'm.ag': 'M.Ag.',
+      's.sos': 'S.Sos.', 's.kom': 'S.Kom.', 'm.kom': 'M.Kom.', 's.si': 'S.Si.', 'm.si': 'M.Si.',
+      's.t': 'S.T.', 'm.t': 'M.T.', 's.tr.t': 'S.Tr.T.', 's.sn': 'S.Sn.', 's.hum': 'S.Hum.', 's.psi': 'S.Psi.',
+      'a.md': 'A.Md.', 'gr': 'Gr.', 'm.m': 'M.M.', 's.ked': 'S.Ked.', 'drs': 'Drs.', 'dr': 'Dr.', 'ir': 'Ir.',
+      'kh': 'KH.', 'k.h': 'K.H.', 'hj': 'Hj.', 'h': 'H.', 'moh': 'Moh.', 'm': 'M.'
+    };
+    const titleWord = (w) => {
+      if (!w) return '';
+      if (/^[IVX]{1,4}$/i.test(w) && ['I', 'II', 'III', 'IV', 'V'].includes(w.toUpperCase())) return w.toUpperCase();
+      return w.split('-').map((part) => {
+        if (!part) return '';
+        const low = part.toLowerCase();
+        return low.charAt(0).toUpperCase() + low.slice(1);
+      }).join('-');
+    };
+    return clean.split(' ').map((token) => {
+      const hasComma = token.endsWith(',');
+      const core = hasComma ? token.slice(0, -1) : token;
+      const dotTrim = core.replace(/\.+$/, '').toLowerCase();
+      if (degreeMap[dotTrim]) return degreeMap[dotTrim] + (hasComma ? ',' : '');
+      if (core.includes('.') && core.length <= 10) {
+        const mapped = core.split('.').filter(Boolean).map((p) => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase()).join('.') + '.';
+        return mapped + (hasComma ? ',' : '');
+      }
+      return titleWord(core) + (hasComma ? ',' : '');
+    }).join(' ');
+  }
+  function formatSchoolName(raw = '') {
+    let clean = String(raw || '').trim().replace(/\s+/g, ' ');
+    if (!clean || clean === '-') return '';
+    clean = clean.replace(/\s+-\s+/g, '-');
+    const acronyms = new Set(['TK', 'KB', 'RA', 'BA', 'TPA', 'SPS', 'PG', 'PAUD', 'PAUDIT', 'KBIT', 'TKIT', 'SDIT', 'SD', 'SDN', 'SDS', 'SDM', 'MI', 'MTS', 'SMP', 'IT', 'ABA', 'GFC', 'DWP', 'PGRI', 'NU', 'YPM', 'PP', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X']);
+    const smallWords = new Set(['dan', 'di', 'ke', 'dari', 'yang']);
+    return clean.split(' ').map((token, idx) => {
+      if (token.includes('-') && !/^-+$/.test(token)) {
+        return token.split('-').map((seg) => {
+          const upSeg = seg.replace(/\./g, '').toUpperCase();
+          if (acronyms.has(upSeg)) return seg.toUpperCase();
+          const low = seg.toLowerCase();
+          return low.charAt(0).toUpperCase() + low.slice(1);
+        }).join('-');
+      }
+      if (token.includes('/') && token.length <= 10) {
+        return token.split('/').map((seg) => acronyms.has(seg.toUpperCase()) ? seg.toUpperCase() : (seg.charAt(0).toUpperCase() + seg.slice(1).toLowerCase())).join('/');
+      }
+      const noDot = token.replace(/\.+$/, '');
+      const up = noDot.toUpperCase();
+      if (acronyms.has(up)) return token.endsWith('.') ? `${up}.` : up;
+      const low = token.toLowerCase();
+      if (idx > 0 && smallWords.has(low)) return low;
+      return low.charAt(0).toUpperCase() + low.slice(1);
+    }).join(' ');
+  }
   function getGtkUid(nameOrId = '') {
     const raw = String(nameOrId || '').trim();
     if (!raw) return '';
@@ -534,9 +592,12 @@
     let s = String(raw || '').trim();
     if (!s || s === '-') return '';
     s = s.replace(/\s+/g, ' ').replace(/\s*,\s*/g, ', ').replace(/,{2,}/g, ',').replace(/,\s*$/, '');
+    s = s.replace(/\b(PERMAI)(BLOK)\b/gi, '$1 $2');
+    s = s.replace(/\b(H|Hj|KH|Abd)\.([A-Za-z])/gi, '$1. $2');
     s = s.replace(/\b(jln|jl)\.?\s*/gi, 'Jl. ');
     s = s.replace(/\bJl\.\s+(h|kh)\.?\s+/gi, (_, t) => `Jl. ${t.toUpperCase() === 'KH' ? 'KH' : 'H'}. `);
-    s = s.replace(/\b(no)\.?\s*:?\s*(\d+[a-zA-Z]*)\b/gi, (_, _p, num) => `No. ${num}`);
+    s = s.replace(/\b(?:no\.?|n0)\.?\s*:?\s*(\d+[a-zA-Z]*)\b/gi, (_, num) => `No. ${num}`);
+    s = s.replace(/\b(gg)\.?\s+/gi, 'Gg. ');
     s = s.replace(/\b(rt)\.?\s*\/?\s*(rw)\.?\s*(\d+)\s*\/\s*(\d+)\b/gi, (_, _a, _b, r1, r2) => formatRtRw(r1, r2));
     s = s.replace(/\brt\.?\s*(\d+)\s*[,]?\s*\/\s*(?:rw\.?\s*)*(\d+)\b/gi, (_, r1, r2) => formatRtRw(r1, r2));
     s = s.replace(/\brt\.?\s*(\d+)\s*[,]?\s*(?:rw\.?\s*)+(\d+)\b/gi, (_, r1, r2) => formatRtRw(r1, r2));
@@ -547,13 +608,21 @@
     s = s.replace(/\bsedati\b/gi, 'Sedati');
     s = s.replace(/\bsidoarjo\b/gi, 'Sidoarjo');
     s = s.replace(/\bsurabaya\b/gi, 'Surabaya');
-    s = s.replace(/\b(\w+)\b/g, (word) => {
-      if (['RT', 'RW', 'Jl', 'No', 'Ds', 'Dsn', 'Kec', 'Kab', 'Prov', 'DKI', 'DIY', 'DI'].includes(word)) return word;
-      if (/^(rt|rw)$/i.test(word)) return word.toUpperCase();
-      if (/^[IVXLCDM]+$/i.test(word) && word.length <= 4 && word === word.toUpperCase()) return word;
-      if (/^\d+[a-zA-Z]*$/.test(word)) return word;
-      if (word === word.toLowerCase()) return word.charAt(0).toUpperCase() + word.slice(1);
-      return word;
+    const keepUpper = new Set(['RT', 'RW', 'KH', 'DKI', 'DIY', 'DI', 'GKSP', 'RUMDIS', 'BTN', 'KPR', 'SDN', 'SPBU', 'AWS', 'ITS', 'GMS', 'MT', 'RS', 'RSU', 'RSUD', 'AP', 'MK']);
+    const twoLetterWords = new Set(['AL', 'AN', 'AS', 'AT', 'BY', 'DI', 'DO', 'EL', 'IN', 'KE', 'LA', 'OF', 'ON', 'OR', 'TO']);
+    const keepExact = new Set(['RT', 'RW', 'Jl', 'No', 'Ds', 'Dsn', 'Kec', 'Kab', 'Prov', 'Gg', 'H', 'Hj', 'KH', 'Abd']);
+    const romans = new Set(['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X']);
+    s = s.replace(/\b([A-Za-z0-9]+)\b/g, (word) => {
+      if (keepExact.has(word)) return word;
+      const up = word.toUpperCase();
+      if (keepUpper.has(up)) return up;
+      if (romans.has(up) && word === up) return up;
+      if (/^[A-Z]$/.test(word)) return word;
+      if (/^[A-Z]{2}$/.test(word) && !twoLetterWords.has(word)) return word;
+      if (/^\d+[a-zA-Z]+$|^[a-zA-Z]+\d+[a-zA-Z0-9]*$/.test(word)) return word.toUpperCase();
+      if (/^\d+$/.test(word)) return word;
+      const low = word.toLowerCase();
+      return low.charAt(0).toUpperCase() + low.slice(1);
     });
     return s.replace(/\s+/g, ' ').trim();
   }
@@ -1128,6 +1197,8 @@
     formatStudentBirthDatePassword,
     getStudentDefaultPassword,
     cleanPersonName,
+    formatPersonTitleCase,
+    formatSchoolName,
     getGtkUid,
     getGtkEmpId,
     getDefaultEmailFromUid,

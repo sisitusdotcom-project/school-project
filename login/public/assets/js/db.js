@@ -3624,6 +3624,8 @@ const DB = {
         else if (k === 'addressSameAsKk') val = Boolean(val);
         else if ((k === 'rt' || k === 'rw') && AppConfig.padRtRwNumber) val = AppConfig.padRtRwNumber(val);
         else if ((k === 'village' || k === 'district' || k === 'regency' || k === 'province' || k === 'hamlet' || k === 'birthPlace') && AppConfig.normalizePlaceName) val = AppConfig.normalizePlaceName(val);
+        else if ((k === 'fatherName' || k === 'motherName' || k === 'guardianName' || k === 'name') && AppConfig.formatPersonTitleCase) val = AppConfig.formatPersonTitleCase(val);
+        else if (k === 'originSchool' && AppConfig.formatSchoolName) val = AppConfig.formatSchoolName(val);
         else if (k === 'address' && AppConfig.normalizeGtkAddress) val = AppConfig.normalizeGtkAddress(val);
         else if ((k === 'fatherEducation' || k === 'motherEducation' || k === 'guardianEducation') && AppConfig.normalizeDapodikEducation) val = AppConfig.normalizeDapodikEducation(val);
         else if ((k === 'fatherOccupation' || k === 'motherOccupation' || k === 'guardianOccupation') && AppConfig.normalizeDapodikOccupation) val = AppConfig.normalizeDapodikOccupation(val);

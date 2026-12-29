@@ -159,9 +159,14 @@ function _buildStudentReportCoverPagesHtml(ctx, { student, year, sem, isFirst = 
     ? ((window.AppConfig && AppConfig.formatReportDateId) ? AppConfig.formatReportDateId(coverDateRaw, year, sem) : coverDateRaw)
     : reportDateLabel;
   const addrParts = _resolveStudentAddressParts(student);
-  const guardianName = String(student.guardianName || '').trim();
+  const fmtPerson = (val) => (window.AppConfig && AppConfig.formatPersonTitleCase) ? AppConfig.formatPersonTitleCase(val) : String(val || '').trim();
+  const fmtSchool = (val) => (window.AppConfig && AppConfig.formatSchoolName) ? AppConfig.formatSchoolName(val) : String(val || '').trim();
+  const fatherDisplay = fmtPerson(student.fatherName);
+  const motherDisplay = fmtPerson(student.motherName);
+  const guardianName = fmtPerson(student.guardianName);
   const guardianJob = guardianName ? (String(student.guardianOccupation || '').trim() || '-') : '-';
   const guardianAddr = guardianName ? addrParts.full : '-';
+  const originSchoolDisplay = fmtSchool(student.originSchool);
   const logoSrc = schoolProfile.schoolLogo || 'assets/img/logo.webp';
   const logoFallback = schoolProfile.schoolLogoFallback || 'assets/img/logo/logo.webp';
   const schoolTitleUpper = String(schoolProfile.name || 'SD MUHAMMADIYAH 1 SEDATI')
@@ -226,11 +231,11 @@ function _buildStudentReportCoverPagesHtml(ctx, { student, year, sem, isFirst = 
           <tr><td class="sid-label">Tempat, Tanggal Lahir</td><td class="sid-colon">:</td><td class="sid-val">${_formatStudentBirthPrint(student)}</td></tr>
           <tr><td class="sid-label">Jenis Kelamin</td><td class="sid-colon">:</td><td class="sid-val">${_formatGenderLabelPrint(student.gender)}</td></tr>
           <tr><td class="sid-label">Agama</td><td class="sid-colon">:</td><td class="sid-val">${_escPrint(student.religion || 'Islam')}</td></tr>
-          <tr><td class="sid-label">Pendidikan sebelumnya</td><td class="sid-colon">:</td><td class="sid-val">${_escPrint(student.originSchool || '-')}</td></tr>
+          <tr><td class="sid-label">Pendidikan sebelumnya</td><td class="sid-colon">:</td><td class="sid-val">${_escPrint(originSchoolDisplay || '-')}</td></tr>
           <tr><td class="sid-label">Alamat Peserta Didik</td><td class="sid-colon">:</td><td class="sid-val">${_escPrint(addrParts.full)}</td></tr>
           <tr class="sid-group-row"><td class="sid-label" colspan="3"><strong>Nama Orang Tua</strong></td></tr>
-          <tr><td class="sid-label sid-sub">a. Ayah</td><td class="sid-colon">:</td><td class="sid-val">${_escPrint(student.fatherName || '-')}</td></tr>
-          <tr><td class="sid-label sid-sub">b. Ibu</td><td class="sid-colon">:</td><td class="sid-val">${_escPrint(student.motherName || '-')}</td></tr>
+          <tr><td class="sid-label sid-sub">a. Ayah</td><td class="sid-colon">:</td><td class="sid-val">${_escPrint(fatherDisplay || '-')}</td></tr>
+          <tr><td class="sid-label sid-sub">b. Ibu</td><td class="sid-colon">:</td><td class="sid-val">${_escPrint(motherDisplay || '-')}</td></tr>
           <tr class="sid-group-row"><td class="sid-label" colspan="3"><strong>Pekerjaan Orang Tua</strong></td></tr>
           <tr><td class="sid-label sid-sub">a. Ayah</td><td class="sid-colon">:</td><td class="sid-val">${_escPrint(student.fatherOccupation || '-')}</td></tr>
           <tr><td class="sid-label sid-sub">b. Ibu</td><td class="sid-colon">:</td><td class="sid-val">${_escPrint(student.motherOccupation || '-')}</td></tr>
@@ -421,6 +426,11 @@ function _buildStudentReportPagesHtml(ctx, { student, academic = {}, cocu = null
   const decisionHtml = (Number(sem) === 2 && note && note.decision)
     ? `<div class="print-decision-box"><strong>Keputusan Kenaikan Kelas / Kelulusan:</strong> ${_escPrint(note.decision)}</div>`
     : '';
+  const fmtSigPerson = (val) => (window.AppConfig && AppConfig.formatPersonTitleCase) ? AppConfig.formatPersonTitleCase(val) : String(val || '').trim();
+  const parentSigName = fmtSigPerson(student.fatherName) || fmtSigPerson(student.motherName) || fmtSigPerson(student.guardianName) || '';
+  const parentSigHtml = parentSigName
+    ? `<strong><u>${_escPrint(parentSigName)}</u></strong>`
+    : '<u>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</u>';
   return `
     ${coverPagesHtml}
     <div class="page ${includeCover || !isFirst ? 'page-break' : ''}">
@@ -522,13 +532,13 @@ function _buildStudentReportPagesHtml(ctx, { student, academic = {}, cocu = null
                 <td class="sig-left">
                     Orang Tua / Wali Murid
                     <div class="signature-space"></div>
-                    ( <u>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</u> )
+                    ( ${parentSigHtml} )
                 </td>
                 <td class="sig-right">
                     <span>Sedati</span>, <span>${_escPrint(reportDateLabel)}</span><br>
                     Wali Kelas
                     <div class="signature-space"></div>
-                    ( <u>${_escPrint(waliKelasName)}</u> )<br>
+                    ( <strong><u>${_escPrint(waliKelasName)}</u></strong> )<br>
                     <span class="signature-nbm">${_escPrint(waliKelasIdLabel)}: ${_escPrint(waliKelasNBM)}</span>
                 </td>
             </tr>
@@ -536,7 +546,7 @@ function _buildStudentReportPagesHtml(ctx, { student, academic = {}, cocu = null
                 <td colspan="2" class="sig-center">
                     Mengetahui,<br>Kepala Sekolah
                     <div class="signature-space"></div>
-                    ( <u>${_escPrint(kepsekName)}</u> )<br>
+                    ( <strong><u>${_escPrint(kepsekName)}</u></strong> )<br>
                     <span class="signature-nbm">${_escPrint(headmasterIdLabel)}: ${_escPrint(headmasterNBM)}</span>
                 </td>
             </tr>

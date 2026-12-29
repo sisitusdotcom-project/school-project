@@ -336,6 +336,14 @@
 .signature-nbm {
     font-size: 8pt;
 }
+.signature-table u,
+.signature-table-dual u,
+.cover-sig-box u,
+.cert-sig-name u {
+    text-decoration: none;
+    border-bottom: 1px solid currentColor;
+    padding-bottom: 1px;
+}
 .catatan-wali-box {
     min-height: 88px;
     margin-bottom: 0;

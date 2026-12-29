@@ -1275,6 +1275,8 @@
     const formatStudentBirthDatePassword = (v) => S.formatStudentBirthDatePassword(v);
     const getStudentDefaultPassword = (b, n) => S.getStudentDefaultPassword(b, n);
     const cleanPersonName = (v) => S.cleanPersonName(v);
+    const formatPersonTitleCase = (v) => S.formatPersonTitleCase(v);
+    const formatSchoolName = (v) => S.formatSchoolName(v);
     const getGtkUid = (v) => S.getGtkUid(v);
     const getGtkEmpId = (v) => S.getGtkEmpId(v);
     const getDefaultEmailFromUid = (v) => S.getDefaultEmailFromUid(v);
@@ -3088,6 +3090,8 @@
         formatStudentBirthDatePassword,
         getStudentDefaultPassword,
         cleanPersonName,
+        formatPersonTitleCase,
+        formatSchoolName,
         getGtkUid,
         getGtkEmpId,
         getDefaultEmailFromUid,
