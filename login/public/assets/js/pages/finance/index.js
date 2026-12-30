@@ -306,21 +306,6 @@ const FinancePages = {
           </div>
           <div class="fin-badge-balanced"><i class="ph ph-check-circle"></i> Terintegrasi SSOT</div>
         </div>
-        <div class="card section-spacer fin-screen-only" id="fin-shortcuts-section">
-          <div class="card-header">
-            <h3 class="card-title"><i class="ph ph-lightning"></i> Pintasan Operasional Keuangan & Penggajian</h3>
-          </div>
-          <div class="card-body">
-            <div class="quick-nav-grid">
-              ${App.renderQuickNav([
-                { href: '#/finance/salaries', icon: 'ph-money', title: 'Penggajian GTK & Ko-Ekskul', desc: 'Hitung gaji, BPJS, UIG & honor ekskul' },
-                { href: '#/admin/attendance', icon: 'ph-clock', title: `Presensi Penggajian (${cutoffCfg.startDay}-${cutoffCfg.endDay})`, desc: 'Kalkulasi disiplin kehadiran' },
-                { href: '#/finance/welfare', icon: 'ph-heart', title: 'Kesejahteraan Pegawai', desc: 'Santunan sakit, duka & persalinan' },
-                { href: '#/finance/proposals', icon: 'ph-file-text', title: 'Persetujuan Proposal', desc: 'Evaluasi pengajuan dana unit' }
-              ])}
-            </div>
-          </div>
-        </div>
         <div class="card-grid section-spacer">
           <div class="card">
             <div class="card-header">

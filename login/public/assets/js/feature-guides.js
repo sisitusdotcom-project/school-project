@@ -180,7 +180,7 @@ const FeatureGuides = {
       to: 'Waka Kurikulum & Kepala Sekolah',
       usage: 'Pilih kelas dan mata pelajaran untuk melihat nilai harian, STS, SAS/SAT, dan ketuntasan tiap siswa.'
     },
-    '#/curriculum/leger': {
+    '#/leger': {
       func: 'Buku Leger Rapor: tabel rekap lengkap seluruh nilai mata pelajaran, BTQ, ekskul, karakter, dan absensi per kelas.',
       from: 'Nilai Mapel, BTQ Ummi, Ekskul & Wali Kelas',
       to: 'Wali Kelas, Kurikulum & Kepala Sekolah',
@@ -673,10 +673,10 @@ const FeatureGuides = {
     '#/student-affairs/characters': '#/admin/characters',
     '#/personnel/welfare': '#/finance/welfare',
     '#/personnel/training': '#/personnel/portfolio',
-    '#/admin/leger': '#/curriculum/leger',
-    '#/guru/leger': '#/curriculum/leger',
-    '#/kepsek/leger': '#/curriculum/leger',
-    '#/leger': '#/curriculum/leger',
+    '#/admin/leger': '#/leger',
+    '#/guru/leger': '#/leger',
+    '#/curriculum/leger': '#/leger',
+    '#/kepsek/leger': '#/leger',
     '#/schedules': '#/curriculum/schedules',
     '#/guru/student-attendance/:id': '#/guru/student-attendance',
     '#/kepsek/class/:id': '#/kepsek/reports'

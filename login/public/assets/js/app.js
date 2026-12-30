@@ -4,20 +4,6 @@ const App = {
       ? Auth.currentAssignments
       : AppConfig.getRoleAssignments(Auth.userData || {});
   },
-  renderQuickNav(items = []) {
-    const role = Auth.currentRole;
-    return (items || [])
-      .filter((item) => this.isRouteAllowed(Router.normalizeHash(item.href), role))
-      .map((item) => `
-        <a href="${item.href}" class="quick-nav-card">
-          <div class="quick-nav-icon"><i class="ph ${item.icon}"></i></div>
-          <div class="quick-nav-info">
-            <div class="quick-nav-title">${item.title}</div>
-            <div class="quick-nav-desc">${item.desc}</div>
-          </div>
-        </a>
-      `).join('');
-  },
   getDashboardRenderer() {
     const role = Auth.currentRole || Auth.userData?.role;
     const assignments = this.getAssignments();
@@ -89,7 +75,6 @@ const App = {
         '#/guru/student-attendance',
         '#/guru/classes',
         '#/guru/additional',
-        '#/guru/leger',
         '#/leger',
         '#/student-affairs/leaves',
         '#/guru/ekstra/syllabus',
@@ -121,6 +106,9 @@ const App = {
       ];
       if (ekstraAllowed.includes(path)) return true;
     }
+    if (AppConfig.isGTK(role) && ['#/gtk/salary-slip', '#/gtk/official-travel', '#/guru/kpi'].includes(path)) {
+      return true;
+    }
     if (role === AppConfig.ROLES.KEPSEK) {
       const kepsekPrefixes = [
         '#/dashboard',
@@ -134,6 +122,7 @@ const App = {
         '#/admin/assignments',
         '#/admin/users',
         '#/kepsek',
+        '#/leger',
         '#/curriculum',
         '#/student-affairs',
         '#/finance',
@@ -149,7 +138,7 @@ const App = {
       if (kepsekPrefixes.some(p => path === p || path.startsWith(p.endsWith('/') ? p : p + '/'))) return true;
     }
     if (role === AppConfig.ROLES.CURRICULUM || assignments.includes('WAKA_KURIKULUM') || assignments.includes('STAF_KURIKULUM')) {
-      if (path === '#/curriculum' || path.startsWith('#/curriculum/') || path === '#/guru/ummi/rapor') return true;
+      if (path === '#/curriculum' || path.startsWith('#/curriculum/') || path === '#/guru/ummi/rapor' || path === '#/leger') return true;
     }
     if (role === AppConfig.ROLES.STUDENT_AFFAIRS || assignments.includes('WAKA_KESISWAAN') || assignments.includes('STAF_KESISWAAN')) {
       if (path === '#/guru/student-attendance' || path === '#/admin/extracurriculars') return true;
@@ -389,7 +378,13 @@ const App = {
         allRoutes.add(item.hash);
       });
     });
-    ['#/profile', '#/admin/students/:id', '#/guru/assess/:id', '#/guru/student-attendance/:id', '#/panduan', '#/help/report-issue', '#/kepsek/class/:id'].forEach(r => allRoutes.add(r));
+    [...(AppConfig.PERSONAL_GTK_NAV || []), ...(AppConfig.PURE_EKSTRA_PERSONAL_NAV || [])].forEach(item => {
+      allRoutes.add(item.hash);
+    });
+    if (typeof ModuleKit !== 'undefined' && ModuleKit.defs) {
+      Object.keys(ModuleKit.defs).forEach(r => allRoutes.add(r));
+    }
+    ['#/profile', '#/leger', '#/admin/students/:id', '#/guru/assess/:id', '#/guru/student-attendance/:id', '#/panduan', '#/help/report-issue', '#/kepsek/class/:id'].forEach(r => allRoutes.add(r));
     allRoutes.forEach(path => {
       if (path === '#/dashboard') return;
       Router.add(path, async (container, routeParams) => {
@@ -416,8 +411,6 @@ const App = {
           '#/admin/students/:id': typeof AdminPages !== 'undefined' ? AdminPages.renderStudents : null,
           '#/admin/subjects': typeof AdminPages !== 'undefined' ? AdminPages.renderSubjects : null,
           '#/admin/characters': typeof AdminPages !== 'undefined' ? AdminPages.renderCharacters : null,
-          '#/student-affairs/characters': typeof AdminPages !== 'undefined' ? AdminPages.renderCharacters : null,
-          '#/curriculum/attendance': typeof AdminPages !== 'undefined' ? AdminPages.renderAttendance : null,
           '#/admin/extracurriculars': typeof AdminPages !== 'undefined' ? AdminPages.renderExtracurriculars : null,
           '#/admin/attendance': typeof AdminPages !== 'undefined' ? AdminPages.renderAttendance : null,
           '#/gtk/salary-slip': typeof GuruPages !== 'undefined' ? GuruPages.renderSalarySlip : null,
@@ -436,7 +429,6 @@ const App = {
           },
           '#/guru/kpi': typeof GuruPages !== 'undefined' ? GuruPages.renderTeacherKpi : null,
           '#/attendance': typeof GuruPages !== 'undefined' ? GuruPages.renderTeacherAttendance : null,
-          '#/guru/attendance': typeof GuruPages !== 'undefined' ? GuruPages.renderTeacherAttendance : null,
           '#/guru/student-attendance': typeof GuruPages !== 'undefined' ? GuruPages.renderStudentAttendance : null,
           '#/guru/classes': typeof GuruPages !== 'undefined' ? GuruPages.renderClasses : null,
           '#/guru/academic': typeof GuruPages !== 'undefined' ? GuruPages.renderAcademicGrades : null,
@@ -465,11 +457,6 @@ const App = {
           '#/curriculum/cocurricular': typeof CurriculumPages !== 'undefined' ? CurriculumPages.renderCocurricular : null,
           '#/curriculum/schedules': (c, p) => window.ScheduleManager?.render ? window.ScheduleManager.render(c, p || {}) : null,
           '#/guru/schedules': (c, p) => window.ScheduleManager?.render ? window.ScheduleManager.render(c, { ...(p || {}), viewMode: 'teacher' }) : null,
-          '#/schedules': (c, p) => window.ScheduleManager?.render ? window.ScheduleManager.render(c, p || {}) : null,
-          '#/curriculum/leger': (c, p) => window.LegerModule?.render ? window.LegerModule.render(c, p || {}) : null,
-          '#/guru/leger': (c, p) => window.LegerModule?.render ? window.LegerModule.render(c, p || {}) : null,
-          '#/admin/leger': (c, p) => window.LegerModule?.render ? window.LegerModule.render(c, p || {}) : null,
-          '#/kepsek/leger': (c, p) => window.LegerModule?.render ? window.LegerModule.render(c, p || {}) : null,
           '#/leger': (c, p) => window.LegerModule?.render ? window.LegerModule.render(c, p || {}) : null,
           '#/student-affairs': typeof StudentAffairsPages !== 'undefined' ? StudentAffairsPages.renderDashboard : null,
           '#/student-affairs/attendance': typeof StudentAffairsPages !== 'undefined' ? StudentAffairsPages.renderAttendanceMonitoring : null,

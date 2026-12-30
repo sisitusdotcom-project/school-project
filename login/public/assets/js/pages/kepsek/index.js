@@ -360,7 +360,7 @@ const KepsekPages = {
             </div>
             <div class="card-actions-row">
               <button type="button" class="btn btn-outline btn-sm flex-1" data-open-class="${c.id}"><i class="ph ph-eye"></i> Laporan Rombel</button>
-              <a href="#/kepsek/leger?classId=${c.id}" class="btn btn-primary btn-sm flex-1"><i class="ph ph-table"></i> Buku Leger</a>
+              <a href="#/leger?classId=${c.id}" class="btn btn-primary btn-sm flex-1"><i class="ph ph-table"></i> Buku Leger</a>
             </div>
           </div>
         `;
@@ -613,7 +613,7 @@ const KepsekPages = {
         <a href="#/kepsek/reports" class="btn btn-outline"><i class="ph ph-arrow-left"></i> Kembali ke Laporan Rombel</a>
         <div class="quick-inline">
           ${studentArr.length ? `<a href="${AppConfig.getReportPrintUrl({ classId: cls.id, sem, year })}" target="_blank" class="btn btn-outline"><i class="ph ph-printer"></i> Cetak Massal Rapor (${studentArr.length})</a>` : ''}
-          <a href="#/kepsek/leger?classId=${cls.id}" class="btn btn-primary"><i class="ph ph-table"></i> Buku Leger Rapor</a>
+          <a href="#/leger?classId=${cls.id}" class="btn btn-primary"><i class="ph ph-table"></i> Buku Leger Rapor</a>
           <span class="badge badge-primary">Tahun Ajaran ${AppConfig.escapeHtml(year)} · Semester ${AppConfig.escapeHtml(sem)}</span>
         </div>
       </div>

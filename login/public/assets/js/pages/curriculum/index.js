@@ -16,21 +16,6 @@ const CurriculumPages = {
       assignments.includes('STAF_KURIKULUM') ||
       assignments.includes('TIM_IT') ||
       assignments.includes('WAKA_HUMAS_PERSONALIA');
-    const quickNavHtml = App.renderQuickNav([
-      { href: '#/admin/classes', icon: 'ph-chalkboard', title: 'Pembagian Rombel', desc: 'Daftar kelas & penugasan wali' },
-      { href: '#/admin/classes?action=promo', icon: 'ph-arrow-fat-lines-up', title: 'Kenaikan & Promosi Rombel', desc: 'Proses kenaikan kelas & kelulusan alumni' },
-      { href: '#/admin/subjects', icon: 'ph-book-open', title: 'Pemetaan Mapel & Guru', desc: 'Distribusi guru pengampu' },
-      { href: '#/curriculum/cocurricular', icon: 'ph-plant', title: 'Konfigurasi Kokurikuler', desc: 'Tema & proyek P5 per fase/rombel' },
-      { href: '#/curriculum/schedules', icon: 'ph-calendar-blank', title: 'Jadwal Pelajaran', desc: 'Jadwal KBM & kalender akademik' },
-      { href: '#/curriculum/syllabus', icon: 'ph-upload-simple', title: 'Perangkat & Modul Ajar', desc: 'Verifikasi Prota, Prosem & RPP' },
-      { href: '#/curriculum/monitoring', icon: 'ph-eye', title: 'Pemantauan KBM', desc: 'Kendali keterlaksanaan jam ajar' },
-      { href: '#/curriculum/questions', icon: 'ph-question', title: 'Bank Soal Asesmen', desc: 'Kumpulan kisi-kisi & naskah STS/SAS' },
-      { href: '#/curriculum/journals', icon: 'ph-notebook', title: 'Jurnal Pembelajaran', desc: 'Catatan harian materi kelas' },
-      { href: '#/curriculum/grades', icon: 'ph-chart-bar', title: 'Rekapitulasi Nilai', desc: 'Rekap capaian akademik murid' },
-      { href: '#/curriculum/leger', icon: 'ph-table', title: 'Buku Leger Rapor', desc: 'Rekapitulasi nilai & cetak leger 16 rombel' },
-      { href: '#/curriculum/evaluations', icon: 'ph-sliders', title: 'Sistem Penilaian', desc: 'Bobot formatif, sumatif & TP' },
-      { href: '#/curriculum/supervision', icon: 'ph-clipboard-text', title: 'Supervisi Guru', desc: 'Observasi pedagogik mengajar' }
-    ]);
     const [settings, subjects, classes, myAtt] = await Promise.all([
       DB.getSettings(),
       DB.getSubjects(),
@@ -66,20 +51,11 @@ const CurriculumPages = {
           <div><p class="stat-value">${classList.length}</p><p class="stat-label text-muted">Rombongan Belajar</p></div>
         </div>
       </section>
-      <section class="card section-spacer">
-        <div class="card-header">
-          <h3 class="card-title"><i class="ph ph-navigation-arrow"></i> Menu Operasional Kurikulum</h3>
-        </div>
-        <div class="card-body">
-          <div class="quick-nav-grid">
-            ${quickNavHtml}
-          </div>
-        </div>
-      </section>
       ${canManageSettings ? `
       <section class="card section-spacer">
         <div class="card-header">
           <h3 class="card-title"><i class="ph ph-gear"></i> Konfigurasi Kalender Akademik &amp; Sampul Rapor (SSOT)</h3>
+          <a href="#/admin/classes?action=promo" class="btn btn-outline btn-sm"><i class="ph ph-arrow-fat-lines-up"></i> Kenaikan &amp; Promosi Rombel</a>
         </div>
         <div class="card-body">
           <form id="form-academic-settings">

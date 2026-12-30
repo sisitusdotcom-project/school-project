@@ -1,6 +1,6 @@
 const AdminPages = {
 async renderDashboard(container) {
-Router.setTitle('Dashboard admin', 'Ringkasan data dan pengaturan sistem.');
+Router.setTitle('Dasbor Admin', 'Ringkasan data dan pengaturan sistem.');
 const today = new Date();
 const dateStr = AppConfig.getLocalDateStr ? AppConfig.getLocalDateStr(today) : today.toISOString().slice(0, 10);
 const user = Auth.userData || Auth.currentUser || {};
@@ -42,78 +42,6 @@ ${summaryCards.map((item) => `
 </div>
 `).join('')}
 </section>
-<section class="card section-spacer">
-<div class="card-header">
-<h3 class="card-title"><i class="ph ph-navigation-arrow"></i> Menu Operasional Administrator Sistem</h3>
-</div>
-<div class="card-body">
-<div class="quick-nav-grid">
-<a href="#/admin/users" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-users-three"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Kelola Pengguna</div>
-<div class="quick-nav-desc">Akun login, reset sandi & peran</div>
-</div>
-</a>
-<a href="#/admin/assignments" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-tree-structure"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Distribusi Penugasan</div>
-<div class="quick-nav-desc">Plotting Waka, Staf & Tim Unit</div>
-</div>
-</a>
-<a href="#/attendance" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-map-pin"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Presensi Kehadiran</div>
-<div class="quick-nav-desc">Presensi GPS mandiri staf/admin</div>
-</div>
-</a>
-<a href="#/admin/attendance" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-clock-user"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Pantau Disiplin Guru</div>
-<div class="quick-nav-desc">Monitoring presensi harian GTK</div>
-</div>
-</a>
-<a href="#/admin/classes" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-chalkboard"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Pembagian Rombel</div>
-<div class="quick-nav-desc">Daftar kelas & penugasan wali</div>
-</div>
-</a>
-<a href="#/admin/subjects" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-book-open"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Pemetaan Mapel & Guru</div>
-<div class="quick-nav-desc">Distribusi guru pengampu mapel</div>
-</div>
-</a>
-<a href="#/admin/characters" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-star"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Indikator Karakter</div>
-<div class="quick-nav-desc">Rubrik adab & sikap murid</div>
-</div>
-</a>
-<a href="#/it-admin/backup" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-cloud-arrow-down"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Backup & Restore</div>
-<div class="quick-nav-desc">Pencadangan data sekolah</div>
-</div>
-</a>
-<a href="javascript:void(0)" id="btn-quick-bulletin-add" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-megaphone"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Papan Informasi</div>
-<div class="quick-nav-desc">Siarkan pengumuman & edaran</div>
-</div>
-</a>
-</div>
-</div>
-</section>
 <div id="admin-bulletin-container" class="section-spacer"></div>
 <section class="card section-spacer">
 <div class="card-header">
@@ -129,14 +57,6 @@ ${summaryCards.map((item) => `
 </section>
 `;
 AppConfig.renderBulletinBoard(container.querySelector('#admin-bulletin-container'), { user });
-const quickBulletin = container.querySelector('#btn-quick-bulletin-add');
-if (quickBulletin) {
-quickBulletin.onclick = () => {
-AppConfig.showAddAnnouncementModal({
-onSaved: () => AppConfig.renderBulletinBoard(container.querySelector('#admin-bulletin-container'), { user })
-});
-};
-}
 },
 async renderCharacters(container) {
 Router.setTitle('Indikator karakter', 'Aspek karakter yang dinilai guru.');
@@ -1634,7 +1554,7 @@ renderList();
 document.getElementById('modal-eks-students').classList.add('active');
 },
 async renderAttendance(container) {
-Router.setTitle('Pantau Disiplin Guru & Rekap Penggajian', 'Monitoring presensi harian dan rekapitulasi kehadiran bahan penggajian.');
+Router.setTitle('Rekap Presensi GTK', 'Monitoring presensi harian dan rekapitulasi kehadiran bahan penggajian.');
 const today = new Date();
 const pad = (n) => String(n).padStart(2, '0');
 const defaultDate = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;

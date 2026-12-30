@@ -108,31 +108,6 @@ const PersonnelPages = {
         </div>
         `}
       </section>
-      <section class="card section-spacer">
-        <div class="card-header">
-          <h3 class="card-title"><i class="ph ph-navigation-arrow"></i> Menu Operasional Humas & Personalia</h3>
-        </div>
-        <div class="card-body">
-          <div class="quick-nav-grid">
-            ${App.renderQuickNav([
-      { href: '#/personnel/data', icon: 'ph-folder-user', title: 'Data Kepegawaian', desc: 'Buku induk & berkas GTK' },
-      { href: '#/personnel/leaves', icon: 'ph-calendar-check', title: 'Izin & Cuti GTK', desc: 'Verifikasi izin tidak masuk, udzur & hak cuti resmi' },
-      { href: '#/admin/assignments', icon: 'ph-tree-structure', title: 'Distribusi Penugasan', desc: 'Plotting Waka, Tim & Wali Kelas' },
-      { href: '#/admin/attendance', icon: 'ph-clock-user', title: 'Pantau Disiplin GTK', desc: 'Monitoring presensi GPS realtime' },
-      { href: '#/personnel/evaluations', icon: 'ph-chart-line-up', title: 'Penilaian Kinerja SDM', desc: 'Rubrik 3 pilar Majelis Dikdasmen' },
-      { href: '#/personnel/disciplinary', icon: 'ph-warning-octagon', title: 'Peringatan & Disiplin SDM', desc: 'Pencatatan teguran lisan, tertulis & SP' },
-      { href: '#/personnel/portfolio', icon: 'ph-folder-star', title: 'Portofolio & Telaah GTK', desc: 'Rekam jejak pelatihan, diklat & verifikasi (ACC) berkas GTK' },
-      { href: '#/humas/official-travel', icon: 'ph-airplane-takeoff', title: 'Verifikasi Perjalanan Dinas', desc: 'Validasi surat tugas & penetapan vakasi' },
-      { href: '#/gtk/salary-slip', icon: 'ph-receipt', title: 'Slip Gaji Pribadi', desc: 'Rincian honorarium & gaji staf personalia' },
-      { href: '#/personnel/complaints', icon: 'ph-chat-teardrop-dots', title: 'Layanan Pengaduan', desc: 'Aspirasi & masukan wali murid' },
-      { href: '#/personnel/events', icon: 'ph-calendar-plus', title: 'Manajemen Acara', desc: 'Kepanitiaan agenda besar sekolah' },
-      { href: '#/komite/activities', icon: 'ph-users-three', title: 'Kegiatan Paguyuban', desc: 'Agenda & kemitraan paguyuban wali murid' },
-      { href: '#/komite/finance-paguyuban', icon: 'ph-wallet', title: 'Keuangan Paguyuban', desc: 'Transparansi kas paguyuban & komite' },
-      { href: '#/personnel/partnerships', icon: 'ph-handshake', title: 'Kemitraan & MoU', desc: 'Kerja sama instansi eksternal' }
-    ])}
-          </div>
-        </div>
-      </section>
       ${isWaka ? `
       <section class="card section-spacer">
         <div class="card-header mk-header">

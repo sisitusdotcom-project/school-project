@@ -20,8 +20,21 @@ const Router = {
   async handleRoute() {
     if (!Auth.currentUser) return;
     let hash = this.getActiveRoute();
-    if (hash === '#/guru/attendance') {
-      window.location.hash = '#/attendance';
+    const canonicalRedirects = {
+      '#/guru/attendance': '#/attendance',
+      '#/curriculum/attendance': '#/admin/attendance',
+      '#/student-affairs/characters': '#/admin/characters',
+      '#/schedules': '#/curriculum/schedules',
+      '#/tendik/portfolio': '#/guru/portfolio',
+      '#/admin/leger': '#/leger',
+      '#/guru/leger': '#/leger',
+      '#/curriculum/leger': '#/leger',
+      '#/kepsek/leger': '#/leger'
+    };
+    if (canonicalRedirects[hash]) {
+      const qIdx = window.location.hash.indexOf('?');
+      const qs = qIdx >= 0 ? window.location.hash.slice(qIdx) : '';
+      window.location.replace(`${canonicalRedirects[hash]}${qs}`);
       return;
     }
     const container = document.getElementById('views-container');

@@ -177,8 +177,8 @@
             { hash: '#/admin/subjects', icon: 'ph-book-open', text: 'Pemetaan Mapel', group: 'Akademik' },
             { hash: '#/curriculum/cocurricular', icon: 'ph-plant', text: 'Kokurikuler (P5)', group: 'Akademik' },
             { hash: '#/admin/characters', icon: 'ph-star', text: 'Indikator Karakter', group: 'Akademik' },
-            { hash: '#/admin/leger', icon: 'ph-table', text: 'Buku Leger Rapor', group: 'Akademik' },
-            { hash: '#/admin/attendance', icon: 'ph-clock-user', text: 'Pantau Presensi GTK', group: 'Monitoring' },
+            { hash: '#/leger', icon: 'ph-table', text: 'Buku Leger Rapor', group: 'Akademik' },
+            { hash: '#/admin/attendance', icon: 'ph-clock-user', text: 'Rekap Presensi GTK', group: 'Monitoring' },
             { hash: '#/personnel/leaves', icon: 'ph-calendar-check', text: 'Izin & Cuti GTK', group: 'Monitoring' },
             { hash: '#/personnel', icon: 'ph-sliders-horizontal', text: 'Pengaturan Personalia', group: 'Monitoring' },
             { hash: '#/kepsek/reports', icon: 'ph-clipboard-text', text: 'Pantau Rapor', group: 'Monitoring' },
@@ -190,28 +190,22 @@
             { hash: '#/dashboard', icon: 'ph-squares-four', text: 'Beranda' }
         ],
         'GURU_UMUM': [
-            { hash: '#/attendance', icon: 'ph-map-pin', text: 'Presensi Mandiri' },
-            { hash: '#/personnel/leaves', icon: 'ph-calendar-plus', text: 'Izin & Cuti GTK' },
             { hash: '#/guru/academic', icon: 'ph-check-square', text: 'Nilai Mapel', group: 'Akademik' },
             { hash: '#/guru/schedules', icon: 'ph-calendar', text: 'Jadwal Mengajar', group: 'Akademik' },
             { hash: '#/curriculum/syllabus', icon: 'ph-upload-simple', text: 'Perangkat Ajar', group: 'Akademik' },
-            { hash: '#/guru/portfolio', icon: 'ph-folder', text: 'Portofolio Guru', group: 'Akademik' },
-            { hash: '#/guru/kpi', icon: 'ph-chart-line-up', text: 'Kinerja & KPI', group: 'Akademik' },
-            { hash: '#/gtk/official-travel', icon: 'ph-airplane-takeoff', text: 'Tugas Dinas', group: 'Akademik' },
-            { hash: '#/gtk/salary-slip', icon: 'ph-receipt', text: 'Slip Gaji', group: 'Akademik' }
+            { hash: '#/guru/portfolio', icon: 'ph-folder', text: 'Portofolio Guru', group: 'Akademik' }
         ],
         'WALI_KELAS': [
             { hash: '#/guru/student-attendance', icon: 'ph-users-three', text: 'Presensi Siswa', group: 'Wali Kelas' },
             { hash: '#/student-affairs/leaves', icon: 'ph-calendar-x', text: 'Perizinan Siswa', group: 'Wali Kelas' },
             { hash: '#/guru/classes', icon: 'ph-chalkboard-teacher', text: 'E-Rapor Rombel', group: 'Wali Kelas' },
             { hash: '#/guru/additional', icon: 'ph-folder-plus', text: 'Catatan Rapor', group: 'Wali Kelas' },
-            { hash: '#/guru/leger', icon: 'ph-table', text: 'Buku Leger Rapor', group: 'Wali Kelas' }
+            { hash: '#/leger', icon: 'ph-table', text: 'Buku Leger Rapor', group: 'Wali Kelas' }
         ],
         [ROLES.KEPSEK]: [
             { hash: '#/dashboard', icon: 'ph-squares-four', text: 'Dasbor Kepsek' },
-            { hash: '#/attendance', icon: 'ph-map-pin', text: 'Presensi Mandiri' },
             { hash: '#/kepsek/reports', icon: 'ph-clipboard-text', text: 'Laporan Rombel', group: 'Monitoring' },
-            { hash: '#/kepsek/leger', icon: 'ph-table', text: 'Buku Leger Rapor', group: 'Monitoring' },
+            { hash: '#/leger', icon: 'ph-table', text: 'Buku Leger Rapor', group: 'Monitoring' },
             { hash: '#/curriculum', icon: 'ph-books', text: 'Pantau Kurikulum', group: 'Monitoring' },
             { hash: '#/student-affairs', icon: 'ph-users-three', text: 'Pantau Kesiswaan', group: 'Monitoring' },
             { hash: '#/finance', icon: 'ph-wallet', text: 'Pantau Keuangan', group: 'Monitoring' },
@@ -224,24 +218,14 @@
         ],
         [ROLES.TENDIK]: [
             { hash: '#/dashboard', icon: 'ph-squares-four', text: 'Beranda' },
-            { hash: '#/attendance', icon: 'ph-map-pin', text: 'Presensi Mandiri' },
-            { hash: '#/personnel/leaves', icon: 'ph-calendar-plus', text: 'Izin & Cuti GTK' },
             { hash: '#/tendik/performance', icon: 'ph-clipboard-text', text: 'Laporan Kinerja', group: 'Tugas Utama' },
-            { hash: '#/tendik/portfolio', icon: 'ph-folder', text: 'Portofolio', group: 'Tugas Utama' },
-            { hash: '#/guru/kpi', icon: 'ph-chart-line-up', text: 'Kinerja & KPI', group: 'Tugas Utama' },
-            { hash: '#/gtk/official-travel', icon: 'ph-airplane-takeoff', text: 'Tugas Dinas', group: 'Tugas Utama' },
-            { hash: '#/gtk/salary-slip', icon: 'ph-receipt', text: 'Slip Gaji', group: 'Tugas Utama' }
+            { hash: '#/guru/portfolio', icon: 'ph-folder', text: 'Portofolio', group: 'Tugas Utama' }
         ],
         [ROLES.GURU_EKSKUL]: [
             { hash: '#/dashboard', icon: 'ph-squares-four', text: 'Beranda' }
         ],
         [ROLES.GURU_UMMI]: [
-            { hash: '#/dashboard', icon: 'ph-squares-four', text: 'Beranda' },
-            { hash: '#/attendance', icon: 'ph-map-pin', text: 'Presensi Mandiri' },
-            { hash: '#/personnel/leaves', icon: 'ph-calendar-plus', text: 'Izin & Cuti GTK' },
-            { hash: '#/guru/schedules', icon: 'ph-calendar', text: 'Jadwal Mengajar', group: 'Akademik' },
-            { hash: '#/gtk/official-travel', icon: 'ph-airplane-takeoff', text: 'Tugas Dinas', group: 'Tugas Dinas' },
-            { hash: '#/gtk/salary-slip', icon: 'ph-receipt', text: 'Slip Gaji', group: 'Tugas Dinas' }
+            { hash: '#/dashboard', icon: 'ph-squares-four', text: 'Beranda' }
         ],
         [ROLES.KOMITE]: [
             { hash: '#/dashboard', icon: 'ph-squares-four', text: 'Beranda' },
@@ -255,28 +239,22 @@
             { hash: '#/finance/student-bills', icon: 'ph-receipt', text: 'Tagihan SPP' }
         ],
         [ROLES.IT_ADMIN]: [
-            { hash: '#/it-admin/dashboard', icon: 'ph-desktop', text: 'Dasbor IT' },
-            { hash: '#/attendance', icon: 'ph-map-pin', text: 'Presensi Mandiri' }
+            { hash: '#/it-admin/dashboard', icon: 'ph-desktop', text: 'Dasbor IT' }
         ],
         [ROLES.PERSONNEL]: [
-            { hash: '#/dashboard', icon: 'ph-squares-four', text: 'Beranda' },
-            { hash: '#/attendance', icon: 'ph-map-pin', text: 'Presensi Mandiri' }
+            { hash: '#/dashboard', icon: 'ph-squares-four', text: 'Beranda' }
         ],
         [ROLES.FINANCE]: [
-            { hash: '#/dashboard', icon: 'ph-squares-four', text: 'Beranda' },
-            { hash: '#/attendance', icon: 'ph-map-pin', text: 'Presensi Mandiri' }
+            { hash: '#/dashboard', icon: 'ph-squares-four', text: 'Beranda' }
         ],
         [ROLES.STUDENT_AFFAIRS]: [
-            { hash: '#/dashboard', icon: 'ph-squares-four', text: 'Beranda' },
-            { hash: '#/attendance', icon: 'ph-map-pin', text: 'Presensi Mandiri' }
+            { hash: '#/dashboard', icon: 'ph-squares-four', text: 'Beranda' }
         ],
         [ROLES.CURRICULUM]: [
-            { hash: '#/dashboard', icon: 'ph-squares-four', text: 'Beranda' },
-            { hash: '#/attendance', icon: 'ph-map-pin', text: 'Presensi Mandiri' }
+            { hash: '#/dashboard', icon: 'ph-squares-four', text: 'Beranda' }
         ],
         [ROLES.FACILITIES]: [
-            { hash: '#/dashboard', icon: 'ph-squares-four', text: 'Beranda' },
-            { hash: '#/attendance', icon: 'ph-map-pin', text: 'Presensi Mandiri' }
+            { hash: '#/dashboard', icon: 'ph-squares-four', text: 'Beranda' }
         ],
         'WAKA_HUMAS_PERSONALIA': [
             { hash: '#/personnel', icon: 'ph-briefcase', text: 'Dasbor Personalia', group: 'Personalia' },
@@ -285,7 +263,7 @@
             { hash: '#/admin/extracurriculars', icon: 'ph-trophy', text: 'Ekstrakurikuler', group: 'Personalia' },
             { hash: '#/personnel/data', icon: 'ph-identification-card', text: 'Data GTK & Guru', group: 'Personalia' },
             { hash: '#/personnel/leaves', icon: 'ph-calendar-check', text: 'Verifikasi Izin & Cuti', group: 'Personalia' },
-            { hash: '#/admin/attendance', icon: 'ph-clock-user', text: 'Presensi & Gaji', group: 'Kinerja GTK' },
+            { hash: '#/admin/attendance', icon: 'ph-clock-user', text: 'Rekap Presensi GTK', group: 'Kinerja GTK' },
             { hash: '#/personnel/evaluations', icon: 'ph-chart-line-up', text: 'Penilaian Kinerja', group: 'Kinerja GTK' },
             { hash: '#/personnel/disciplinary', icon: 'ph-warning-octagon', text: 'Disiplin & SP', group: 'Kinerja GTK' },
             { hash: '#/personnel/portfolio', icon: 'ph-folder-user', text: 'Portofolio & Telaah GTK', group: 'Kinerja GTK' },
@@ -294,9 +272,7 @@
             { hash: '#/personnel/complaints', icon: 'ph-chat-circle-dots', text: 'Layanan Aduan', group: 'Humas' },
             { hash: '#/personnel/documents', icon: 'ph-file-archive', text: 'Dokumen Kerjasama', group: 'Kemitraan' },
             { hash: '#/personnel/partnerships', icon: 'ph-handshake', text: 'Kemitraan & MoU', group: 'Kemitraan' },
-            { hash: '#/personnel/events', icon: 'ph-calendar-check', text: 'Agenda & Acara', group: 'Kemitraan' },
-            { hash: '#/komite/activities', icon: 'ph-users-three', text: 'Agenda Paguyuban', group: 'Kemitraan' },
-            { hash: '#/komite/finance-paguyuban', icon: 'ph-wallet', text: 'Kas Paguyuban', group: 'Kemitraan' }
+            { hash: '#/personnel/events', icon: 'ph-calendar-check', text: 'Agenda & Acara', group: 'Kemitraan' }
         ],
         'STAF_HUMAS_PERSONALIA': [
             { hash: '#/personnel', icon: 'ph-briefcase', text: 'Dasbor Personalia', group: 'Personalia' },
@@ -308,9 +284,7 @@
             { hash: '#/personnel/complaints', icon: 'ph-chat-circle-dots', text: 'Layanan Aduan', group: 'Humas' },
             { hash: '#/personnel/documents', icon: 'ph-file-archive', text: 'Dokumen Kerjasama', group: 'Kemitraan' },
             { hash: '#/personnel/partnerships', icon: 'ph-handshake', text: 'Kemitraan & MoU', group: 'Kemitraan' },
-            { hash: '#/personnel/events', icon: 'ph-calendar-check', text: 'Agenda & Acara', group: 'Kemitraan' },
-            { hash: '#/komite/activities', icon: 'ph-users-three', text: 'Agenda Paguyuban', group: 'Kemitraan' },
-            { hash: '#/komite/finance-paguyuban', icon: 'ph-wallet', text: 'Kas Paguyuban', group: 'Kemitraan' }
+            { hash: '#/personnel/events', icon: 'ph-calendar-check', text: 'Agenda & Acara', group: 'Kemitraan' }
         ],
         'WAKA_KESISWAAN': [
             { hash: '#/student-affairs', icon: 'ph-users-three', text: 'Dasbor Kesiswaan', group: 'Kesiswaan' },
@@ -348,9 +322,9 @@
             { hash: '#/curriculum/monitoring', icon: 'ph-desktop', text: 'Pantau KBM', group: 'Pembelajaran' },
             { hash: '#/curriculum/questions', icon: 'ph-file-text', text: 'Bank Soal', group: 'Pembelajaran' },
             { hash: '#/curriculum/journals', icon: 'ph-notebook', text: 'Jurnal Mengajar', group: 'Pembelajaran' },
-            { hash: '#/admin/attendance', icon: 'ph-clock', text: 'Kehadiran Guru', group: 'Pembelajaran' },
+            { hash: '#/admin/attendance', icon: 'ph-clock', text: 'Rekap Presensi GTK', group: 'Pembelajaran' },
             { hash: '#/curriculum/grades', icon: 'ph-chart-bar', text: 'Rekap Nilai', group: 'Evaluasi' },
-            { hash: '#/curriculum/leger', icon: 'ph-table', text: 'Buku Leger Rapor', group: 'Evaluasi' },
+            { hash: '#/leger', icon: 'ph-table', text: 'Buku Leger Rapor', group: 'Evaluasi' },
             { hash: '#/curriculum/evaluations', icon: 'ph-sliders-horizontal', text: 'Bobot Penilaian', group: 'Evaluasi' },
             { hash: '#/curriculum/supervision', icon: 'ph-check-circle', text: 'Supervisi Guru', group: 'Evaluasi' }
         ],
@@ -365,7 +339,7 @@
             { hash: '#/curriculum/questions', icon: 'ph-file-text', text: 'Bank Soal', group: 'Pembelajaran' },
             { hash: '#/curriculum/journals', icon: 'ph-notebook', text: 'Jurnal Mengajar', group: 'Pembelajaran' },
             { hash: '#/curriculum/grades', icon: 'ph-chart-bar', text: 'Rekap Nilai', group: 'Evaluasi' },
-            { hash: '#/curriculum/leger', icon: 'ph-table', text: 'Buku Leger Rapor', group: 'Evaluasi' }
+            { hash: '#/leger', icon: 'ph-table', text: 'Buku Leger Rapor', group: 'Evaluasi' }
         ],
         'WAKA_KEUANGAN': [
             { hash: '#/finance', icon: 'ph-wallet', text: 'Dasbor Keuangan', group: 'Keuangan' },
@@ -376,7 +350,7 @@
             { hash: '#/finance/scholarships', icon: 'ph-hand-heart', text: 'Beasiswa & Subsidi', group: 'SPP & Bantuan' },
             { hash: '#/finance/student-bills', icon: 'ph-receipt', text: 'Tagihan SPP Siswa', group: 'SPP & Bantuan' },
             { hash: '#/finance/salaries', icon: 'ph-money', text: 'Penggajian GTK', group: 'Penggajian' },
-            { hash: '#/admin/attendance', icon: 'ph-clock-user', text: 'Presensi Gaji', group: 'Penggajian' },
+            { hash: '#/admin/attendance', icon: 'ph-clock-user', text: 'Rekap Presensi GTK', group: 'Penggajian' },
             { hash: '#/finance/welfare', icon: 'ph-heart', text: 'Kesejahteraan GTK', group: 'Penggajian' },
             { hash: '#/finance/proposals', icon: 'ph-check-square-offset', text: 'Persetujuan Dana', group: 'Penggajian' },
             { hash: '#/finance/archives', icon: 'ph-archive', text: 'Bukti Transaksi', group: 'Laporan' },
@@ -392,7 +366,7 @@
             { hash: '#/finance/scholarships', icon: 'ph-hand-heart', text: 'Beasiswa & Subsidi', group: 'SPP & Bantuan' },
             { hash: '#/finance/student-bills', icon: 'ph-receipt', text: 'Tagihan SPP Siswa', group: 'SPP & Bantuan' },
             { hash: '#/finance/salaries', icon: 'ph-money', text: 'Penggajian GTK', group: 'Penggajian' },
-            { hash: '#/admin/attendance', icon: 'ph-clock-user', text: 'Presensi Gaji', group: 'Penggajian' },
+            { hash: '#/admin/attendance', icon: 'ph-clock-user', text: 'Rekap Presensi GTK', group: 'Penggajian' },
             { hash: '#/finance/welfare', icon: 'ph-heart', text: 'Kesejahteraan GTK', group: 'Penggajian' },
             { hash: '#/finance/archives', icon: 'ph-archive', text: 'Bukti Transaksi', group: 'Laporan' },
             { hash: '#/finance/reports', icon: 'ph-file-text', text: 'Laporan LPJ Kas', group: 'Laporan' },
@@ -434,26 +408,39 @@
             { hash: '#/guru/ekstra/talents', icon: 'ph-star', text: 'Pemetaan Bakat', group: 'Pembina Ekstrakurikuler' }
         ],
         'KOORD_UMMI': [
-            { hash: '#/personnel/leaves', icon: 'ph-calendar-check', text: 'Pantau Izin Ummi', group: 'Koordinator' },
-            { hash: '#/guru/ummi/koord/mapping', icon: 'ph-users-three', text: 'Plotting Rombel', group: 'Koordinator' },
-            { hash: '#/guru/ummi/koord/exams', icon: 'ph-check-circle', text: 'Antrean Munaqasyah', group: 'Koordinator' },
-            { hash: '#/guru/ummi/koord/tasmi', icon: 'ph-microphone-stage', text: 'Penguji Tasmi\'', group: 'Koordinator' }
+            { hash: '#/personnel/leaves', icon: 'ph-calendar-check', text: 'Verifikasi Izin Ummi', group: 'Koordinator Ummi' },
+            { hash: '#/guru/ummi/koord/mapping', icon: 'ph-users-three', text: 'Plotting Rombel', group: 'Koordinator Ummi' },
+            { hash: '#/guru/ummi/koord/exams', icon: 'ph-check-circle', text: 'Antrean Munaqasyah', group: 'Koordinator Ummi' },
+            { hash: '#/guru/ummi/koord/tasmi', icon: 'ph-microphone-stage', text: 'Penguji Tasmi\'', group: 'Koordinator Ummi' }
         ],
         'TIM_UMMI': [
-            { hash: '#/guru/ummi/classes', icon: 'ph-chalkboard-teacher', text: 'Rombel Ummi', group: 'Pembelajaran' },
-            { hash: '#/personnel/leaves', icon: 'ph-calendar-plus', text: 'Izin & Cuti Ummi', group: 'Administrasi' },
-            { hash: '#/guru/ummi/progress', icon: 'ph-book-open', text: 'Jurnal Jilid', group: 'Pembelajaran' },
-            { hash: '#/guru/ummi/rapor', icon: 'ph-exam', text: 'Nilai Rapor BTQ', group: 'Pembelajaran' },
-            { hash: '#/guru/ummi/tahfidz', icon: 'ph-book-bookmark', text: 'Setoran Tahfidz', group: 'Tahfidz' },
-            { hash: '#/guru/ummi/tasmi', icon: 'ph-headphones', text: 'Pengujian Tasmi\'', group: 'Tahfidz' },
-            { hash: '#/curriculum/syllabus', icon: 'ph-upload-simple', text: 'Perangkat Ummi', group: 'Administrasi' },
-            { hash: '#/guru/portfolio', icon: 'ph-folder', text: 'Portofolio Ummi', group: 'Administrasi' }
+            { hash: '#/guru/ummi/classes', icon: 'ph-chalkboard-teacher', text: 'Rombel Ummi', group: 'Pembelajaran Ummi' },
+            { hash: '#/guru/schedules', icon: 'ph-calendar', text: 'Jadwal Mengajar', group: 'Pembelajaran Ummi' },
+            { hash: '#/guru/ummi/progress', icon: 'ph-book-open', text: 'Jurnal Jilid', group: 'Pembelajaran Ummi' },
+            { hash: '#/guru/ummi/rapor', icon: 'ph-exam', text: 'Nilai Rapor BTQ', group: 'Pembelajaran Ummi' },
+            { hash: '#/guru/ummi/tahfidz', icon: 'ph-book-bookmark', text: 'Setoran Tahfidz', group: 'Pembelajaran Ummi' },
+            { hash: '#/guru/ummi/tasmi', icon: 'ph-headphones', text: 'Pengujian Tasmi\'', group: 'Pembelajaran Ummi' },
+            { hash: '#/curriculum/syllabus', icon: 'ph-upload-simple', text: 'Perangkat Ummi', group: 'Pembelajaran Ummi' },
+            { hash: '#/guru/portfolio', icon: 'ph-folder', text: 'Portofolio Ummi', group: 'Pembelajaran Ummi' }
         ],
         'TIM_B_INGGRIS': [
             { hash: '#/guru/english/classes', icon: 'ph-chalkboard-teacher', text: 'Rombel Lab', group: 'English Lab' },
             { hash: '#/guru/english/progress', icon: 'ph-translate', text: 'Jurnal Speaking', group: 'English Lab' }
         ]
     });
+    const PERSONAL_GTK_NAV = Object.freeze([
+        { hash: '#/attendance', icon: 'ph-map-pin', text: 'Presensi Mandiri' },
+        { hash: '#/personnel/leaves', icon: 'ph-calendar-plus', text: 'Izin & Cuti GTK', group: 'Layanan Pribadi GTK' },
+        { hash: '#/guru/kpi', icon: 'ph-chart-line-up', text: 'Kinerja & KPI', group: 'Layanan Pribadi GTK' },
+        { hash: '#/gtk/official-travel', icon: 'ph-airplane-takeoff', text: 'Tugas Dinas', group: 'Layanan Pribadi GTK' },
+        { hash: '#/gtk/salary-slip', icon: 'ph-receipt', text: 'Slip Gaji', group: 'Layanan Pribadi GTK' }
+    ]);
+    const PURE_EKSTRA_PERSONAL_NAV = Object.freeze([
+        { hash: '#/curriculum/syllabus', icon: 'ph-upload-simple', text: 'Perangkat Ajar', group: 'Pembina Ekstrakurikuler' },
+        { hash: '#/guru/portfolio', icon: 'ph-folder', text: 'Portofolio Ekskul', group: 'Pembina Ekstrakurikuler' },
+        { hash: '#/gtk/official-travel', icon: 'ph-airplane-takeoff', text: 'Tugas Dinas', group: 'Layanan Pribadi GTK' },
+        { hash: '#/gtk/salary-slip', icon: 'ph-receipt', text: 'Slip Honorarium', group: 'Layanan Pribadi GTK' }
+    ]);
     function getAcademicYearDateRange(academicYearStr) {
         const yearStr = String(academicYearStr || '2026/2027').trim();
         const parts = yearStr.split('/');
@@ -1121,39 +1108,28 @@
         const isGuruEkstra = isEkstra;
         const isTimUmmi = isUserUmmi(role, assignments);
         const isTimInggris = assignments.some(a => a === 'TIM_B_INGGRIS');
-        if (isPureUmmi) {
-            baseNav = [
-                { hash: '#/dashboard', icon: 'ph-squares-four', text: 'Beranda' },
-                { hash: '#/attendance', icon: 'ph-map-pin', text: 'Presensi Mandiri' },
-                { hash: '#/personnel/leaves', icon: 'ph-calendar-plus', text: 'Izin & Cuti Ummi', group: 'Tugas Dinas' },
-                { hash: '#/gtk/official-travel', icon: 'ph-airplane-takeoff', text: 'Tugas Dinas', group: 'Tugas Dinas' },
-                { hash: '#/gtk/salary-slip', icon: 'ph-receipt', text: 'Slip Gaji', group: 'Tugas Dinas' }
-            ];
+        const roleBase = [...baseNav];
+        const topUngrouped = roleBase.filter((item) => !item.group);
+        const roleGrouped = roleBase.filter((item) => item.group);
+        if (isGTK(role) && !isPure) {
+            topUngrouped.push(...PERSONAL_GTK_NAV.filter((i) => i.hash === '#/attendance'));
         }
+        baseNav = [...topUngrouped, ...roleGrouped];
         if (isGuru) {
             baseNav = [...baseNav, ...(NAV_ITEMS['GURU_UMUM'] || [])];
         }
         if (isWaliKelas) {
             baseNav = [...baseNav, ...(NAV_ITEMS['WALI_KELAS'] || [])];
         }
-        if (isGuruEkstra) {
-            const ekstraNav = (NAV_ITEMS['GURU_EKSTRA'] || []).filter((item) => !(isPure && item.hash === '#/guru/ekstra/dashboard'));
-            baseNav = [...baseNav, ...ekstraNav];
-            if (isPure) {
-                baseNav = [
-                    ...baseNav,
-                    { hash: '#/curriculum/syllabus', icon: 'ph-upload-simple', text: 'Perangkat Ajar', group: 'Administrasi Ekskul' },
-                    { hash: '#/guru/portfolio', icon: 'ph-folder', text: 'Portofolio Ekskul', group: 'Administrasi Ekskul' },
-                    { hash: '#/gtk/official-travel', icon: 'ph-airplane-takeoff', text: 'Tugas Dinas', group: 'Administrasi Ekskul' },
-                    { hash: '#/gtk/salary-slip', icon: 'ph-receipt', text: 'Slip Honorarium', group: 'Administrasi Ekskul' }
-                ];
-            }
-        }
         if (isTimUmmi) {
             baseNav = [...baseNav, ...(NAV_ITEMS['TIM_UMMI'] || [])];
         }
         if (isTimInggris) {
             baseNav = [...baseNav, ...(NAV_ITEMS['TIM_B_INGGRIS'] || [])];
+        }
+        if (isGuruEkstra) {
+            const ekstraNav = (NAV_ITEMS['GURU_EKSTRA'] || []).filter((item) => !(isPure && item.hash === '#/guru/ekstra/dashboard'));
+            baseNav = [...baseNav, ...ekstraNav];
         }
         if (role === ROLES.PERSONNEL) baseNav = [...baseNav, ...(NAV_ITEMS['WAKA_HUMAS_PERSONALIA'] || [])];
         if (role === ROLES.FINANCE) baseNav = [...baseNav, ...(NAV_ITEMS['WAKA_KEUANGAN'] || [])];
@@ -1164,12 +1140,25 @@
         const unitNav = unitAssignments.flatMap((unit) => {
             return NAV_ITEMS[unit] || [];
         });
-        const merged = [...baseNav, ...unitNav];
+        const personalGtkNav = isGTK(role)
+            ? (isPure
+                ? [...PURE_EKSTRA_PERSONAL_NAV]
+                : PERSONAL_GTK_NAV.filter((i) => i.hash !== '#/attendance' && !(role === ROLES.KEPSEK && i.hash === '#/guru/kpi')))
+            : [];
+        const merged = [...baseNav, ...unitNav, ...personalGtkNav];
         const unique = merged.filter((item, index, arr) => arr.findIndex((entry) => entry.hash === item.hash) === index);
-        unique.push({ hash: '#/profile', icon: 'ph-user-circle', text: 'Profil & Biodata', group: 'Akun & Bantuan' });
-        unique.push({ hash: '#/panduan', icon: 'ph-book-open', text: 'Panduan Aplikasi', group: 'Akun & Bantuan' });
-        unique.push({ hash: '#/help/report-issue', icon: 'ph-lifebuoy', text: 'Lapor Kendala', group: 'Akun & Bantuan' });
-        return unique;
+        const ungrouped = unique.filter((item) => !item.group);
+        const groupedBuckets = new Map();
+        unique.filter((item) => item.group).forEach((item) => {
+            if (!groupedBuckets.has(item.group)) groupedBuckets.set(item.group, []);
+            groupedBuckets.get(item.group).push(item);
+        });
+        const groupedOrdered = Array.from(groupedBuckets.values()).flat();
+        const result = [...ungrouped, ...groupedOrdered];
+        result.push({ hash: '#/profile', icon: 'ph-user-circle', text: 'Profil & Biodata', group: 'Akun & Bantuan' });
+        result.push({ hash: '#/panduan', icon: 'ph-book-open', text: 'Panduan Aplikasi', group: 'Akun & Bantuan' });
+        result.push({ hash: '#/help/report-issue', icon: 'ph-lifebuoy', text: 'Lapor Kendala', group: 'Akun & Bantuan' });
+        return result;
     }
     function getRoleBadgeClass(role) {
         switch (role) {
@@ -3081,6 +3070,8 @@
         UNIT_LABELS,
         buildTeachingLabels,
         NAV_ITEMS,
+        PERSONAL_GTK_NAV,
+        PURE_EKSTRA_PERSONAL_NAV,
         DEFAULT_SETTINGS,
         SCHEDULE_DAY_DEFS,
         APP_DEFAULTS,

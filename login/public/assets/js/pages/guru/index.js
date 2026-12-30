@@ -179,78 +179,6 @@ ${myTravels.length > 5 ? `<div class="travel-all-wrap"><a href="#/gtk/official-t
 `}
 </div>
 </section>
-<section class="card section-spacer">
-<div class="card-header guru-card-header">
-<h3 class="card-title"><i class="ph ph-lightning"></i> Aksi Cepat Guru</h3>
-</div>
-<div class="card-body">
-<div class="quick-nav-grid">
-<a href="#/attendance" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-map-pin"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Presensi Saya</div>
-<div class="quick-nav-desc">Catat presensi GPS masuk / pulang</div>
-</div>
-</a>
-<a href="#/guru/academic" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-check-square"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Nilai Akademik</div>
-<div class="quick-nav-desc">Input nilai mapel yang diampu</div>
-</div>
-</a>
-<a href="#/curriculum/syllabus" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-upload-simple"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Perangkat Ajar</div>
-<div class="quick-nav-desc">Unggah modul ajar & RPP</div>
-</div>
-</a>
-<a href="#/guru/portfolio" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-folder"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Portofolio Guru</div>
-<div class="quick-nav-desc">Dokumentasi karya & sertifikat</div>
-</div>
-</a>
-<a href="#/guru/kpi" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-chart-line-up"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Rapor Kinerja & KPI</div>
-<div class="quick-nav-desc">Evaluasi kinerja, pembinaan & rekam jejak SDM</div>
-</div>
-</a>
-<a href="#/guru/student-attendance" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-users-three"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Absensi Siswa</div>
-<div class="quick-nav-desc">Presensi harian murid kelas</div>
-</div>
-</a>
-<a href="#/guru/classes" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-chalkboard-teacher"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">E-Rapor Kelas</div>
-<div class="quick-nav-desc">Pengisian lembar capaian rapor</div>
-</div>
-</a>
-<a href="#/gtk/official-travel" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-airplane-takeoff"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Perjalanan Dinas</div>
-<div class="quick-nav-desc">Pengajuan & riwayat tugas dinas guru</div>
-</div>
-</a>
-<a href="#/gtk/salary-slip" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-receipt"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Slip Gaji Pribadi</div>
-<div class="quick-nav-desc">Rincian honorarium & kehadiran cutoff 29-28</div>
-</div>
-</a>
-</div>
-</div>
-</section>
 <div id="guru-bulletin-container" class="section-spacer"></div>
 `;
 AppConfig.renderBulletinBoard(container.querySelector('#guru-bulletin-container'), { user });
@@ -272,7 +200,7 @@ btnToggle.innerHTML = '<i class="ph ph-calendar"></i> Jadwal 1 Pekan';
 }
 },
 async renderClasses(container) {
-Router.setTitle('Kelas & E-Rapor', 'Pusat pengelolaan penilaian akademik, karakter, dan pencetakan rapor rombel.');
+Router.setTitle('E-Rapor Rombel', 'Pusat penilaian karakter, nilai rombel, dan pencetakan rapor murid.');
 const uid = Auth.currentUser.uid;
 const [classArr, students, subjects, settings] = await Promise.all([
 DB.getClassesForTeacher(uid),
@@ -302,10 +230,6 @@ actionButtons = `
 <div class="card-actions-row">
 <a href="#/guru/academic?classId=${c.id}" class="btn btn-primary btn-sm"><i class="ph ph-check-square"></i> Input Nilai Mapel</a>
 <a href="#/guru/assess/${c.id}" class="btn btn-outline btn-sm"><i class="ph ph-star"></i> Nilai Karakter (P3)</a>
-</div>
-<div class="card-actions-row">
-<a href="#/guru/additional?classId=${c.id}" class="btn btn-outline btn-sm"><i class="ph ph-note-pencil"></i> Catatan Rapor</a>
-<a href="#/guru/leger?classId=${c.id}" class="btn btn-outline btn-sm"><i class="ph ph-table"></i> Buku Leger</a>
 <button type="button" class="btn btn-outline btn-sm btn-print-modal-cls" data-print-cls="${c.id}"><i class="ph ph-printer"></i> Cetak Rapor Murid</button>
 </div>
 </div>
@@ -317,7 +241,6 @@ actionButtons = `
 <div class="card-actions-wrapper">
 <div class="card-actions-row">
 <a href="#/guru/academic?classId=${c.id}${firstSubId ? `&subjectId=${firstSubId}` : ''}" class="btn btn-primary btn-sm"><i class="ph ph-check-square"></i> Input Nilai ${AppConfig.escapeHtml(mySubjectNames[0] || 'Mapel')}</a>
-<a href="#/guru/leger?classId=${c.id}" class="btn btn-outline btn-sm"><i class="ph ph-table"></i> Leger</a>
 </div>
 </div>
 `;
@@ -3370,50 +3293,6 @@ ${heroHtml}
 <div><p class="stat-value">Aktif</p><p class="stat-label text-muted">Status Kepegawaian</p></div>
 </div>
 </section>
-<section class="card section-spacer">
-<div class="card-header">
-<h3 class="card-title"><i class="ph ph-lightning"></i> Menu Utama Tenaga Kependidikan</h3>
-</div>
-<div class="card-body">
-<div class="quick-nav-grid">
-<a href="#/attendance" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-map-pin"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Presensi Kehadiran</div>
-<div class="quick-nav-desc">Presensi GPS masuk dan pulang harian</div>
-</div>
-</a>
-<a href="#/tendik/performance" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-clipboard-text"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Laporan Kinerja Tendik</div>
-<div class="quick-nav-desc">Catatan tupoksi & capaian tugas bulanan</div>
-</div>
-</a>
-<a href="#/tendik/portfolio" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-folder"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Portofolio & Sertifikasi</div>
-<div class="quick-nav-desc">Dokumen SK, sertifikat diklat & ijazah</div>
-</div>
-</a>
-<a href="#/gtk/official-travel" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-airplane-takeoff"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Perjalanan Dinas</div>
-<div class="quick-nav-desc">Pengajuan & riwayat tugas dinas luar</div>
-</div>
-</a>
-<a href="#/gtk/salary-slip" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-receipt"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Slip Gaji Pribadi</div>
-<div class="quick-nav-desc">Rincian penerimaan gaji bulanan & cutoff 29-28</div>
-</div>
-</a>
-</div>
-</div>
-</section>
 <div id="tendik-bulletin-container" class="section-spacer"></div>
 `;
 AppConfig.renderBulletinBoard(container.querySelector('#tendik-bulletin-container'), { user });
@@ -3464,138 +3343,6 @@ ${heroHtml}
 <div><p class="stat-value">${myAtt ? (myAtt.time_in || 'Hadir') : 'Belum'}</p><p class="stat-label text-muted">Presensi Datang</p></div>
 </div>
 </section>
-<section class="card section-spacer">
-<div class="card-header">
-<h3 class="card-title"><i class="ph ph-lightning"></i> Menu Utama Pembelajaran UMMI</h3>
-</div>
-<div class="card-body">
-<div class="quick-nav-grid">
-<a href="#/attendance" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-map-pin"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Presensi Kehadiran</div>
-<div class="quick-nav-desc">Catat presensi harian guru via GPS sekolah</div>
-</div>
-</a>
-<a href="#/guru/schedules" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-calendar"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Jadwal Mengajar Ummi</div>
-<div class="quick-nav-desc">Jadwal tatap muka halaqah & beban mengajar</div>
-</div>
-</a>
-<a href="#/guru/ummi/classes" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-chalkboard-teacher"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Rombel Ummi Saya</div>
-<div class="quick-nav-desc">Daftar santri & kelompok jilid yang diampu</div>
-</div>
-</a>
-<a href="#/guru/ummi/progress" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-book-open"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Jurnal Harian Jilid</div>
-<div class="quick-nav-desc">Pencatatan halaman & capaian jilid harian</div>
-</div>
-</a>
-<a href="#/guru/ummi/rapor" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-exam"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Nilai Rapor BTQ</div>
-<div class="quick-nav-desc">Input PH, STS, SAS/SAT &amp; deskripsi rapor per rombel</div>
-</div>
-</a>
-<a href="#/guru/ummi/tahfidz" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-book-bookmark"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Setoran Tahfidz</div>
-<div class="quick-nav-desc">Simak hafalan surat juz 30 - 1 santri</div>
-</div>
-</a>
-<a href="#/guru/ummi/tasmi" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-headphones"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Ujian Tasmi'</div>
-<div class="quick-nav-desc">Pengujian kelulusan tasmi' & munaqosyah</div>
-</div>
-</a>
-<a href="#/curriculum/syllabus" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-upload-simple"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Perangkat & Modul Ummi</div>
-<div class="quick-nav-desc">Unggah perangkat & panduan metode Ummi</div>
-</div>
-</a>
-<a href="#/guru/portfolio" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-folder"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Portofolio Guru Ummi</div>
-<div class="quick-nav-desc">Dokumentasi syahadah, sertifikat & lisensi</div>
-</div>
-</a>
-<a href="#/gtk/official-travel" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-airplane-takeoff"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Perjalanan Dinas</div>
-<div class="quick-nav-desc">Pengajuan & riwayat tugas dinas guru ummi</div>
-</div>
-</a>
-<a href="#/gtk/salary-slip" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-receipt"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Slip Gaji Pribadi</div>
-<div class="quick-nav-desc">Rincian honor & tunjangan bulanan santri binaan</div>
-</div>
-</a>
-<a href="#/personnel/leaves" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-calendar-plus"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Izin &amp; Cuti Guru Ummi</div>
-<div class="quick-nav-desc">Pengajuan izin tidak masuk, sakit &amp; hak cuti resmi</div>
-</div>
-</a>
-</div>
-</div>
-</section>
-${isKoord ? `
-<section class="card section-spacer">
-<div class="card-header">
-<h3 class="card-title"><i class="ph ph-crown"></i> Menu Koordinator UMMI</h3>
-</div>
-<div class="card-body">
-<div class="quick-nav-grid">
-<a href="#/personnel/leaves" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-calendar-check"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Verifikasi Izin Ummi</div>
-<div class="quick-nav-desc">Persetujuan &amp; pengawasan izin guru Ummi</div>
-</div>
-</a>
-<a href="#/guru/ummi/koord/mapping" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-users-three"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Pemetaan Rombel & Guru</div>
-<div class="quick-nav-desc">Atur pembagian jilid dan ustadz pengampu</div>
-</div>
-</a>
-<a href="#/guru/ummi/koord/exams" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-check-circle"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Antrean Ujian Jilid</div>
-<div class="quick-nav-desc">Verifikasi kelayakan munaqosyah santri</div>
-</div>
-</a>
-<a href="#/guru/ummi/koord/tasmi" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-microphone-stage"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Plotting Guru Tasmi'</div>
-<div class="quick-nav-desc">Jadwal dan penugasan penguji tasmi'</div>
-</div>
-</a>
-</div>
-</div>
-</section>
-` : ''}
 <div id="ummi-bulletin-container" class="section-spacer"></div>
 `;
 AppConfig.renderBulletinBoard(container.querySelector('#ummi-bulletin-container'), { user });
@@ -3657,71 +3404,6 @@ ${heroHtml}
 <div class="card stat-card">
 <div class="stat-icon stat-icon--danger"><i class="ph ph-calendar-check"></i></div>
 <div><p class="stat-value">${attList.length}</p><p class="stat-label text-muted">Pertemuan Terlaksana</p></div>
-</div>
-</section>
-<section class="card section-spacer">
-<div class="card-header">
-<h3 class="card-title"><i class="ph ph-lightning"></i> Menu Utama Pembina Ekstrakurikuler</h3>
-</div>
-<div class="card-body">
-<div class="quick-nav-grid">
-<a href="#/guru/ekstra/attendance" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-users-three"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Presensi Peserta</div>
-<div class="quick-nav-desc">Catat absensi & materi latihan per pertemuan</div>
-</div>
-</a>
-<a href="#/guru/ekstra/syllabus" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-clipboard-text"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Program Latihan</div>
-<div class="quick-nav-desc">Susun target capaian materi mingguan</div>
-</div>
-</a>
-<a href="#/curriculum/syllabus" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-upload-simple"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Perangkat & Modul Ajar</div>
-<div class="quick-nav-desc">Unggah modul ajar, ATP, prota & promes</div>
-</div>
-</a>
-<a href="#/guru/portfolio" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-folder"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Portofolio Pembina</div>
-<div class="quick-nav-desc">Dokumentasi karya, sertifikat & lisensi</div>
-</div>
-</a>
-<a href="#/guru/extracurriculars" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-trophy"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Nilai E-Rapor Ekskul</div>
-<div class="quick-nav-desc">Penilaian capaian akhir semester untuk rapor</div>
-</div>
-</a>
-<a href="#/guru/ekstra/talents" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-star"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Pemetaan Bakat Siswa</div>
-<div class="quick-nav-desc">Pencatatan potensi & prestasi khusus anak binaan</div>
-</div>
-</a>
-<a href="#/gtk/official-travel" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-airplane-takeoff"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Perjalanan Dinas</div>
-<div class="quick-nav-desc">Pengajuan surat tugas & pendampingan lomba</div>
-</div>
-</a>
-<a href="#/gtk/salary-slip" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-receipt"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Slip Gaji Pribadi</div>
-<div class="quick-nav-desc">Rincian honor pembina ekskul bulanan</div>
-</div>
-</a>
-</div>
 </div>
 </section>
 <div class="card panel-callout">

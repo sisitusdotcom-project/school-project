@@ -275,43 +275,6 @@ return `
 </div>
 </section>
 </div>
-<section class="card section-spacer">
-<div class="card-header">
-<h3 class="card-title"><i class="ph ph-navigation-arrow"></i> Menu Operasional Kesiswaan</h3>
-</div>
-<div class="card-body">
-<div class="quick-nav-grid">
-<a href="#/student-affairs/ppdb" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-user-plus"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Penerimaan Siswa (SPMB &amp; Inden)</div>
-<div class="quick-nav-desc">Pendaftaran online, inden &amp; verifikasi berkas</div>
-</div>
-</a>
-<a href="#/student-affairs/achievements" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-trophy"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Prestasi &amp; Partisipan Lomba</div>
-<div class="quick-nav-desc">Juara, kontingen lomba &amp; cetak sertifikat sekolah</div>
-</div>
-</a>
-<a href="#/student-affairs/alumni" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-graduation-cap"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Penelusuran Alumni (Tracer Study)</div>
-<div class="quick-nav-desc">Studi lanjut: Pesantren, MTs/SMP, SMA, PT &amp; kontak</div>
-</div>
-</a>
-<a href="#/student-affairs/mpls" class="quick-nav-card">
-<div class="quick-nav-icon"><i class="ph ph-sparkle"></i></div>
-<div class="quick-nav-info">
-<div class="quick-nav-title">Masa Pengenalan (MPLS)</div>
-<div class="quick-nav-desc">Kegiatan orientasi murid baru &amp; transisi</div>
-</div>
-</a>
-</div>
-</div>
-</section>
 `;
 container.querySelectorAll('[data-progress]').forEach((el) => {
 el.style.width = `${el.getAttribute('data-progress')}%`;

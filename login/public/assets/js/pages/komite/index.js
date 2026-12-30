@@ -34,29 +34,6 @@ const KomitePages = {
           <div><p class="stat-value">Rp ${saldo.toLocaleString('id-ID')}</p><p class="stat-label text-muted">Saldo Kas Paguyuban</p></div>
         </div>
       </section>
-      <section class="card section-spacer">
-        <div class="card-header">
-          <h3 class="card-title"><i class="ph ph-navigation-arrow"></i> Menu Utama Komite & Paguyuban</h3>
-        </div>
-        <div class="card-body">
-          <div class="quick-nav-grid">
-            <a href="#/komite/activities" class="quick-nav-card">
-              <div class="quick-nav-icon"><i class="ph ph-users-three"></i></div>
-              <div class="quick-nav-info">
-                <div class="quick-nav-title">Laporan Kegiatan Paguyuban</div>
-                <div class="quick-nav-desc">Pencatatan agenda, notulensi, dan dokumentasi kegiatan</div>
-              </div>
-            </a>
-            <a href="#/komite/finance-paguyuban" class="quick-nav-card">
-              <div class="quick-nav-icon"><i class="ph ph-wallet"></i></div>
-              <div class="quick-nav-info">
-                <div class="quick-nav-title">Keuangan Paguyuban</div>
-                <div class="quick-nav-desc">Pencatatan kas pemasukan, pengeluaran, dan bukti transaksi</div>
-              </div>
-            </a>
-          </div>
-        </div>
-      </section>
       <section class="card">
         <div class="card-header">
           <h3 class="card-title"><i class="ph ph-handshake"></i> Sinergi Koordinasi Sekolah</h3>

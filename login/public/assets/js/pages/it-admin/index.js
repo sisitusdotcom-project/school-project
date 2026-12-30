@@ -103,43 +103,6 @@ const ITAdminPages = {
           </div>
         </div>
       </section>
-      <section class="card section-spacer">
-        <div class="card-header">
-          <h3 class="card-title"><i class="ph ph-navigation-arrow"></i> Menu Operasional IT & Infrastruktur</h3>
-        </div>
-        <div class="card-body">
-          <div class="quick-nav-grid">
-            <a href="#/admin/users" class="quick-nav-card">
-              <div class="quick-nav-icon"><i class="ph ph-users-three"></i></div>
-              <div class="quick-nav-info">
-                <div class="quick-nav-title">Kelola Pengguna</div>
-                <div class="quick-nav-desc">Akun login & hak akses</div>
-              </div>
-            </a>
-            <a href="#/it-admin/sync" class="quick-nav-card">
-              <div class="quick-nav-icon"><i class="ph ph-arrows-clockwise"></i></div>
-              <div class="quick-nav-info">
-                <div class="quick-nav-title">Sinkronisasi SSOT & Impor</div>
-                <div class="quick-nav-desc">Audit lintas node & impor batch</div>
-              </div>
-            </a>
-            <a href="#/it-admin/backup" class="quick-nav-card">
-              <div class="quick-nav-icon"><i class="ph ph-cloud-arrow-down"></i></div>
-              <div class="quick-nav-info">
-                <div class="quick-nav-title">Backup & Restore</div>
-                <div class="quick-nav-desc">Snapshot basis data berkala</div>
-              </div>
-            </a>
-            <a href="#/it-admin/logs" class="quick-nav-card">
-              <div class="quick-nav-icon"><i class="ph ph-shield-check"></i></div>
-              <div class="quick-nav-info">
-                <div class="quick-nav-title">Log Audit Sistem</div>
-                <div class="quick-nav-desc">Jejak aktivitas & forensik</div>
-              </div>
-            </a>
-          </div>
-        </div>
-      </section>
     `;
     document.getElementById('btn-export-guru-tsv').addEventListener('click', () => ITAdminPages.downloadGuruTsv());
     document.getElementById('btn-export-siswa-tsv').addEventListener('click', () => ITAdminPages.downloadSiswaTsv());
