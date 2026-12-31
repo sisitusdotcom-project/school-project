@@ -1,37 +1,10 @@
 const OrtuPages = {
 charts: {},
-async renderDashboard(container) {
-Router.setTitle('Perkembangan Anak', 'Pantau seluruh hasil belajar, karakter, dan data alumni.');
-const myStudents = await DB.getStudentsByParent(Auth.currentUser.uid);
-const studentArr = DB.toArray(myStudents);
-if (!studentArr.length) {
-container.innerHTML = `<div class="card panel-callout ortu-empty-panel"><div class="ortu-empty-icon"><i class="ph ph-users-three"></i></div><h3 class="ortu-empty-title">Akun belum terhubung</h3><p class="text-muted">Silakan hubungi wali kelas atau admin sekolah untuk menautkan akun ini ke data anak Anda.</p></div>`;
-return;
-}
-const [settings, chars, classes, subjectsData, extrasData, allUmmiClasses, allUmmiExams, allSchedules, allUsers, allAchievements, studentBillsList] = await Promise.all([
-DB.getSettings().catch(() => ({})),
-DB.getCharacters().catch(() => ({})),
-DB.getClasses().catch(() => ({})),
-DB.getSubjects().catch(() => ({})),
-DB.getExtracurriculars().catch(() => ({})),
-DB.getUmmiClasses().catch(() => ({})),
-DB.getUmmiExams().catch(() => ({})),
-DB.getSchedules().catch(() => ({})),
-DB.getAllUsers().catch(() => ({})),
-DB.getStudentAchievements().catch(() => ({})),
-DB.getStudentBillsByStudentIds ? DB.getStudentBillsByStudentIds(studentArr.map(s => s.id)).catch(() => []) : Promise.resolve([])
-]);
-const billsByStudent = {};
-(studentBillsList || []).forEach(b => {
-if (!b || !b.studentId) return;
-if (!billsByStudent[b.studentId]) billsByStudent[b.studentId] = [];
-billsByStudent[b.studentId].push(b);
-});
-const formatRp = (val) => 'Rp ' + Number(val || 0).toLocaleString('id-ID');
-const renderStudentBillsSection = (stuBills = []) => {
+renderStudentBillsSection(stuBills = []) {
 if (!stuBills.length) {
 return '<p class="text-muted">Belum ada tagihan atau Virtual Account aktif untuk ananda saat ini.</p>';
 }
+const formatRp = (val) => 'Rp ' + Number(val || 0).toLocaleString('id-ID');
 const sorted = [...stuBills].sort((a, b) => {
 const balA = AppConfig.getBillBalance ? AppConfig.getBillBalance(a) : { isPaid: false, isFree: false };
 const balB = AppConfig.getBillBalance ? AppConfig.getBillBalance(b) : { isPaid: false, isFree: false };
@@ -70,7 +43,51 @@ ${isOpen && bill.vaNumber ? `
 <p class="ortu-va-guide">Bayar via ATM, Mobile Banking, atau Teller Bank Muamalat ke nomor VA di atas (Jatuh tempo: ${AppConfig.escapeHtml(bill.dueDate || '-')}).</p>` : (bal.isPaid ? `<p class="ortu-va-guide"><i class="ph ph-check-circle text-success"></i> Lunas pada ${AppConfig.escapeHtml(bill.paymentDate || '-')}${bill.lastVaChannel ? ' via ' + AppConfig.escapeHtml(bill.lastVaChannel) : ''}.</p>` : '')}
 </div>`;
 }).join('')}</div>`;
-};
+},
+bindCopyVaButtons(container) {
+if (!container) return;
+container.querySelectorAll('.btn-copy-va').forEach(btn => {
+btn.addEventListener('click', async () => {
+const va = btn.dataset.va || '';
+if (!va) return;
+try {
+if (navigator.clipboard && navigator.clipboard.writeText) {
+await navigator.clipboard.writeText(va);
+alert(`Nomor VA ${va} berhasil disalin!`);
+return;
+}
+} catch (err) {}
+prompt('Salin Nomor Virtual Account Bank Muamalat:', va);
+});
+});
+},
+async renderDashboard(container) {
+Router.setTitle('Perkembangan Anak', 'Pantau seluruh hasil belajar, karakter, dan data alumni.');
+const myStudents = await DB.getStudentsByParent(Auth.currentUser.uid);
+const studentArr = DB.toArray(myStudents);
+if (!studentArr.length) {
+container.innerHTML = `<div class="card panel-callout ortu-empty-panel"><div class="ortu-empty-icon"><i class="ph ph-users-three"></i></div><h3 class="ortu-empty-title">Akun belum terhubung</h3><p class="text-muted">Silakan hubungi wali kelas atau admin sekolah untuk menautkan akun ini ke data anak Anda.</p></div>`;
+return;
+}
+const [settings, chars, classes, subjectsData, extrasData, allUmmiClasses, allUmmiExams, allSchedules, allUsers, allAchievements, studentBillsList] = await Promise.all([
+DB.getSettings().catch(() => ({})),
+DB.getCharacters().catch(() => ({})),
+DB.getClasses().catch(() => ({})),
+DB.getSubjects().catch(() => ({})),
+DB.getExtracurriculars().catch(() => ({})),
+DB.getUmmiClasses().catch(() => ({})),
+DB.getUmmiExams().catch(() => ({})),
+DB.getSchedules().catch(() => ({})),
+DB.getAllUsers().catch(() => ({})),
+DB.getStudentAchievements().catch(() => ({})),
+DB.getStudentBillsByStudentIds ? DB.getStudentBillsByStudentIds(studentArr.map(s => s.id)).catch(() => []) : Promise.resolve([])
+]);
+const billsByStudent = {};
+(studentBillsList || []).forEach(b => {
+if (!b || !b.studentId) return;
+if (!billsByStudent[b.studentId]) billsByStudent[b.studentId] = [];
+billsByStudent[b.studentId].push(b);
+});
 const dayNames = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const todayObj = new Date();
 const todayDayName = dayNames[todayObj.getDay()];
@@ -103,11 +120,6 @@ achList.filter(a => a && (a.studentId === student.id || (student.nis && String(a
 const isPraSd = Boolean(student.isPraSd || student.status === 'Calon Siswa' || (!student.classId && currentMonth < 6));
 const isAlumni = Boolean(student.status === 'Alumni' || student.status === 'Lulus' || student.isAlumni || student.classId === 'ALUMNI');
 const praSdStartYear = String(year || '2026/2027').split('/')[0] || '2026';
-const stuBills = billsByStudent[student.id] || [];
-const stuUnpaidBills = stuBills.filter(b => {
-const bal = AppConfig.getBillBalance ? AppConfig.getBillBalance(b) : { isPaid: false, isFree: false };
-return !bal.isPaid && !bal.isFree;
-});
 if (isPraSd) {
 html += `
 <section class="student-report" data-student-card="${student.id}">
@@ -197,7 +209,7 @@ html += `
 <span class="badge ${stuUnpaidBills.length ? 'badge-warning' : 'badge-success'}"><i class="ph ph-bank"></i> ${stuUnpaidBills.length ? stuUnpaidBills.length + ' Tagihan Aktif' : 'VA Bank Muamalat'}</span>
 </div>
 <div class="prasd-card-body">
-${stuBills.length ? renderStudentBillsSection(stuBills) : `
+${stuBills.length ? OrtuPages.renderStudentBillsSection(stuBills) : `
 <div class="prasd-bill-box">
 <div>
 <div class="prasd-bill-label">Tagihan SPMB (DPP, Seragam &amp; Atribut)</div>
@@ -615,7 +627,7 @@ ${achieveListHtml}
 <div id="tab-tagihan-${student.id}" class="tab-content hidden">
 <div class="card ortu-inner-card">
 <h3 class="card-title ortu-inner-title"><i class="ph ph-receipt"></i> Tagihan &amp; Pembayaran VA Bank Muamalat</h3>
-${renderStudentBillsSection(stuBills)}
+${OrtuPages.renderStudentBillsSection(stuBills)}
 </div>
 </div>
 <div id="tab-lain-${student.id}" class="tab-content hidden">
@@ -654,20 +666,7 @@ const tabName = e.currentTarget.dataset.tab;
 if (studentId && tabName) OrtuPages.switchTab(studentId, tabName);
 });
 });
-container.querySelectorAll('.btn-copy-va').forEach(btn => {
-btn.addEventListener('click', async () => {
-const va = btn.dataset.va || '';
-if (!va) return;
-try {
-if (navigator.clipboard && navigator.clipboard.writeText) {
-await navigator.clipboard.writeText(va);
-alert(`Nomor VA ${va} berhasil disalin!`);
-return;
-}
-} catch (err) {}
-prompt('Salin Nomor Virtual Account Bank Muamalat:', va);
-});
-});
+OrtuPages.bindCopyVaButtons(container);
 container.querySelectorAll('.btn-verify-ummi').forEach(btn => {
 btn.addEventListener('click', async (e) => {
 const targetBtn = e.currentTarget;
@@ -806,11 +805,6 @@ for (const student of studentArr) {
 const isPraSd = Boolean(student.isPraSd || student.status === 'Calon Siswa' || (!student.classId && currentMonth < 6));
 const isAlumni = Boolean(student.status === 'Alumni' || student.status === 'Lulus' || student.isAlumni || student.classId === 'ALUMNI');
 const praSdStartYear = String(year || '2026/2027').split('/')[0] || '2026';
-const stuBills = billsByStudent[student.id] || [];
-const stuUnpaidBills = stuBills.filter(b => {
-const bal = AppConfig.getBillBalance ? AppConfig.getBillBalance(b) : { isPaid: false, isFree: false };
-return !bal.isPaid && !bal.isFree;
-});
 if (isPraSd) {
 cardsHtml += `
 <div class="card section-block ortu-rapor-card">
@@ -917,5 +911,73 @@ container.innerHTML = `
 </div>
 ${cardsHtml}
 `;
+},
+async renderBillsPage(container) {
+Router.setTitle('Tagihan & VA Pembayaran', 'Pantau tagihan sekolah ananda dan salin Nomor Virtual Account Bank Muamalat.');
+const myStudents = await DB.getStudentsByParent(Auth.currentUser.uid);
+const studentArr = DB.toArray(myStudents);
+if (!studentArr.length) {
+container.innerHTML = `<div class="card panel-callout ortu-empty-panel"><div class="ortu-empty-icon"><i class="ph ph-users-three"></i></div><h3 class="ortu-empty-title">Akun belum terhubung</h3><p class="text-muted">Silakan hubungi wali kelas atau admin sekolah untuk menautkan akun ini ke data anak Anda.</p></div>`;
+return;
+}
+const [classes, studentBillsList] = await Promise.all([
+DB.getClasses().catch(() => ({})),
+DB.getStudentBillsByStudentIds ? DB.getStudentBillsByStudentIds(studentArr.map(s => s.id)).catch(() => []) : Promise.resolve([])
+]);
+const billsByStudent = {};
+let totalOpenCount = 0;
+let totalRemaining = 0;
+let totalPaid = 0;
+(studentBillsList || []).forEach(b => {
+if (!b || !b.studentId) return;
+if (!billsByStudent[b.studentId]) billsByStudent[b.studentId] = [];
+billsByStudent[b.studentId].push(b);
+const bal = AppConfig.getBillBalance ? AppConfig.getBillBalance(b) : { total: Number(b.amount || 0), paid: 0, remaining: Number(b.amount || 0), isPaid: false, isFree: false };
+if (!bal.isFree) {
+totalPaid += bal.paid;
+if (!bal.isPaid && bal.remaining > 0) {
+totalRemaining += bal.remaining;
+totalOpenCount++;
+}
+}
+});
+const formatRp = (val) => 'Rp ' + Number(val || 0).toLocaleString('id-ID');
+const sectionsHtml = studentArr.map((student) => {
+const cls = classes[student.classId] || {};
+const stuBills = billsByStudent[student.id] || [];
+const metaText = student.isPraSd || student.status === 'Calon Siswa'
+? `Calon Siswa (Pra SD) · NIS: ${AppConfig.escapeHtml(student.nis || '-')}`
+: `${AppConfig.escapeHtml(cls.name || '-')} · NIS: ${AppConfig.escapeHtml(student.nis || '-')}`;
+return `<section class="card section-block">
+<div class="card-header">
+<div>
+<h3 class="card-title"><i class="ph ph-receipt"></i> ${AppConfig.escapeHtml(student.name)}</h3>
+<p class="text-muted small">${metaText}</p>
+</div>
+<span class="badge ${stuBills.length ? 'badge-primary' : 'badge-neutral'}">${stuBills.length} Tagihan</span>
+</div>
+<div class="card-body">
+${OrtuPages.renderStudentBillsSection(stuBills)}
+</div>
+</section>`;
+}).join('');
+container.innerHTML = `
+<div class="fin-summary-grid section-spacer">
+<div class="card stat-card warning">
+<div class="stat-icon stat-icon--warning"><i class="ph ph-receipt"></i></div>
+<div><p class="stat-value">${totalOpenCount}</p><p class="stat-label text-muted">Tagihan Belum Lunas</p></div>
+</div>
+<div class="card stat-card danger">
+<div class="stat-icon stat-icon--danger"><i class="ph ph-wallet"></i></div>
+<div><p class="stat-value">${formatRp(totalRemaining)}</p><p class="stat-label text-muted">Total Sisa Tagihan</p></div>
+</div>
+<div class="card stat-card success">
+<div class="stat-icon stat-icon--success"><i class="ph ph-check-circle"></i></div>
+<div><p class="stat-value">${formatRp(totalPaid)}</p><p class="stat-label text-muted">Sudah Dibayarkan</p></div>
+</div>
+</div>
+${sectionsHtml}
+`;
+OrtuPages.bindCopyVaButtons(container);
 }
 };

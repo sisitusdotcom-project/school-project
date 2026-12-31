@@ -451,7 +451,13 @@ const App = {
           '#/ortu/dashboard': typeof OrtuPages !== 'undefined' ? OrtuPages.renderDashboard : null,
           '#/parent/report-card': typeof OrtuPages !== 'undefined' ? OrtuPages.renderReportCard : null,
           '#/finance': typeof FinancePages !== 'undefined' ? FinancePages.renderDashboard : null,
-          '#/finance/student-bills': typeof FinancePages !== 'undefined' && FinancePages.renderStudentBills ? FinancePages.renderStudentBills : null,
+          '#/finance/student-bills': (c, p) => {
+            const role = Auth.currentRole || Auth.userData?.role;
+            if (role === AppConfig.ROLES.ORTU && typeof OrtuPages !== 'undefined' && OrtuPages.renderBillsPage) {
+              return OrtuPages.renderBillsPage(c, p);
+            }
+            return typeof FinancePages !== 'undefined' && FinancePages.renderStudentBills ? FinancePages.renderStudentBills(c, p) : null;
+          },
           '#/finance/salaries': typeof FinancePayrollModule !== 'undefined' ? (c) => FinancePayrollModule.render(c) : null,
           '#/curriculum': typeof CurriculumPages !== 'undefined' ? CurriculumPages.renderDashboard : null,
           '#/curriculum/cocurricular': typeof CurriculumPages !== 'undefined' ? CurriculumPages.renderCocurricular : null,

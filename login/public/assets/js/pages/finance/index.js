@@ -1067,8 +1067,11 @@ const FinancePages = {
     paint();
   },
   async renderStudentBills(container) {
+    const role = Auth.currentRole || Auth.userData?.role || AppConfig.ROLES.ADMIN;
+    if (role === AppConfig.ROLES.ORTU && typeof OrtuPages !== 'undefined' && OrtuPages.renderBillsPage) {
+      return OrtuPages.renderBillsPage(container);
+    }
     Router.setTitle('Tagihan Siswa & VA Bank Muamalat', 'Buat tagihan massal ala SIDIGS, kelola angsuran, dan pantau pembayaran H2H Bank Muamalat.');
-    const role = Auth.currentRole || AppConfig.ROLES.ADMIN;
     const assigns = Auth.currentAssignments || (Auth.userData && Auth.userData.assignments) || [];
     const canManage = role === AppConfig.ROLES.ADMIN || role === AppConfig.ROLES.FINANCE || assigns.includes('WAKA_KEUANGAN') || assigns.includes('STAF_KEUANGAN');
     const user = Auth.userData || Auth.currentUser || {};
