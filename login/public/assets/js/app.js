@@ -494,7 +494,12 @@ const App = {
   },
   openModal(id) {
     const modal = document.getElementById(id);
-    if (modal) modal.classList.add('active');
+    if (modal) {
+      if (typeof AppConfig !== 'undefined' && AppConfig.enhanceSearchableSelects) {
+        AppConfig.enhanceSearchableSelects(modal, { reset: true });
+      }
+      modal.classList.add('active');
+    }
   },
   closeModal(id) {
     const modal = document.getElementById(id);

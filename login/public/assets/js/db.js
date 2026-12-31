@@ -3204,6 +3204,7 @@ const DB = {
       studentNis: data.studentNis || '',
       category: data.category || catMeta.shortLabel,
       categoryCode: catMeta.code,
+      paymentItemId: data.paymentItemId || '',
       ledgerCategory: data.ledgerCategory || catMeta.ledgerCategory || catMeta.shortLabel,
       paymentType,
       vaNumber,
@@ -3261,6 +3262,7 @@ const DB = {
         studentNis: data.studentNis || '',
         category: data.category || catMeta.shortLabel,
         categoryCode: catMeta.code,
+        paymentItemId: data.paymentItemId || '',
         ledgerCategory: data.ledgerCategory || catMeta.ledgerCategory || catMeta.shortLabel,
         paymentType,
         vaNumber,
@@ -3346,6 +3348,7 @@ const DB = {
       refNo: opts.refNo || `${catLabel.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4) || 'TAG'}-${String(Date.now()).slice(-6)}`,
       sourceBillId: id,
       vaNumber: bill.vaNumber || '',
+      proofUrl: opts.proofUrl || '',
       createdAt: firebase.database.ServerValue.TIMESTAMP
     };
     const updates = {
@@ -3353,6 +3356,7 @@ const DB = {
       [`finance/student_bills/${id}/remainingAmount`]: newRemaining,
       [`finance/student_bills/${id}/status`]: newStatus,
       [`finance/student_bills/${id}/paymentDate`]: payDate,
+      [`finance/student_bills/${id}/receipt`]: opts.proofUrl || bill.receipt || '',
       [`finance/student_bills/${id}/ledgerEntryId`]: bill.ledgerEntryId || ledgerKey,
       [`finance/student_bills/${id}/installments/${ledgerKey}`]: {
         amount: payAmount,
@@ -3360,12 +3364,214 @@ const DB = {
         method,
         refNo: ledgerEntry.refNo,
         ledgerEntryId: ledgerKey,
+        recordedBy: opts.recordedBy || '',
+        recordedById: opts.recordedById || '',
+        recordedByNbm: opts.recordedByNbm || '',
+        note: opts.note || '',
+        proofUrl: opts.proofUrl || '',
         createdAt: Date.now()
       },
       [`finance/ledger/${ledgerKey}`]: ledgerEntry
     };
     await db.ref().update(updates);
     return ledgerKey;
+  },
+  async getPaymentItems() {
+    return this._readCollection('finance/payment_items', {});
+  },
+  async ensureDefaultPaymentItems() {
+    const existing = await this.getPaymentItems();
+    if (existing && Object.keys(existing).length > 0) return existing;
+    if (!isDBReady()) return {};
+    const defaults = Array.isArray(AppConfig.BILLING_CATEGORIES) ? AppConfig.BILLING_CATEGORIES : [];
+    const defaultAmounts = { '00': 2500000, '01': 1250000, '02': 500000, '03': 650000, '04': 150000, '05': 350000, '06': 300000, '07': 3000000 };
+    const updates = {};
+    defaults.forEach((cat, idx) => {
+      const itemId = `POS_${cat.code}`;
+      updates[`finance/payment_items/${itemId}`] = {
+        id: itemId,
+        code: cat.code,
+        name: cat.shortLabel || cat.label,
+        label: cat.label || cat.shortLabel,
+        ledgerCategory: cat.ledgerCategory || cat.shortLabel || 'SPP',
+        defaultAmount: Number(defaultAmounts[cat.code] || 0),
+        paymentType: cat.defaultPaymentType === 'partial' ? 'partial' : 'full',
+        minPayment: cat.defaultPaymentType === 'partial' ? 100000 : 0,
+        description: cat.description || '',
+        active: true,
+        order: idx + 1,
+        updatedAt: firebase.database.ServerValue.TIMESTAMP
+      };
+    });
+    await db.ref().update(updates);
+    return this.getPaymentItems();
+  },
+  async savePaymentItem(data, id = null) {
+    if (!isDBReady()) return null;
+    const catMeta = AppConfig.getBillingCategoryMeta ? AppConfig.getBillingCategoryMeta(data.code || data.name || '02') : { code: '02', ledgerCategory: 'SPP' };
+    const cleanCode = String(data.code || catMeta.code || '99').replace(/\D/g, '').padStart(2, '0').slice(-2);
+    const ref = id ? db.ref(`finance/payment_items/${id}`) : db.ref('finance/payment_items').push();
+    const itemId = ref.key;
+    const payType = data.paymentType === 'partial' ? 'partial' : 'full';
+    const item = {
+      id: itemId,
+      code: cleanCode,
+      name: String(data.name || '').trim() || 'Pos Pembayaran',
+      label: String(data.label || data.name || '').trim() || 'Pos Pembayaran',
+      ledgerCategory: String(data.ledgerCategory || data.name || catMeta.ledgerCategory || 'SPP').trim(),
+      defaultAmount: Math.max(0, Math.round(Number(data.defaultAmount || 0))),
+      paymentType: payType,
+      minPayment: payType === 'partial' ? Math.max(0, Math.round(Number(data.minPayment || 0))) : 0,
+      description: String(data.description || '').trim(),
+      active: data.active !== false,
+      order: Math.max(1, Number(data.order || 99)),
+      updatedAt: firebase.database.ServerValue.TIMESTAMP
+    };
+    await ref.set(item);
+    return itemId;
+  },
+  async deletePaymentItem(id) {
+    if (!isDBReady() || !id) return;
+    await db.ref(`finance/payment_items/${id}`).remove();
+  },
+  async getQrisConfig() {
+    const raw = await this._read('finance/qris_config', {});
+    const fallbackStatic = typeof QrisEngine !== 'undefined' && QrisEngine.DEFAULT_STATIC_QRIS ? QrisEngine.DEFAULT_STATIC_QRIS : '';
+    const staticQris = String((raw && raw.staticQris) || fallbackStatic).trim();
+    return {
+      staticQris,
+      merchantName: String((raw && raw.merchantName) || 'SD MUHAMMADIYAH 1 SEDATI').trim(),
+      merchantCity: String((raw && raw.merchantCity) || 'KAB. SIDOARJO').trim(),
+      bankLabel: String((raw && raw.bankLabel) || 'Bank Muamalat').trim(),
+      enabled: !raw || raw.enabled !== false,
+      note: String((raw && raw.note) || 'Scan QRIS menggunakan m-Banking atau E-Wallet (GoPay, OVO, DANA, ShopeePay, LinkAja, Muamalat DIN).').trim(),
+      updatedAt: raw && raw.updatedAt ? raw.updatedAt : null
+    };
+  },
+  async saveQrisConfig(data = {}) {
+    if (!isDBReady()) return null;
+    const cleanStatic = String(data.staticQris || '').trim().replace(/\s+/g, '');
+    const payload = {
+      staticQris: cleanStatic,
+      merchantName: String(data.merchantName || 'SD MUHAMMADIYAH 1 SEDATI').trim(),
+      merchantCity: String(data.merchantCity || 'KAB. SIDOARJO').trim(),
+      bankLabel: String(data.bankLabel || 'Bank Muamalat').trim(),
+      enabled: data.enabled !== false,
+      note: String(data.note || '').trim(),
+      updatedBy: data.updatedBy || '',
+      updatedAt: firebase.database.ServerValue.TIMESTAMP
+    };
+    await db.ref('finance/qris_config').set(payload);
+    return payload;
+  },
+  async getQrisClaims() {
+    return this._readCollection('finance/qris_claims', {});
+  },
+  async getQrisClaimsByStudentIds(studentIds = []) {
+    if (!isDBReady() || !Array.isArray(studentIds) || !studentIds.length) return {};
+    const merged = {};
+    const uniqueIds = [...new Set(studentIds.map((id) => String(id || '').trim()).filter(Boolean))];
+    await Promise.all(uniqueIds.map(async (sid) => {
+      try {
+        const snap = await db.ref('finance/qris_claims').orderByChild('studentId').equalTo(sid).once('value');
+        const val = snap.val();
+        if (val && typeof val === 'object') Object.assign(merged, val);
+      } catch (e) {
+        console.warn('getQrisClaimsByStudentIds fallback:', e?.message || e);
+      }
+    }));
+    return merged;
+  },
+  async submitQrisClaim(data = {}) {
+    if (!isDBReady() || !data.billId || !data.studentId) return null;
+    const todayStr = typeof AppConfig !== 'undefined' && AppConfig.getLocalDateStr ? AppConfig.getLocalDateStr() : new Date().toISOString().slice(0, 10);
+    const billIdStr = String(data.billId);
+    const existingSnap = await db.ref('finance/qris_claims').orderByChild('billId').equalTo(billIdStr).once('value').catch(() => null);
+    const existingMap = (existingSnap && existingSnap.val()) || {};
+    const nonApproved = Object.entries(existingMap)
+      .filter(([, c]) => c && c.status !== 'Disetujui')
+      .sort((a, b) => Number(b[1].createdAt || 0) - Number(a[1].createdAt || 0));
+    const claimId = nonApproved.length ? nonApproved[0][0] : db.ref('finance/qris_claims').push().key;
+    const prevClaim = nonApproved.length ? nonApproved[0][1] : null;
+    const authUser = typeof firebase !== 'undefined' && firebase.auth ? firebase.auth().currentUser : null;
+    const cleanProof = String(data.proofUrl || '').trim();
+    const payload = {
+      id: claimId,
+      billId: billIdStr,
+      studentId: String(data.studentId),
+      studentName: String(data.studentName || ''),
+      studentNis: String(data.studentNis || ''),
+      className: String(data.className || ''),
+      category: String(data.category || ''),
+      month: String(data.month || ''),
+      academicYear: String(data.academicYear || ''),
+      amount: Math.max(0, Math.round(Number(data.amount || 0))),
+      paymentDate: String(data.paymentDate || todayStr),
+      payerName: String(data.payerName || '').trim(),
+      proofUrl: cleanProof || (prevClaim && prevClaim.proofUrl) || '',
+      note: String(data.note || '').trim(),
+      method: 'QRIS',
+      status: 'Menunggu Verifikasi',
+      submittedBy: (authUser && authUser.uid) || String(data.submittedBy || ''),
+      rejectReason: null,
+      reviewedBy: null,
+      reviewedAt: null,
+      createdAt: firebase.database.ServerValue.TIMESTAMP
+    };
+    const updates = { [`finance/qris_claims/${claimId}`]: payload };
+    nonApproved.slice(1).forEach(([dupId]) => {
+      updates[`finance/qris_claims/${dupId}`] = null;
+    });
+    await db.ref().update(updates);
+    return claimId;
+  },
+  async approveQrisClaim(claimId, opts = {}) {
+    if (!isDBReady() || !claimId) return null;
+    const snap = await db.ref(`finance/qris_claims/${claimId}`).once('value');
+    const claim = snap.val();
+    if (!claim) throw new Error('Data konfirmasi QRIS tidak ditemukan.');
+    if (claim.status === 'Disetujui') return claim.ledgerEntryId || null;
+    const method = opts.method || claim.method || 'QRIS';
+    const ledgerKey = await this.markStudentBillPaid(claim.billId, {
+      amount: Number(claim.amount || 0),
+      paymentDate: claim.paymentDate || (AppConfig.getLocalDateStr ? AppConfig.getLocalDateStr() : new Date().toISOString().slice(0, 10)),
+      method,
+      studentName: claim.studentName || '',
+      refNo: opts.refNo || `QRIS-${String(claimId).replace(/[^a-zA-Z0-9]/g, '').slice(-6).toUpperCase()}`,
+      recordedBy: opts.reviewerName || '',
+      recordedById: opts.reviewerId || '',
+      recordedByNbm: opts.reviewerNbm || '',
+      proofUrl: claim.proofUrl || '',
+      note: claim.note || 'Pembayaran QRIS'
+    });
+    const updates = {
+      [`finance/qris_claims/${claimId}/status`]: 'Disetujui',
+      [`finance/qris_claims/${claimId}/reviewedBy`]: opts.reviewerName || '',
+      [`finance/qris_claims/${claimId}/reviewedById`]: opts.reviewerId || '',
+      [`finance/qris_claims/${claimId}/reviewedByNbm`]: opts.reviewerNbm || '',
+      [`finance/qris_claims/${claimId}/reviewedAt`]: firebase.database.ServerValue.TIMESTAMP,
+      [`finance/qris_claims/${claimId}/ledgerEntryId`]: ledgerKey || ''
+    };
+    if (claim.billId) {
+      const siblingSnap = await db.ref('finance/qris_claims').orderByChild('billId').equalTo(String(claim.billId)).once('value').catch(() => null);
+      const siblings = (siblingSnap && siblingSnap.val()) || {};
+      Object.entries(siblings).forEach(([sid, sc]) => {
+        if (sid !== claimId && sc && sc.status !== 'Disetujui') {
+          updates[`finance/qris_claims/${sid}`] = null;
+        }
+      });
+    }
+    await db.ref().update(updates);
+    return ledgerKey;
+  },
+  async rejectQrisClaim(claimId, opts = {}) {
+    if (!isDBReady() || !claimId) return;
+    await db.ref(`finance/qris_claims/${claimId}`).update({
+      status: 'Ditolak',
+      rejectReason: String(opts.reason || 'Bukti transfer QRIS tidak valid / dana belum masuk mutasi.').trim(),
+      reviewedBy: opts.reviewerName || 'Bendahara',
+      reviewedAt: firebase.database.ServerValue.TIMESTAMP
+    });
   },
   async getRKAS() {
     return this._readCollection('finance/rkas', {});

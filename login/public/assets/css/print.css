@@ -520,3 +520,50 @@ body.certificate-mode{page:certLandscape;}
 @media print{
 .cover-frame{min-height:296mm;padding:16mm 14mm;}
 }
+.invoice-page{background:#FFFFFF;font-family:'Arial',sans-serif;color:#0f172a;}
+.invoice-page .official-kop{display:flex;align-items:center;justify-content:space-between;gap:14px;padding-bottom:8px;}
+.invoice-page .official-kop-logo{width:58px;height:58px;object-fit:contain;flex-shrink:0;}
+.invoice-page .official-kop-text{flex:1;min-width:0;text-align:center;}
+.invoice-page .official-kop-org{font-family:'Arial',sans-serif;font-size:9pt;font-weight:700;color:#1e293b;text-transform:uppercase;letter-spacing:0.3px;line-height:1.25;margin:0;}
+.invoice-page .official-kop-pcm{font-family:'Arial',sans-serif;font-size:9.5pt;font-weight:700;color:#0f172a;text-transform:uppercase;letter-spacing:0.3px;line-height:1.25;margin:1px 0;}
+.invoice-page .official-kop-name{font-family:'Arial',sans-serif;font-size:14pt;font-weight:800;color:#0f172a;text-transform:uppercase;letter-spacing:0.5px;line-height:1.2;margin:2px 0;}
+.invoice-page .official-kop-identity{font-family:'Arial',sans-serif;font-size:8pt;font-weight:600;color:#334155;line-height:1.3;margin:1px 0;}
+.invoice-page .official-kop-contact{font-family:'Arial',sans-serif;font-size:8pt;font-weight:400;color:#475569;line-height:1.3;margin:1px 0 0;}
+.invoice-page .official-kop-divider{height:0;background:none;border-top:2px solid #0f172a;border-bottom:1px solid #0f172a;padding-top:2px;margin:4px 0 14px;}
+.inv-header-row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 14px;flex-wrap:wrap;}
+.inv-doc-title{margin:0;font-size:12.5pt;font-weight:800;letter-spacing:0.4px;color:#0f172a;}
+.inv-doc-sub{margin:3px 0 0;font-size:9pt;color:#334155;}
+.inv-stamp{padding:5px 14px;border:2px solid #059669;border-radius:4px;font-size:10.5pt;font-weight:800;letter-spacing:0.8px;text-transform:uppercase;}
+.inv-stamp-paid{color:#059669;border-color:#059669;background:#ECFDF5;}
+.inv-stamp-partial{color:#B45309;border-color:#D97706;background:#FEF3C7;}
+.inv-stamp-unpaid{color:#B91C1C;border-color:#DC2626;background:#FEE2E2;}
+.inv-meta-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;}
+.inv-meta-box{border:1px solid #64748b;border-radius:4px;padding:8px 10px;background:#f8fafc;}
+.inv-meta-heading{margin:0 0 5px;font-size:9pt;font-weight:700;text-transform:uppercase;color:#0f172a;border-bottom:1px solid #cbd5e1;padding-bottom:3px;}
+.inv-meta-table{width:100%;border-collapse:collapse;margin:0;}
+.inv-meta-table td{border:none;padding:2px 3px;font-size:9pt;text-align:left;vertical-align:top;}
+.inv-meta-table td:first-child{width:38%;color:#475569;}
+.inv-section-title{margin:12px 0 6px;font-size:9.5pt;font-weight:700;color:#0f172a;}
+.inv-table{width:100%;border-collapse:collapse;margin-bottom:10px;}
+.inv-table th,.inv-table td{border:1px solid #475569;padding:6px 8px;font-size:9pt;vertical-align:top;}
+.inv-table th{background:#e2e8f0 !important;font-weight:700;color:#0f172a;text-align:left;}
+.inv-table th.text-center{text-align:center;}
+.inv-table th.text-right,.inv-table td.text-right,.inv-totals-table td.text-right{text-align:right;}
+.inv-col-no{width:36px;}
+.inv-muted{color:#475569;}
+.inv-totals-wrap{display:grid;grid-template-columns:1.25fr 1fr;gap:14px;margin-top:12px;align-items:start;page-break-inside:avoid;}
+.inv-note-panel{border:1px dashed #64748b;border-radius:4px;padding:8px 10px;font-size:8.5pt;color:#334155;line-height:1.45;}
+.inv-note-panel p{margin:4px 0 0;}
+.inv-totals-table{width:100%;border-collapse:collapse;margin:0;}
+.inv-totals-table td{border:1px solid #475569;padding:6px 8px;font-size:9pt;}
+.inv-total-rem td{background:#f1f5f9 !important;font-size:10pt;color:#0f172a;}
+.inv-sig-row{display:flex;justify-content:space-between;align-items:flex-end;margin-top:24px;gap:16px;page-break-inside:avoid;}
+.inv-sig-col{font-size:9pt;line-height:1.45;}
+.inv-sig-note{color:#475569;font-size:8.5pt;margin:0;}
+.inv-sig-right{min-width:210px;text-align:center;}
+.inv-sig-right p{margin:2px 0;}
+.inv-sig-right u{text-decoration:none;border-bottom:1px solid #0f172a;padding-bottom:1px;}
+.inv-sig-nbm{margin:2px 0 0;font-size:8.5pt;color:#334155;}
+.inv-sig-space{height:56px;}
+@media(max-width:768px){.inv-meta-grid,.inv-totals-wrap{grid-template-columns:1fr;}}
+@media print{.invoice-page{padding:0;margin:0;}.inv-meta-grid{grid-template-columns:1fr 1fr;}.inv-totals-wrap{grid-template-columns:1.25fr 1fr;}}

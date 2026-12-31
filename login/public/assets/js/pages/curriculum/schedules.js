@@ -446,6 +446,7 @@ const ScheduleManager = {
     `;
     const sel = controls.querySelector('#sched-teacher-select');
     if (sel) {
+      if (AppConfig.attachSearchableSelect) AppConfig.attachSearchableSelect(sel, { placeholder: 'Ketik nama guru...' });
       sel.addEventListener('change', () => {
         this.selectedTeacherId = sel.value;
         const view = document.getElementById('sched-content-view');

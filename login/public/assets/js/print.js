@@ -16,6 +16,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (container) {
       container.innerHTML = '<p class="print-loading-message">Menyiapkan seluruh lembar rapor rombel...</p>';
     }
+  } else if (type === 'invoice') {
+    document.title = 'Invoice Pembayaran | SD Muhammadiyah 1 Sedati';
+    if (container) {
+      container.innerHTML = '<p class="print-loading-message">Menyiapkan invoice...</p>';
+    }
   }
   if (type === 'batch') {
     if (!classId) {
@@ -35,6 +40,8 @@ document.addEventListener('DOMContentLoaded', () => {
             await generateCertificate(id, container);
           } else if (type === 'batch') {
             await generateBatchReport(classId, container);
+          } else if (type === 'invoice') {
+            await generateInvoice(id, container, user);
           } else {
             await generateReport(id, container);
           }
@@ -799,5 +806,177 @@ async function generateCertificate(achieveId, container) {
   } catch (err) {
     console.error(err);
     container.innerHTML = `<p class="print-error-text">Terjadi kesalahan: ${AppConfig.escapeHtml(err.message)}</p>`;
+  }
+}
+async function generateInvoice(billId, container, authUser) {
+  try {
+    const billSnap = await firebase.database().ref(`finance/student_bills/${billId}`).once('value');
+    const bill = billSnap.val();
+    if (!bill) {
+      container.innerHTML = '<p class="print-error-text">Data tagihan atau invoice tidak ditemukan.</p>';
+      return;
+    }
+    const [student, classesObj, settings, usersObj, dirObj, userSnap] = await Promise.all([
+      bill.studentId ? DB.getStudent(bill.studentId).catch(() => null) : Promise.resolve(null),
+      DB.getClasses().catch(() => ({})),
+      DB.getSettings().catch(() => ({})),
+      DB.getAllUsers ? DB.getAllUsers().catch(() => ({})) : Promise.resolve({}),
+      DB.getEmployeeDirectory ? DB.getEmployeeDirectory().catch(() => ({})) : Promise.resolve({}),
+      authUser?.uid ? firebase.database().ref(`users/${authUser.uid}`).once('value').then(s => s.val()).catch(() => null) : Promise.resolve(null)
+    ]);
+    if (userSnap && userSnap.role === 'ortu' && student) {
+      const parentOk = student.parentId === authUser.uid || (userSnap.linkedStudents && userSnap.linkedStudents[bill.studentId]);
+      if (!parentOk) {
+        container.innerHTML = '<p class="print-error-text">Anda tidak memiliki akses untuk mencetak invoice siswa ini.</p>';
+        return;
+      }
+    }
+    const esc = _escPrint;
+    const formatRp = (val) => 'Rp ' + Number(val || 0).toLocaleString('id-ID');
+    const bal = AppConfig.getBillBalance ? AppConfig.getBillBalance(bill) : { total: Number(bill.amount || 0), paid: Number(bill.paidAmount || 0), remaining: Math.max(0, Number(bill.amount || 0) - Number(bill.paidAmount || 0)), isPaid: bill.status === 'Lunas', isFree: bill.status === 'Bebas Beasiswa', statusLabel: bill.status || 'Belum Lunas' };
+    const cls = student && student.classId && classesObj[student.classId] ? classesObj[student.classId] : null;
+    const clsLabel = cls ? cls.name : (student && (student.isPraSd || student.status === 'Calon Siswa') ? 'Calon Siswa / SPMB' : '-');
+    const stuName = (student && student.name) || bill.studentIdName || bill.studentId || '-';
+    const stuNis = (student && (AppConfig.getStudentNis ? AppConfig.getStudentNis(student) : student.nis)) || bill.studentNis || '-';
+    const invNo = `INV/${String(bill.categoryCode || '02').padStart(2, '0')}/${String(billId).replace(/[^a-zA-Z0-9]/g, '').slice(-6).toUpperCase()}`;
+    const periodStr = [bill.month, bill.academicYear].filter(Boolean).join(' ') || '-';
+    const vaPretty = bill.vaNumber && AppConfig.formatMuamalatVaDisplay ? AppConfig.formatMuamalatVaDisplay(bill.vaNumber) : (bill.vaNumber || '-');
+    const stampClass = bal.isPaid || bal.isFree ? 'inv-stamp-paid' : (bal.paid > 0 ? 'inv-stamp-partial' : 'inv-stamp-unpaid');
+    const stampText = bal.isFree ? 'BEBAS BIAYA' : (bal.isPaid ? 'LUNAS' : (bal.paid > 0 ? 'DICICIL / ANGSURAN' : 'BELUM LUNAS'));
+    const kopHtml = AppConfig.getOfficialKopHtml ? AppConfig.getOfficialKopHtml({ showDivider: true }) : '';
+    let installments = [];
+    if (bill.installments && typeof bill.installments === 'object') {
+      installments = Object.values(bill.installments).sort((a, b) => Number(a.createdAt || 0) - Number(b.createdAt || 0));
+    }
+    const lastInst = installments.length ? installments[installments.length - 1] : null;
+    const treasurer = (AppConfig.getFinanceTreasurerProfile)
+      ? AppConfig.getFinanceTreasurerProfile(usersObj, dirObj, settings, {
+        userId: lastInst ? (lastInst.recordedById || '') : '',
+        name: lastInst ? (lastInst.recordedBy || '') : '',
+        nbm: lastInst ? (lastInst.recordedByNbm || '') : ''
+      })
+      : { name: (lastInst && lastInst.recordedBy) || 'Bendahara', nbm: '-', label: 'NBM', roleTitle: 'Bendahara' };
+    if (!installments.length && bal.paid > 0) {
+      installments = [{
+        amount: bal.paid,
+        paymentDate: bill.paymentDate || '-',
+        method: bill.lastVaChannel || 'Pembayaran Tagihan',
+        refNo: bill.ledgerEntryId ? String(bill.ledgerEntryId).slice(-6).toUpperCase() : '-',
+        recordedBy: treasurer.name,
+        note: ''
+      }];
+    }
+    const instRows = installments.length ? installments.map((inst, idx) => `
+      <tr>
+        <td class="text-center">${idx + 1}</td>
+        <td>${esc(inst.paymentDate || '-')}</td>
+        <td><strong>${esc(inst.method || 'Tunai')}</strong>${inst.note ? `<br><small class="inv-muted">${esc(inst.note)}</small>` : ''}</td>
+        <td>${esc(inst.refNo || '-')}</td>
+        <td>${esc(inst.recordedBy || treasurer.name)}</td>
+        <td class="text-right"><strong>${formatRp(inst.amount)}</strong></td>
+      </tr>`).join('') : `
+      <tr>
+        <td colspan="6" class="text-center inv-muted">Belum ada catatan transaksi pembayaran masuk.</td>
+      </tr>`;
+    const dateLong = AppConfig.formatDateLongId ? AppConfig.formatDateLongId(bill.paymentDate || new Date()) : (bill.paymentDate || new Date().toLocaleDateString('id-ID'));
+    const schoolName = (settings && settings.schoolName) || (AppConfig.SCHOOL_PROFILE && AppConfig.SCHOOL_PROFILE.name) || 'SD Muhammadiyah 1 Sedati';
+    document.title = `Invoice ${invNo} - ${stuName}`;
+    container.innerHTML = `
+      <div class="print-actions no-print">
+        <button type="button" id="btn-inv-close" class="btn-action btn-close">Tutup</button>
+        <button type="button" id="btn-inv-print" class="btn-action btn-print">Simpan</button>
+      </div>
+      <div class="page invoice-page">
+        ${kopHtml}
+        <div class="inv-header-row">
+          <div>
+            <h2 class="inv-doc-title">INVOICE PEMBAYARAN</h2>
+            <p class="inv-doc-sub">No. Invoice: <strong>${esc(invNo)}</strong></p>
+          </div>
+          <div class="inv-stamp ${stampClass}">${esc(stampText)}</div>
+        </div>
+        <div class="inv-meta-grid">
+          <div class="inv-meta-box">
+            <h4 class="inv-meta-heading">Data Siswa</h4>
+            <table class="inv-meta-table">
+              <tr><td>Nama Siswa</td><td>: <strong>${esc(stuName)}</strong></td></tr>
+              <tr><td>NIS</td><td>: ${esc(stuNis)}</td></tr>
+              <tr><td>Kelas / Status</td><td>: ${esc(clsLabel)}</td></tr>
+            </table>
+          </div>
+          <div class="inv-meta-box">
+            <h4 class="inv-meta-heading">Info Tagihan</h4>
+            <table class="inv-meta-table">
+              <tr><td>Pos Pembayaran</td><td>: <strong>${esc(bill.category || 'SPP')}</strong></td></tr>
+              <tr><td>Periode</td><td>: ${esc(periodStr)}</td></tr>
+              <tr><td>No. VA Muamalat</td><td>: ${esc(vaPretty)}</td></tr>
+            </table>
+          </div>
+        </div>
+        <h4 class="inv-section-title">Rincian Tagihan</h4>
+        <table class="inv-table">
+          <thead>
+            <tr>
+              <th class="text-center inv-col-no">No</th>
+              <th>Pos Pembayaran &amp; Keterangan</th>
+              <th class="text-center">Tipe</th>
+              <th class="text-center">Jatuh Tempo</th>
+              <th class="text-right">Nominal</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="text-center">1</td>
+              <td><strong>${esc(bill.category || 'SPP')}</strong>${bill.note ? ` — ${esc(bill.note)}` : ''}</td>
+              <td class="text-center">${bill.paymentType === 'partial' ? 'Bisa Diangsur' : 'Full'}</td>
+              <td class="text-center">${esc(bill.dueDate || '-')}</td>
+              <td class="text-right"><strong>${formatRp(bal.total)}</strong></td>
+            </tr>
+          </tbody>
+        </table>
+        <h4 class="inv-section-title">Riwayat Pembayaran</h4>
+        <table class="inv-table">
+          <thead>
+            <tr>
+              <th class="text-center inv-col-no">No</th>
+              <th>Tanggal</th>
+              <th>Metode</th>
+              <th>Referensi</th>
+              <th>Petugas</th>
+              <th class="text-right">Nominal Bayar</th>
+            </tr>
+          </thead>
+          <tbody>${instRows}</tbody>
+        </table>
+        <div class="inv-totals-wrap">
+          <div class="inv-note-panel">
+            <strong>Keterangan:</strong>
+            <p>${bal.isPaid ? 'Pembayaran sudah lunas. Simpan invoice ini sebagai bukti pembayaran yang sah.' : (bal.paid > 0 ? `Sudah masuk angsuran ${formatRp(bal.paid)}. Sisa kekurangan ${formatRp(bal.remaining)}.` : 'Tagihan ini belum dibayarkan.')}</p>
+          </div>
+          <table class="inv-totals-table">
+            <tr><td>Total Tagihan</td><td class="text-right"><strong>${formatRp(bal.total)}</strong></td></tr>
+            <tr><td>Sudah Dibayar</td><td class="text-right"><strong>${formatRp(bal.paid)}</strong></td></tr>
+            <tr class="inv-total-rem"><td>Sisa</td><td class="text-right"><strong>${formatRp(bal.remaining)}</strong></td></tr>
+          </table>
+        </div>
+        <div class="inv-sig-row">
+          <div class="inv-sig-col"></div>
+          <div class="inv-sig-col inv-sig-right">
+            <p>Sedati, ${esc(dateLong)}</p>
+            <p>Bendahara,</p>
+            <div class="inv-sig-space"></div>
+            <p><strong><u>${esc(treasurer.name)}</u></strong></p>
+            ${treasurer.nbm && treasurer.nbm !== '-' ? `<p class="inv-sig-nbm">${esc(treasurer.label || 'NBM')}: ${esc(treasurer.nbm)}</p>` : ''}
+          </div>
+        </div>
+      </div>
+    `;
+    const btnClose = document.getElementById('btn-inv-close');
+    if (btnClose) btnClose.addEventListener('click', () => window.close());
+    const btnPrint = document.getElementById('btn-inv-print');
+    if (btnPrint) btnPrint.addEventListener('click', () => window.print());
+  } catch (err) {
+    console.error(err);
+    container.innerHTML = `<p class="print-error-text">Terjadi kesalahan memuat invoice: ${AppConfig.escapeHtml(err.message)}</p>`;
   }
 }

@@ -1,10 +1,14 @@
 const OrtuPages = {
 charts: {},
-renderStudentBillsSection(stuBills = []) {
+renderStudentBillsSection(stuBills = [], opts = {}) {
 if (!stuBills.length) {
 return '<p class="text-muted">Belum ada tagihan atau Virtual Account aktif untuk ananda saat ini.</p>';
 }
+const qrisConfig = opts.qrisConfig || {};
+const claimsByBillId = opts.claimsByBillId || {};
+const qrisEnabled = qrisConfig.enabled !== false && typeof QrisEngine !== 'undefined';
 const formatRp = (val) => 'Rp ' + Number(val || 0).toLocaleString('id-ID');
+const esc = (t) => AppConfig.escapeHtml(t == null ? '' : t);
 const sorted = [...stuBills].sort((a, b) => {
 const balA = AppConfig.getBillBalance ? AppConfig.getBillBalance(a) : { isPaid: false, isFree: false };
 const balB = AppConfig.getBillBalance ? AppConfig.getBillBalance(b) : { isPaid: false, isFree: false };
@@ -19,30 +23,103 @@ const isOpen = !bal.isPaid && !bal.isFree && bal.remaining > 0;
 const periodStr = [bill.month, bill.academicYear].filter(Boolean).join(' ') || '-';
 const vaPretty = AppConfig.formatMuamalatVaDisplay ? AppConfig.formatMuamalatVaDisplay(bill.vaNumber) : (bill.vaNumber || '-');
 const payModeText = bill.paymentType === 'partial' ? 'Bisa Diangsur (Partial)' : 'Sekali Bayar Pas (Full)';
+const claim = claimsByBillId[bill.id];
+const showInvoice = bal.paid > 0 || bal.isPaid;
+const invoiceUrl = AppConfig.getInvoicePrintUrl ? AppConfig.getInvoicePrintUrl(bill.id) : `print.html?type=invoice&id=${encodeURIComponent(bill.id)}`;
+const claimHtml = claim && claim.status === 'Menunggu Verifikasi'
+? `<div class="ortu-qris-claim-badge"><i class="ph ph-clock"></i> Konfirmasi QRIS <strong>${formatRp(claim.amount)}</strong> (${esc(claim.paymentDate || '-')}) sedang diverifikasi Bendahara.</div>`
+: (claim && claim.status === 'Ditolak' && isOpen
+? `<div class="ortu-qris-claim-badge is-rejected"><i class="ph ph-warning-circle"></i> Konfirmasi QRIS sebelumnya ditolak: ${esc(claim.rejectReason || 'Silakan unggah ulang bukti yang valid.')}</div>`
+: '');
 return `<div class="ortu-bill-card ${isOpen ? 'ortu-bill-card--unpaid' : 'ortu-bill-card--paid'}">
 <div class="ortu-bill-top">
 <div>
-<h4 class="ortu-bill-title">${AppConfig.escapeHtml(bill.category || 'SPP')}</h4>
-<p class="ortu-bill-sub">${AppConfig.escapeHtml(periodStr)}${bill.note ? ' · ' + AppConfig.escapeHtml(bill.note) : ''}</p>
+<h4 class="ortu-bill-title">${esc(bill.category || 'SPP')}</h4>
+<p class="ortu-bill-sub">${esc(periodStr)}${bill.note ? ' · ' + esc(bill.note) : ''}</p>
 </div>
-<span class="badge ${bal.badgeClass}">${AppConfig.escapeHtml(bal.statusLabel)}</span>
+<span class="badge ${bal.badgeClass}">${esc(bal.statusLabel)}</span>
 </div>
 <div class="ortu-bill-amounts">
 <div><span class="text-muted">Total</span><strong>${formatRp(bal.total)}</strong></div>
 <div><span class="text-muted">Terbayar</span><strong>${formatRp(bal.paid)}</strong></div>
-<div><span class="text-muted">Sisa Bayar</span><strong>${formatRp(bal.remaining)}</strong></div>
+<div><span class="text-muted">Kurang / Sisa</span><strong>${formatRp(bal.remaining)}</strong></div>
 </div>
-${isOpen && bill.vaNumber ? `
+${claimHtml}
+${isOpen ? `
+<div class="ortu-bill-actions">
+<div class="ortu-bill-btn-group">
+${qrisEnabled ? `<button type="button" class="btn btn-xs btn-primary btn-open-ortu-qris" data-bill-id="${esc(bill.id)}"><i class="ph ph-qr-code"></i> ${bill.paymentType === 'partial' ? 'Bayar / Angsur QRIS' : 'Bayar QRIS'}</button>` : ''}
+${showInvoice ? `<a href="${esc(invoiceUrl)}" target="_blank" rel="noopener" class="btn btn-xs btn-outline"><i class="ph ph-printer"></i> Invoice</a>` : ''}
+</div>
+<span class="text-muted text-xs">Tempo: ${esc(bill.dueDate || '-')}</span>
+</div>
+${bill.vaNumber ? `
 <div class="ortu-va-banner">
 <div>
-<span class="ortu-va-label">VA Bank Muamalat · ${AppConfig.escapeHtml(payModeText)}</span>
-<span class="ortu-va-num">${AppConfig.escapeHtml(vaPretty)}</span>
+<span class="ortu-va-label">Alternatif VA Bank Muamalat · ${esc(payModeText)}</span>
+<span class="ortu-va-num">${esc(vaPretty)}</span>
 </div>
-<button type="button" class="btn btn-xs btn-primary btn-copy-va" data-va="${AppConfig.escapeHtml(bill.vaNumber)}"><i class="ph ph-copy"></i> Salin No. VA</button>
-</div>
-<p class="ortu-va-guide">Bayar via ATM, Mobile Banking, atau Teller Bank Muamalat ke nomor VA di atas (Jatuh tempo: ${AppConfig.escapeHtml(bill.dueDate || '-')}).</p>` : (bal.isPaid ? `<p class="ortu-va-guide"><i class="ph ph-check-circle text-success"></i> Lunas pada ${AppConfig.escapeHtml(bill.paymentDate || '-')}${bill.lastVaChannel ? ' via ' + AppConfig.escapeHtml(bill.lastVaChannel) : ''}.</p>` : '')}
+<button type="button" class="btn btn-xs btn-outline btn-copy-va" data-va="${esc(bill.vaNumber)}"><i class="ph ph-copy"></i> Salin No. VA</button>
+</div>` : ''}` : `
+<div class="ortu-bill-actions">
+<p class="ortu-va-guide"><i class="ph ph-check-circle text-success"></i> ${bal.isFree ? 'Bebas biaya / beasiswa.' : `Lunas pada ${esc(bill.paymentDate || '-')}${bill.lastVaChannel ? ' via ' + esc(bill.lastVaChannel) : ''}.`}</p>
+${showInvoice ? `<a href="${esc(invoiceUrl)}" target="_blank" rel="noopener" class="btn btn-xs btn-success"><i class="ph ph-printer"></i> Cetak Invoice</a>` : ''}
+</div>`}
 </div>`;
 }).join('')}</div>`;
+},
+renderQrisPaymentModalHtml(qrisConfig = {}) {
+const esc = (t) => AppConfig.escapeHtml(t == null ? '' : t);
+return `<div class="modal-overlay" id="modal-ortu-qris">
+<div class="modal modal-lg">
+<div class="modal-header">
+<h3 class="modal-title"><i class="ph ph-qr-code"></i> Pembayaran QRIS</h3>
+<button type="button" class="btn-icon" data-close-modal="modal-ortu-qris"><i class="ph ph-x"></i></button>
+</div>
+<form id="form-ortu-qris-claim">
+<input type="hidden" id="ortu-qris-bill-id" value="">
+<div class="modal-body">
+<div class="va-preview-box" id="ortu-qris-bill-info"></div>
+<div class="ortu-qris-grid">
+<div>
+<div class="qris-poster-card">
+<div class="qris-poster-brand"><img src="assets/img/qris-logo.svg" alt="QRIS"></div>
+<p class="qris-poster-merchant">${esc(qrisConfig.merchantName || 'SD MUHAMMADIYAH 1 SEDATI')}</p>
+<canvas id="ortu-qris-canvas" width="244" height="244"></canvas>
+<p class="qris-poster-nominal" id="ortu-qris-poster-nominal">Rp 0</p>
+<button type="button" class="btn btn-xs btn-outline" id="btn-ortu-qris-download"><i class="ph ph-download-simple"></i> Unduh Gambar QRIS</button>
+</div>
+</div>
+<div>
+<p class="ortu-va-guide">${esc(qrisConfig.note || 'Scan kode QRIS di samping lewat m-Banking atau E-Wallet. Nominal sudah terisi otomatis.')}</p>
+<div class="form-group qris-amt-wrap">
+<label for="ortu-qris-amount">Nominal (Rp)</label>
+<div class="input-money-wrap">
+<span class="input-money-prefix">Rp</span>
+<input type="text" inputmode="numeric" id="ortu-qris-amount" class="form-input input-money" required data-type="money">
+</div>
+<small class="text-muted" id="ortu-qris-amt-hint">Nominal sesuai tagihan.</small>
+</div>
+<div class="ortu-qris-divider">
+<div class="form-group">
+<label for="ortu-qris-file">Bukti Transfer (Opsional)</label>
+<input type="file" id="ortu-qris-file" class="form-input" accept="image/*">
+</div>
+<div class="form-group">
+<label for="ortu-qris-note">Catatan (Opsional)</label>
+<input type="text" id="ortu-qris-note" class="form-input" placeholder="Contoh: Transfer via BCA / ShopeePay">
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="modal-footer">
+<button type="button" class="btn btn-outline" data-close-modal="modal-ortu-qris">Tutup</button>
+<button type="submit" class="btn btn-success" id="btn-ortu-qris-submit"><i class="ph ph-paper-plane-tilt"></i> Kirim Konfirmasi</button>
+</div>
+</form>
+</div>
+</div>`;
 },
 bindCopyVaButtons(container) {
 if (!container) return;
@@ -61,6 +138,136 @@ prompt('Salin Nomor Virtual Account Bank Muamalat:', va);
 });
 });
 },
+bindBillingActions(container, opts = {}) {
+this.bindCopyVaButtons(container);
+if (!container) return;
+if (AppConfig.initRupiahInputs) AppConfig.initRupiahInputs(container);
+const bills = opts.bills || [];
+const qrisConfig = opts.qrisConfig || {};
+const studentMap = opts.studentMap || {};
+const classes = opts.classes || {};
+const onSubmitted = opts.onSubmitted;
+const billMap = Object.fromEntries(bills.map(b => [b.id, b]));
+const amtInput = container.querySelector('#ortu-qris-amount');
+const canvasEl = container.querySelector('#ortu-qris-canvas');
+const nominalEl = container.querySelector('#ortu-qris-poster-nominal');
+const hintEl = container.querySelector('#ortu-qris-amt-hint');
+const infoEl = container.querySelector('#ortu-qris-bill-info');
+const billIdInput = container.querySelector('#ortu-qris-bill-id');
+const fileInput = container.querySelector('#ortu-qris-file');
+const noteInput = container.querySelector('#ortu-qris-note');
+const submitBtn = container.querySelector('#btn-ortu-qris-submit');
+const dlBtn = container.querySelector('#btn-ortu-qris-download');
+const formatRp = (val) => 'Rp ' + Number(val || 0).toLocaleString('id-ID');
+let activeBill = null;
+let activeRes = null;
+let activeBounds = { min: 1, max: 0, locked: true };
+let activeDefaultHint = 'Nominal sesuai tagihan.';
+const drawModalQris = (amt, isValid) => {
+if (!activeBill || !canvasEl || typeof QrisEngine === 'undefined') return;
+if (!isValid || !amt || amt <= 0) {
+activeRes = null;
+if (nominalEl) nominalEl.textContent = 'Rp -';
+return;
+}
+try {
+const res = QrisEngine.buildDynamicQRIS(qrisConfig.staticQris, amt);
+activeRes = res;
+QrisEngine.drawQRToCanvas(canvasEl, QrisEngine.encodeQrMatrix(res.payload), 244);
+if (nominalEl) nominalEl.textContent = formatRp(amt);
+} catch (err) {
+console.error(err);
+}
+};
+const amtCtrl = (amtInput && AppConfig.bindBoundedMoneyInput) ? AppConfig.bindBoundedMoneyInput(amtInput, {
+getBounds: () => activeBounds,
+hintEl,
+getDefaultHint: () => activeDefaultHint,
+disableEls: [submitBtn, dlBtn],
+onChange: (val, isValid) => drawModalQris(val, isValid)
+}) : null;
+container.querySelectorAll('.btn-open-ortu-qris').forEach((btn) => {
+btn.addEventListener('click', () => {
+const bill = billMap[btn.dataset.billId];
+if (!bill) return;
+activeBill = bill;
+const bal = AppConfig.getBillBalance ? AppConfig.getBillBalance(bill) : { total: Number(bill.amount || 0), paid: 0, remaining: Number(bill.amount || 0) };
+const stu = studentMap[bill.studentId] || {};
+const isPartial = bill.paymentType === 'partial';
+const effMin = isPartial && bill.minPayment > 0 ? Math.min(Number(bill.minPayment), bal.remaining) : 1;
+activeBounds = { min: effMin, max: bal.remaining, locked: !isPartial };
+activeDefaultHint = isPartial
+? `Bisa diangsur (${bill.minPayment ? 'Min. ' + formatRp(effMin) + ', ' : ''}Maks. ${formatRp(bal.remaining)}).`
+: 'Nominal penuh sesuai sisa tagihan.';
+if (billIdInput) billIdInput.value = bill.id;
+if (infoEl) infoEl.innerHTML = `<strong>${AppConfig.escapeHtml(stu.name || bill.studentIdName || 'Siswa')}</strong> · ${AppConfig.escapeHtml(bill.category || 'Tagihan')} ${AppConfig.escapeHtml(bill.month || '')}<br>Total: <strong>${formatRp(bal.total)}</strong> · Terbayar: <strong>${formatRp(bal.paid)}</strong> · Kurang: <strong>${formatRp(bal.remaining)}</strong>`;
+if (amtInput) {
+amtInput.value = Number(bal.remaining || 0).toLocaleString('id-ID');
+amtInput.readOnly = !isPartial;
+}
+if (fileInput) fileInput.value = '';
+if (noteInput) noteInput.value = '';
+if (amtCtrl) amtCtrl.sync(false);
+else drawModalQris(bal.remaining, true);
+App.openModal('modal-ortu-qris');
+});
+});
+if (dlBtn) {
+dlBtn.addEventListener('click', () => {
+if (!activeRes || !activeBill || typeof QrisEngine === 'undefined') return;
+const stuName = (studentMap[activeBill.studentId]?.name) || activeBill.studentIdName || 'Siswa';
+QrisEngine.downloadQrisPng(activeRes, `QRIS-${activeBill.category || 'Tagihan'}-${stuName}`, `${activeBill.category || 'Tagihan'} - ${stuName}`);
+});
+}
+const formClaim = container.querySelector('#form-ortu-qris-claim');
+if (formClaim) {
+formClaim.addEventListener('submit', async (e) => {
+e.preventDefault();
+if (!activeBill) return;
+const check = amtCtrl ? amtCtrl.validate() : { valid: true, value: AppConfig.parseRupiah ? AppConfig.parseRupiah(amtInput.value) : Number(amtInput.value || 0) };
+if (!check.valid) return;
+const amt = check.value;
+submitBtn.disabled = true;
+submitBtn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Mengirim Konfirmasi...';
+try {
+let proofUrl = '';
+const file = fileInput && fileInput.files && fileInput.files[0];
+if (file) {
+if (typeof DriveBridge !== 'undefined' && DriveBridge.uploadFile) {
+const upRes = await DriveBridge.uploadFile(file, { folderKey: 'finance_qris' });
+proofUrl = (upRes && (upRes.fileUrl || upRes.url)) || '';
+}
+}
+const stu = studentMap[activeBill.studentId] || {};
+const clsName = stu.classId && classes[stu.classId] ? classes[stu.classId].name : (stu.isPraSd ? 'Calon Siswa / SPMB' : '-');
+const payerName = (Auth.userData && Auth.userData.name) || (Auth.currentUser && Auth.currentUser.displayName) || stu.name || 'Orang Tua / Wali';
+const payDateStr = AppConfig.getLocalDateStr ? AppConfig.getLocalDateStr() : new Date().toISOString().slice(0, 10);
+await DB.submitQrisClaim({
+billId: activeBill.id,
+studentId: activeBill.studentId,
+studentName: stu.name || activeBill.studentIdName || '',
+studentNis: stu.nis || activeBill.studentNis || '',
+className: clsName,
+category: activeBill.category || 'Tagihan',
+month: activeBill.month || '',
+academicYear: activeBill.academicYear || '',
+amount: amt,
+paymentDate: payDateStr,
+payerName,
+proofUrl,
+note: noteInput ? noteInput.value.trim() : ''
+});
+App.closeModal('modal-ortu-qris');
+alert('Konfirmasi pembayaran terkirim. Bendahara akan segera memverifikasi dan menerbitkan invoice.');
+if (typeof onSubmitted === 'function') await onSubmitted();
+} catch (err) {
+alert(err?.message || 'Gagal mengirim konfirmasi QRIS.');
+submitBtn.disabled = false;
+submitBtn.innerHTML = '<i class="ph ph-paper-plane-tilt"></i> Kirim Konfirmasi';
+}
+});
+}
+},
 _filterUnpaidBills(bills = []) {
 return (bills || []).filter((b) => {
 const bal = AppConfig.getBillBalance ? AppConfig.getBillBalance(b) : { remaining: Number(b?.amount || 0), isPaid: false, isFree: false };
@@ -75,7 +282,7 @@ if (!studentArr.length) {
 container.innerHTML = `<div class="card panel-callout ortu-empty-panel"><div class="ortu-empty-icon"><i class="ph ph-users-three"></i></div><h3 class="ortu-empty-title">Akun belum terhubung</h3><p class="text-muted">Silakan hubungi wali kelas atau admin sekolah untuk menautkan akun ini ke data anak Anda.</p></div>`;
 return;
 }
-const [settings, chars, classes, subjectsData, extrasData, allUmmiClasses, allUmmiExams, allSchedules, allUsers, allAchievements, studentBillsList] = await Promise.all([
+const [settings, chars, classes, subjectsData, extrasData, allUmmiClasses, allUmmiExams, allSchedules, allUsers, allAchievements, studentBillsList, qrisConfig, qrisClaimsData] = await Promise.all([
 DB.getSettings().catch(() => ({})),
 DB.getCharacters().catch(() => ({})),
 DB.getClasses().catch(() => ({})),
@@ -86,8 +293,14 @@ DB.getUmmiExams().catch(() => ({})),
 DB.getSchedules().catch(() => ({})),
 DB.getAllUsers().catch(() => ({})),
 DB.getStudentAchievements().catch(() => ({})),
-DB.getStudentBillsByStudentIds ? DB.getStudentBillsByStudentIds(studentArr.map(s => s.id)).catch(() => []) : Promise.resolve([])
+DB.getStudentBillsByStudentIds ? DB.getStudentBillsByStudentIds(studentArr.map(s => s.id)).catch(() => []) : Promise.resolve([]),
+DB.getQrisConfig ? DB.getQrisConfig().catch(() => ({})) : Promise.resolve({}),
+DB.getQrisClaimsByStudentIds ? DB.getQrisClaimsByStudentIds(studentArr.map(s => s.id)).catch(() => ({})) : Promise.resolve({})
 ]);
+const claimsByBillId = {};
+DB.toArray(qrisClaimsData).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0)).forEach(c => {
+if (c && c.billId && !claimsByBillId[c.billId]) claimsByBillId[c.billId] = c;
+});
 const billsByStudent = {};
 (studentBillsList || []).forEach(b => {
 if (!b || !b.studentId) return;
@@ -217,7 +430,7 @@ html += `
 <span class="badge ${stuUnpaidBills.length ? 'badge-warning' : 'badge-success'}"><i class="ph ph-bank"></i> ${stuUnpaidBills.length ? stuUnpaidBills.length + ' Tagihan Aktif' : 'VA Bank Muamalat'}</span>
 </div>
 <div class="prasd-card-body">
-${stuBills.length ? OrtuPages.renderStudentBillsSection(stuBills) : `
+${stuBills.length ? OrtuPages.renderStudentBillsSection(stuBills, { qrisConfig, claimsByBillId }) : `
 <div class="prasd-bill-box">
 <div>
 <div class="prasd-bill-label">Tagihan SPMB (DPP, Seragam &amp; Atribut)</div>
@@ -634,8 +847,8 @@ ${achieveListHtml}
 </div>
 <div id="tab-tagihan-${student.id}" class="tab-content hidden">
 <div class="card ortu-inner-card">
-<h3 class="card-title ortu-inner-title"><i class="ph ph-receipt"></i> Tagihan &amp; Pembayaran VA Bank Muamalat</h3>
-${OrtuPages.renderStudentBillsSection(stuBills)}
+<h3 class="card-title ortu-inner-title"><i class="ph ph-receipt"></i> Tagihan &amp; Pembayaran</h3>
+${OrtuPages.renderStudentBillsSection(stuBills, { qrisConfig, claimsByBillId })}
 </div>
 </div>
 <div id="tab-lain-${student.id}" class="tab-content hidden">
@@ -649,6 +862,7 @@ ${OrtuPages.renderStudentBillsSection(stuBills)}
 </section>
 `;
 }
+html += OrtuPages.renderQrisPaymentModalHtml(qrisConfig);
 container.innerHTML = html;
 AppConfig.renderBulletinBoard(container.querySelector('#ortu-bulletin-container'), { user: Auth.userData || Auth.currentUser });
 if (studentArr.length > 1) {
@@ -674,7 +888,7 @@ const tabName = e.currentTarget.dataset.tab;
 if (studentId && tabName) OrtuPages.switchTab(studentId, tabName);
 });
 });
-OrtuPages.bindCopyVaButtons(container);
+OrtuPages.bindBillingActions(container, { bills: studentBillsList, qrisConfig, studentMap: Object.fromEntries(studentArr.map(s => [s.id, s])), classes, onSubmitted: () => OrtuPages.renderDashboard(container) });
 container.querySelectorAll('.btn-verify-ummi').forEach(btn => {
 btn.addEventListener('click', async (e) => {
 const targetBtn = e.currentTarget;
@@ -921,17 +1135,23 @@ ${cardsHtml}
 `;
 },
 async renderBillsPage(container) {
-Router.setTitle('Tagihan & VA Pembayaran', 'Pantau tagihan sekolah ananda dan salin Nomor Virtual Account Bank Muamalat.');
+Router.setTitle('Tagihan & Pembayaran', 'Pantau tagihan ananda, bayar via QRIS atau VA, dan cetak invoice.');
 const myStudents = await DB.getStudentsByParent(Auth.currentUser.uid);
 const studentArr = DB.toArray(myStudents);
 if (!studentArr.length) {
 container.innerHTML = `<div class="card panel-callout ortu-empty-panel"><div class="ortu-empty-icon"><i class="ph ph-users-three"></i></div><h3 class="ortu-empty-title">Akun belum terhubung</h3><p class="text-muted">Silakan hubungi wali kelas atau admin sekolah untuk menautkan akun ini ke data anak Anda.</p></div>`;
 return;
 }
-const [classes, studentBillsList] = await Promise.all([
+const [classes, studentBillsList, qrisConfig, qrisClaimsData] = await Promise.all([
 DB.getClasses().catch(() => ({})),
-DB.getStudentBillsByStudentIds ? DB.getStudentBillsByStudentIds(studentArr.map(s => s.id)).catch(() => []) : Promise.resolve([])
+DB.getStudentBillsByStudentIds ? DB.getStudentBillsByStudentIds(studentArr.map(s => s.id)).catch(() => []) : Promise.resolve([]),
+DB.getQrisConfig ? DB.getQrisConfig().catch(() => ({})) : Promise.resolve({}),
+DB.getQrisClaimsByStudentIds ? DB.getQrisClaimsByStudentIds(studentArr.map(s => s.id)).catch(() => ({})) : Promise.resolve({})
 ]);
+const claimsByBillId = {};
+DB.toArray(qrisClaimsData).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0)).forEach(c => {
+if (c && c.billId && !claimsByBillId[c.billId]) claimsByBillId[c.billId] = c;
+});
 const billsByStudent = {};
 let totalOpenCount = 0;
 let totalRemaining = 0;
@@ -965,7 +1185,7 @@ return `<section class="card section-block">
 <span class="badge ${stuBills.length ? 'badge-primary' : 'badge-neutral'}">${stuBills.length} Tagihan</span>
 </div>
 <div class="card-body">
-${OrtuPages.renderStudentBillsSection(stuBills)}
+${OrtuPages.renderStudentBillsSection(stuBills, { qrisConfig, claimsByBillId })}
 </div>
 </section>`;
 }).join('');
@@ -977,7 +1197,7 @@ container.innerHTML = `
 </div>
 <div class="card stat-card danger">
 <div class="stat-icon stat-icon--danger"><i class="ph ph-wallet"></i></div>
-<div><p class="stat-value">${formatRp(totalRemaining)}</p><p class="stat-label text-muted">Total Sisa Tagihan</p></div>
+<div><p class="stat-value">${formatRp(totalRemaining)}</p><p class="stat-label text-muted">Kurang / Sisa Tagihan</p></div>
 </div>
 <div class="card stat-card success">
 <div class="stat-icon stat-icon--success"><i class="ph ph-check-circle"></i></div>
@@ -985,7 +1205,8 @@ container.innerHTML = `
 </div>
 </div>
 ${sectionsHtml}
+${OrtuPages.renderQrisPaymentModalHtml(qrisConfig)}
 `;
-OrtuPages.bindCopyVaButtons(container);
+OrtuPages.bindBillingActions(container, { bills: studentBillsList, qrisConfig, studentMap: Object.fromEntries(studentArr.map(s => [s.id, s])), classes, onSubmitted: () => OrtuPages.renderBillsPage(container) });
 }
 };

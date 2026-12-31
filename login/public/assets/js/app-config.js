@@ -2217,7 +2217,7 @@
         const method = String(entry?.method || 'Tunai');
         let cashAcc = { code: '1-1001', name: 'Kas Tunai (Brankas)' };
         if (method.includes('BOS')) cashAcc = { code: '1-1003', name: 'Bank Jatim (Kas BOS)' };
-        else if (method.includes('Muamalat') || method.includes('VA')) cashAcc = { code: '1-1004', name: 'Bank Muamalat (VA)' };
+        else if (method.includes('Muamalat') || method.includes('VA') || method.includes('QRIS')) cashAcc = { code: '1-1004', name: 'Bank Muamalat (VA)' };
         else if (method.includes('Bank') || method.includes('Transfer')) cashAcc = { code: '1-1002', name: 'Bank Jatim (Operasional)' };
         let contraAcc = { code: isExp ? '5-9999' : '4-9999', name: isExp ? 'Beban Operasional Lainnya' : 'Pendapatan Lainnya' };
         const cat = String(entry?.category || '').toLowerCase().trim();
@@ -2326,6 +2326,12 @@
         if (digits.length !== 16) return String(vaNumber || '-');
         return `${digits.slice(0, 4)} ${digits.slice(4, 8)} ${digits.slice(8, 12)} ${digits.slice(12, 16)}`;
     }
+    function getInvoicePrintUrl(billId = '') {
+        const params = new URLSearchParams();
+        params.set('type', 'invoice');
+        if (billId) params.set('id', String(billId));
+        return `print.html?${params.toString()}`;
+    }
     function formatRupiah(val, withPrefix = false) {
         if (val === undefined || val === null || val === '') return '';
         const cleanDigits = String(val).replace(/[^0-9]/g, '');
@@ -2375,6 +2381,78 @@
         if (!container) return;
         const selector = 'input[data-type="money"], input.input-money, input.input-rupiah, input[data-currency="rupiah"]';
         container.querySelectorAll(selector).forEach(attachRupiahMask);
+    }
+    function bindBoundedMoneyInput(input, opts = {}) {
+        if (!input) return null;
+        attachRupiahMask(input);
+        if (input.__boundedCtrl) {
+            input.__boundedCtrl.setConfig(opts);
+            return input.__boundedCtrl;
+        }
+        let cfg = { ...opts };
+        const state = { valid: true, value: parseRupiah(input.value) };
+        const getWrap = () => input.closest('.input-money-wrap') || input;
+        const applyState = (fromInput = false) => {
+            const bounds = typeof cfg.getBounds === 'function' ? (cfg.getBounds() || {}) : (cfg.bounds || {});
+            const max = Math.max(0, Math.round(Number(bounds.max || 0)));
+            const min = Math.max(1, Math.round(Number(bounds.min || 1)));
+            const locked = Boolean(bounds.locked);
+            let val = parseRupiah(input.value);
+            let notice = '';
+            let noticeType = '';
+            if (locked && max > 0 && val !== max) {
+                val = max;
+                input.value = max.toLocaleString('id-ID');
+            } else if (max > 0 && val > max) {
+                val = max;
+                input.value = max.toLocaleString('id-ID');
+                notice = `Maksimal ${formatRupiah(max, true)} (disesuaikan ke sisa tagihan).`;
+                noticeType = 'warn';
+            }
+            const isValid = val >= min && (max <= 0 || val <= max);
+            if (!isValid && fromInput) {
+                notice = val <= 0 ? 'Masukkan nominal pembayaran terlebih dahulu.' : `Minimal pembayaran adalah ${formatRupiah(min, true)}.`;
+                noticeType = 'error';
+            } else if (!isValid && val < min) {
+                notice = val <= 0 ? 'Masukkan nominal pembayaran terlebih dahulu.' : `Minimal pembayaran adalah ${formatRupiah(min, true)}.`;
+                noticeType = 'error';
+            }
+            state.valid = isValid;
+            state.value = val;
+            const wrap = getWrap();
+            if (wrap) wrap.classList.toggle('is-invalid', !isValid);
+            const hintEl = typeof cfg.getHintEl === 'function' ? cfg.getHintEl() : cfg.hintEl;
+            if (hintEl) {
+                hintEl.classList.toggle('field-hint-error', noticeType === 'error');
+                hintEl.classList.toggle('field-hint-warn', noticeType === 'warn');
+                if (notice) {
+                    hintEl.textContent = notice;
+                } else {
+                    const defaultHint = typeof cfg.getDefaultHint === 'function' ? cfg.getDefaultHint(val, bounds) : (cfg.defaultHint || '');
+                    hintEl.textContent = defaultHint;
+                }
+            }
+            const disables = typeof cfg.getDisableEls === 'function' ? cfg.getDisableEls() : (cfg.disableEls || []);
+            (Array.isArray(disables) ? disables : [disables]).forEach((el) => {
+                if (el) el.disabled = !isValid;
+            });
+            if (typeof cfg.onChange === 'function') cfg.onChange(val, isValid, bounds);
+            return state;
+        };
+        input.addEventListener('input', () => applyState(true));
+        input.addEventListener('blur', () => applyState(true));
+        const ctrl = {
+            setConfig(nextOpts = {}) { cfg = { ...cfg, ...nextOpts }; },
+            sync(fromInput = false) { return applyState(fromInput); },
+            validate() {
+                const res = applyState(true);
+                if (!res.valid && typeof input.focus === 'function') input.focus();
+                return res;
+            },
+            getState() { return state; }
+        };
+        input.__boundedCtrl = ctrl;
+        return ctrl;
     }
     function calculateClassRankings(students = {}, allGrades = {}, options = {}) {
         const rawList = Array.isArray(students) ? students : Object.entries(students || {}).map(([k, v]) => ({ id: v?.id || k, ...v }));
@@ -2836,6 +2914,41 @@
         const label = (leaderUser?.nbm || leaderDir?.nbm) ? 'NBM' : ((leaderUser?.nuptk || leaderDir?.nuptk) ? 'NUPTK' : 'NBM');
         return { name, nbm: idNum || '-', label, roleTitle };
     }
+    function getFinanceTreasurerProfile(usersMap = null, dirMap = null, settings = {}, preferred = {}) {
+        const usersList = usersMap ? (Array.isArray(usersMap) ? usersMap : Object.values(usersMap)) : [];
+        const dirList = dirMap ? (Array.isArray(dirMap) ? dirMap : Object.values(dirMap)) : [];
+        const prefId = String(preferred?.userId || '').trim();
+        const prefName = String(preferred?.name || '').trim();
+        const prefNbm = String(preferred?.nbm || '').trim();
+        if (prefId || prefName) {
+            const matchedUser = usersList.find((u) => u && ((prefId && (u.id === prefId || u.uid === prefId)) || (prefName && String(u.name || '').trim().toLowerCase() === prefName.toLowerCase()))) || null;
+            const matchedDir = dirList.find((e) => e && e.status !== 'Nonaktif' && ((matchedUser && e.userId === matchedUser.id) || (prefId && e.userId === prefId) || (prefName && String(e.name || '').trim().toLowerCase() === prefName.toLowerCase()))) || null;
+            if (matchedUser || matchedDir) {
+                const resolvedName = (matchedDir && matchedDir.name) || (matchedUser && matchedUser.name) || prefName;
+                const resolvedNbm = resolveEmployeeNbm(matchedUser, matchedDir, prefNbm);
+                const label = (matchedUser?.nbm || matchedDir?.nbm || (prefNbm && prefNbm !== '-')) ? 'NBM' : ((matchedUser?.nuptk || matchedDir?.nuptk) ? 'NUPTK' : 'NBM');
+                return { name: resolvedName, nbm: resolvedNbm || '-', label, roleTitle: 'Bendahara' };
+            }
+            if (prefName && prefNbm && prefNbm !== '-') {
+                return { name: prefName, nbm: prefNbm, label: 'NBM', roleTitle: 'Bendahara' };
+            }
+        }
+        const waka = getUnitLeaderProfile('WAKA_KEUANGAN', usersMap, dirMap, settings);
+        if (waka && waka.name && waka.name !== waka.roleTitle && waka.nbm && waka.nbm !== '-') {
+            return { name: waka.name, nbm: waka.nbm, label: waka.label || 'NBM', roleTitle: 'Bendahara' };
+        }
+        const finUser = usersList.find((u) => u && u.isActive !== false && (u.role === ROLES.FINANCE || normalizeAssignments(u.assignments).includes('WAKA_KEUANGAN') || normalizeAssignments(u.assignments).includes('STAF_KEUANGAN'))) || null;
+        const finDir = (finUser ? dirList.find((e) => e && e.userId === finUser.id && e.status !== 'Nonaktif') : null)
+            || dirList.find((e) => e && e.status !== 'Nonaktif' && /bendahara|keuangan/i.test(String(e.structuralAmanah || '') + ' ' + String(e.position || '')))
+            || null;
+        if (finUser || finDir) {
+            const name = finDir?.name || finUser?.name || waka.name || 'Bendahara';
+            const nbm = resolveEmployeeNbm(finUser, finDir, '');
+            const label = (finUser?.nbm || finDir?.nbm) ? 'NBM' : ((finUser?.nuptk || finDir?.nuptk) ? 'NUPTK' : 'NBM');
+            return { name, nbm: nbm || '-', label, roleTitle: 'Bendahara' };
+        }
+        return { name: (waka && waka.name) || 'Bendahara', nbm: (waka && waka.nbm) || '-', label: (waka && waka.label) || 'NBM', roleTitle: 'Bendahara' };
+    }
     function formatDateLongId(dateInput = new Date()) {
         const d = dateInput instanceof Date ? dateInput : (parseLocalDateStr(dateInput) || new Date(dateInput));
         if (!(d instanceof Date) || isNaN(d.getTime())) return '';
@@ -2924,6 +3037,161 @@
         if (sem) params.set('sem', String(sem));
         if (year) params.set('year', String(year));
         return `print.html?${params.toString()}`;
+    }
+    function _captureSelectPool(selectEl) {
+        const pool = [];
+        Array.from(selectEl.children).forEach((child) => {
+            if (child.tagName === 'OPTGROUP') {
+                const grp = child.getAttribute('label') || '';
+                Array.from(child.children).forEach((opt) => {
+                    if (opt.tagName === 'OPTION') {
+                        pool.push({ value: opt.value, text: opt.textContent || '', disabled: opt.disabled, group: grp });
+                    }
+                });
+            } else if (child.tagName === 'OPTION') {
+                pool.push({ value: child.value, text: child.textContent || '', disabled: child.disabled, group: '' });
+            }
+        });
+        return pool;
+    }
+    function _renderFilteredSelectOptions(selectEl, pool, query, keepValue) {
+        const q = String(query || '').trim().toLowerCase();
+        const placeholderItems = pool.filter((item) => item.value === '');
+        const realItems = pool.filter((item) => item.value !== '');
+        const matched = q ? realItems.filter((item) => (item.text + ' ' + item.group).toLowerCase().includes(q)) : realItems;
+        selectEl.innerHTML = '';
+        placeholderItems.forEach((item) => {
+            const opt = document.createElement('option');
+            opt.value = item.value;
+            opt.textContent = q && !matched.length ? '-- Tidak ada yang cocok --' : item.text;
+            opt.disabled = item.disabled;
+            selectEl.appendChild(opt);
+        });
+        if (!q) {
+            let curGroupName = null;
+            let curGroupEl = null;
+            matched.forEach((item) => {
+                const opt = document.createElement('option');
+                opt.value = item.value;
+                opt.textContent = item.text;
+                opt.disabled = item.disabled;
+                if (item.group) {
+                    if (item.group !== curGroupName) {
+                        curGroupName = item.group;
+                        curGroupEl = document.createElement('optgroup');
+                        curGroupEl.label = item.group;
+                        selectEl.appendChild(curGroupEl);
+                    }
+                    curGroupEl.appendChild(opt);
+                } else {
+                    curGroupName = null;
+                    curGroupEl = null;
+                    selectEl.appendChild(opt);
+                }
+            });
+        } else {
+            matched.forEach((item) => {
+                const opt = document.createElement('option');
+                opt.value = item.value;
+                opt.textContent = item.text;
+                opt.disabled = item.disabled;
+                selectEl.appendChild(opt);
+            });
+        }
+        if (q && matched.length >= 1) {
+            const firstEnabled = matched.find((m) => !m.disabled);
+            if (firstEnabled) {
+                selectEl.value = firstEnabled.value;
+                return matched.length;
+            }
+        }
+        if (keepValue !== undefined && keepValue !== null && Array.from(selectEl.options).some((o) => o.value === keepValue)) {
+            selectEl.value = keepValue;
+        } else if (placeholderItems.length) {
+            selectEl.value = placeholderItems[0].value;
+        }
+        return matched.length;
+    }
+    function attachSearchableSelect(selectEl, options = {}) {
+        if (!selectEl || selectEl.tagName !== 'SELECT' || selectEl.multiple || selectEl.dataset.noSearch === '1') return null;
+        if (selectEl.__searchCtrl) {
+            if (options.reset !== false) selectEl.__searchCtrl.reset();
+            else selectEl.__searchCtrl.refresh();
+            return selectEl.__searchCtrl;
+        }
+        const wrap = document.createElement('div');
+        wrap.className = 'select-search-wrap';
+        const icon = document.createElement('i');
+        icon.className = 'ph ph-magnifying-glass select-search-icon';
+        const input = document.createElement('input');
+        input.type = 'search';
+        input.className = 'form-input select-search-input';
+        input.placeholder = options.placeholder || selectEl.dataset.searchPlaceholder || 'Ketik nama / kata kunci...';
+        input.autocomplete = 'off';
+        wrap.appendChild(icon);
+        wrap.appendChild(input);
+        selectEl.parentNode.insertBefore(wrap, selectEl);
+        let pool = _captureSelectPool(selectEl);
+        let internalMutating = false;
+        const applyFilter = (emitChange = false) => {
+            const prevVal = selectEl.value;
+            internalMutating = true;
+            const matchCount = _renderFilteredSelectOptions(selectEl, pool, input.value, prevVal);
+            setTimeout(() => { internalMutating = false; }, 0);
+            if (emitChange && selectEl.value !== prevVal) {
+                selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+            return matchCount;
+        };
+        const observer = new MutationObserver(() => {
+            if (internalMutating) return;
+            pool = _captureSelectPool(selectEl);
+            if (input.value.trim()) applyFilter(false);
+        });
+        observer.observe(selectEl, { childList: true });
+        input.addEventListener('input', () => applyFilter(true));
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && input.value) {
+                e.stopPropagation();
+                input.value = '';
+                applyFilter(true);
+            }
+        });
+        const ctrl = {
+            input,
+            wrap,
+            refresh() {
+                pool = _captureSelectPool(selectEl);
+                applyFilter(false);
+            },
+            reset() {
+                if (input.value) {
+                    input.value = '';
+                    applyFilter(false);
+                } else {
+                    pool = _captureSelectPool(selectEl);
+                }
+            }
+        };
+        selectEl.__searchCtrl = ctrl;
+        return ctrl;
+    }
+    function enhanceSearchableSelects(rootEl, options = {}) {
+        if (!rootEl || !rootEl.querySelectorAll) return;
+        const skipSel = '.mk-filter, .toolbar-select, .va-filter-select, .tahfidz-filter-select, .ummi-toolbar-select, .mapel-select-input, .eks-input-score, .fb-template-select';
+        const minOpts = Number(options.minOptions || 12);
+        const idHintRx = /(student|siswa|parent|teacher|guru|pembina|examiner|person|employee|gtk)/i;
+        rootEl.querySelectorAll('select').forEach((sel) => {
+            if (sel.multiple || sel.dataset.noSearch === '1' || sel.closest('table')) return;
+            if (sel.matches(skipSel) && sel.dataset.searchable !== '1') return;
+            const realCount = Array.from(sel.options).filter((o) => o.value !== '').length;
+            const isExplicit = sel.dataset.searchable === '1';
+            const isEntityHint = idHintRx.test(sel.id || '') && (realCount >= 6 || sel.dataset.dynamicPool === '1');
+            const isLargeList = realCount >= minOpts && !/(month|bulan|year|tahun|date|tanggal)/i.test(sel.id || '');
+            if (isExplicit || isEntityHint || isLargeList || sel.__searchCtrl) {
+                attachSearchableSelect(sel, { reset: options.reset !== false });
+            }
+        });
     }
     function normalizeExcelDate(rawVal, fallbackStr = '') {
         if (rawVal === undefined || rawVal === null || rawVal === '') return fallbackStr;
@@ -3058,6 +3326,7 @@
         parseRupiah,
         attachRupiahMask,
         initRupiahInputs,
+        bindBoundedMoneyInput,
         FINANCE_CATEGORIES,
         getFinanceCategories,
         getAllFinanceCategories,
@@ -3068,6 +3337,7 @@
         getBillBalance,
         generateMuamalatVaNumber,
         formatMuamalatVaDisplay,
+        getInvoicePrintUrl,
         ROLES,
         PRIMARY_ROLES,
         ROLE_LABELS,
@@ -3240,10 +3510,13 @@
         resolveEmployeeNbm,
         getHeadmasterProfile,
         getUnitLeaderProfile,
+        getFinanceTreasurerProfile,
         formatDateLongId,
         getOfficialSignaturesHtml,
         getOfficialPrintDocumentHtml,
         openOfficialPrintWindow,
+        attachSearchableSelect,
+        enhanceSearchableSelects,
         formatReportDateId,
         resolveSalarySlipData,
         ATTENDANCE_MOTIVATIONS,

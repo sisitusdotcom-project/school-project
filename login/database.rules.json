@@ -260,6 +260,19 @@
         ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() !== 'ortu')",
         ".write": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'admin'"
       },
+      "payment_items": {
+        ".read": "auth != null",
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'finance' || root.child('users').child(auth.uid).child('role').val() === 'WAKA_KEUANGAN' || root.child('users').child(auth.uid).child('role').val() === 'STAF_KEUANGAN')"
+      },
+      "qris_config": {
+        ".read": "auth != null",
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'finance' || root.child('users').child(auth.uid).child('role').val() === 'WAKA_KEUANGAN' || root.child('users').child(auth.uid).child('role').val() === 'STAF_KEUANGAN')"
+      },
+      "qris_claims": {
+        ".indexOn": ["studentId", "billId", "status", "submittedBy"],
+        ".read": "auth != null",
+        ".write": "auth != null"
+      },
       "ledger": {
         ".indexOn": [
           "date",

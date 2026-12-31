@@ -46,6 +46,9 @@
 .btn-danger:hover {
     background: #fecaca
 }
+.btn-success{background:#059669;color:#ffffff;border-color:#059669;}
+.btn-success:hover{background:#047857;border-color:#047857;transform:translateY(-1px);}
+.btn-success:active{transform:scale(.97);}
 .btn-block {
     width: 100%
 }
@@ -14332,7 +14335,53 @@ td[colspan]>.text-muted {
 .ortu-va-label{font-size:11px;color:#1E40AF;font-weight:600;display:block;}
 .ortu-va-num{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:14px;font-weight:700;color:#1E3A8A;letter-spacing:0.5px;}
 .ortu-va-guide{margin:0;font-size:12px;color:var(--text-muted);line-height:1.45;}
-@media(max-width:768px){.va-filter-select{flex:1 1 100%;}.va-bulk-checklist{grid-template-columns:1fr;}.ortu-bill-list{grid-template-columns:1fr;}.ortu-bill-amounts{grid-template-columns:1fr;gap:4px;}.ortu-bill-card{padding:12px;}}
+.va-custom-pick-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;}
+.va-custom-pick-actions{display:flex;gap:6px;flex-wrap:wrap;}
+.qris-settings-grid{display:grid;grid-template-columns:1.2fr 1fr;gap:16px;align-items:start;}
+.qris-settings-grid > *{min-width:0;}
+.qris-preview-strip{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:12px;border-radius:10px;background:#F8FAFC;border:1px solid var(--border-color);margin-top:8px;}
+.qris-preview-box{padding:8px;background:#FFFFFF;border-radius:8px;border:1px solid #E2E8F0;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;}
+.qris-preview-box canvas{width:140px;max-width:100%;height:auto;aspect-ratio:1/1;display:block;image-rendering:pixelated;}
+.qris-preview-meta{flex:1 1 200px;min-width:0;display:flex;flex-direction:column;gap:8px;align-items:flex-start;}
+.qris-amt-wrap{margin:12px 0;}
+.qris-poster-card{margin:0 auto;padding:16px;border-radius:14px;border:1px solid #CBD5E1;background:#FFFFFF;box-shadow:0 2px 10px rgba(15,23,42,0.05);display:flex;flex-direction:column;align-items:center;gap:10px;width:100%;max-width:280px;text-align:center;box-sizing:border-box;overflow:hidden;}
+.qris-poster-card canvas{width:204px;max-width:100%;height:auto;aspect-ratio:1/1;display:block;image-rendering:pixelated;border-radius:8px;border:1px solid #E2E8F0;background:#FFFFFF;}
+.qris-poster-brand{display:flex;align-items:center;justify-content:center;}
+.qris-poster-brand img{height:24px;width:auto;display:block;}
+.qris-poster-merchant{margin:0;font-size:12px;font-weight:700;color:var(--text-main);letter-spacing:0.3px;}
+.qris-poster-nominal{margin:0;font-size:16px;font-weight:800;color:#059669;}
+.ortu-bill-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+.ortu-bill-btn-group{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.ortu-qris-grid{display:grid;grid-template-columns:280px minmax(0,1fr);gap:20px;align-items:start;margin-top:14px;}
+.ortu-qris-grid > *{min-width:0;}
+.ortu-qris-grid .qris-amt-wrap{margin:10px 0;}
+.ortu-qris-grid .form-group{margin-bottom:10px;}
+.ortu-qris-grid .form-row{gap:12px;}
+.ortu-qris-grid input[type="file"].form-input{padding:7px 10px;font-size:12.5px;}
+.ortu-qris-claim-badge{padding:8px 10px;border-radius:8px;font-size:12px;line-height:1.4;background:#FEF3C7;color:#92400E;border:1px solid #FDE68A;}
+.ortu-qris-claim-badge.is-rejected{background:#FEE2E2;color:#991B1B;border-color:#FECACA;}
+.ortu-qris-divider{border-top:1px dashed var(--border-strong,#CBD5E1);padding-top:12px;margin-top:12px;}
+.ortu-qris-divider .ortu-va-label{margin-bottom:8px;font-size:12px;}
+.qris-pending-alert{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 14px;border-radius:10px;background:#EFF6FF;border:1px solid #BFDBFE;color:#1E3A8A;font-size:13px;margin-bottom:12px;}
+.fin-action-stack{display:inline-flex;flex-wrap:nowrap;gap:6px;justify-content:flex-start;align-items:center;}
+.fin-table td.action-cell{display:table-cell;white-space:nowrap;vertical-align:middle;}
+.fin-bills-table{width:max-content;min-width:100%;table-layout:auto;}
+.fin-bills-table th,.fin-bills-table td{white-space:nowrap;padding:10px 14px;}
+.fin-bills-table .va-code-wrap{flex-wrap:nowrap;gap:6px;}
+.fin-bills-table .va-code-pill{font-size:12px;padding:3px 8px;letter-spacing:0.3px;}
+.fin-proof-viewer{margin-top:12px;padding:12px;border-radius:10px;background:#F8FAFC;border:1px solid #E2E8F0;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;}
+.fin-proof-img{max-width:100%;max-height:420px;border-radius:8px;border:1px solid #CBD5E1;object-fit:contain;background:#FFFFFF;}
+.btn-warning{background:#FEF3C7;color:#92400E;border-color:#FDE68A;}
+.btn-warning:hover{background:#FDE68A;}
+.select-search-wrap{position:relative;margin-bottom:6px;display:flex;align-items:center;}
+.select-search-icon{position:absolute;left:10px;font-size:14px;color:var(--text-muted,#64748b);pointer-events:none;}
+.select-search-input{width:100%;padding-left:30px !important;font-size:12.5px !important;min-height:34px;background:#F8FAFC;}
+.select-search-input:focus{background:#FFFFFF;}
+.input-money-wrap.is-invalid .input-money-prefix{border-color:#DC2626;color:#B91C1C;background:#FEF2F2;}
+.input-money-wrap.is-invalid .form-input{border-color:#DC2626;background:#FFF5F5;}
+.field-hint-error{color:#DC2626 !important;font-weight:600;}
+.field-hint-warn{color:#B45309 !important;font-weight:600;}
+@media(max-width:768px){.va-filter-select{flex:1 1 100%;}.va-bulk-checklist{grid-template-columns:1fr;}.ortu-bill-list{grid-template-columns:1fr;}.ortu-bill-amounts{grid-template-columns:1fr;gap:4px;}.ortu-bill-card{padding:12px;}.qris-settings-grid{grid-template-columns:1fr;}.ortu-qris-grid{grid-template-columns:1fr;gap:14px;}.qris-poster-card{max-width:100%;}}
 .curriculum-cover-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;width:100%;}
 .curriculum-cover-grid > *{min-width:0;margin-bottom:0;}
 .curriculum-switch-row{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:13px;font-weight:500;cursor:pointer;}

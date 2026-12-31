@@ -1051,9 +1051,15 @@ const FinancePayrollModule = {
     container.querySelector('#btn-eks-add-manual')?.addEventListener('click', () => {
       if (quickBox) quickBox.hidden = !quickBox.hidden;
     });
-    container.querySelector('#eks-add-person')?.addEventListener('change', (e) => {
-      if (customWrap) customWrap.hidden = e.target.value !== '__custom__';
-    });
+    const eksAddSel = container.querySelector('#eks-add-person');
+    if (eksAddSel) {
+      if (typeof AppConfig !== 'undefined' && AppConfig.attachSearchableSelect) {
+        AppConfig.attachSearchableSelect(eksAddSel, { placeholder: 'Ketik nama GTK / pembina...' });
+      }
+      eksAddSel.addEventListener('change', (e) => {
+        if (customWrap) customWrap.hidden = e.target.value !== '__custom__';
+      });
+    }
     container.querySelector('#btn-eks-confirm-add')?.addEventListener('click', async () => {
       const personVal = container.querySelector('#eks-add-person')?.value || '';
       const customName = container.querySelector('#eks-add-custom-name')?.value.trim() || '';
