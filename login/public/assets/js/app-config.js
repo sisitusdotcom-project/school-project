@@ -1290,7 +1290,7 @@
     const resolveStudentLoginEmail = (v) => S.resolveStudentLoginEmail(v);
     const extractStudentNisFromEmail = (v) => S.extractStudentNisFromEmail(v);
     const formatStudentBirthDatePassword = (v) => S.formatStudentBirthDatePassword(v);
-    const getStudentDefaultPassword = (b, n) => S.getStudentDefaultPassword(b, n);
+    const getStudentDefaultPassword = (b) => S.getStudentDefaultPassword(b);
     const cleanPersonName = (v) => S.cleanPersonName(v);
     const formatPersonTitleCase = (v) => S.formatPersonTitleCase(v);
     const formatSchoolName = (v) => S.formatSchoolName(v);

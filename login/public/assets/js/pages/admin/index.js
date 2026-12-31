@@ -1011,7 +1011,7 @@ container.innerHTML = `
 <div class="form-group"><label>Nama Lengkap</label><input id="stu-name" required></div>
 <div class="form-split">
 <div class="form-group"><label>Jenis Kelamin</label><select id="stu-gender"><option value="L">Laki-laki</option><option value="P">Perempuan</option></select></div>
-<div class="form-group"><label>Tanggal Lahir (Password Awal: DDMMYYYY)</label><input type="date" id="stu-birthdate"></div>
+<div class="form-group"><label>Tanggal Lahir (Password Awal: DDMMYYYY)</label><input type="date" id="stu-birthdate" required></div>
 </div>
 <div class="form-group"><label>Tautkan Orang Tua</label><select id="stu-parent"><option value="">— Tidak ditautkan —</option>${ortuOptions}</select></div>
 </div>

@@ -43,12 +43,8 @@ function formatStudentBirthDatePassword(birthDate = '') {
   if (yNum < 1990 || yNum > 2099 || mNum < 1 || mNum > 12 || dNum < 1 || dNum > 31) return '';
   return `${String(dNum).padStart(2, '0')}${String(mNum).padStart(2, '0')}${String(yNum).padStart(4, '0')}`;
 }
-function getStudentDefaultPassword(birthDate = '', nisOrUid = '') {
-  const ddmmyyyy = formatStudentBirthDatePassword(birthDate);
-  if (ddmmyyyy) return ddmmyyyy;
-  const raw = String(nisOrUid || '').trim().replace(/^SISWA_/i, '');
-  const clean = normalizeNis(raw).toLowerCase().replace(/[^a-z0-9]/g, '');
-  return clean ? `musada${clean}` : 'musada1234';
+function getStudentDefaultPassword(birthDate = '') {
+  return formatStudentBirthDatePassword(birthDate);
 }
 const ALLOWED_ADMIN_UNITS = new Set([
   'TIM_IT',
@@ -306,6 +302,8 @@ async function handleRegisterSpmb(request, env, body) {
   const nik = String(payload.nik || '').trim();
   const nisn = String(payload.nisn || '').trim();
   const emailOrangtua = String(payload.email_orangtua || '').trim();
+  const birthDate = String(payload.tanggal_lahir || payload.birthDate || '').trim();
+  const initialPassword = getStudentDefaultPassword(birthDate);
   if (!namaSiswa) {
     return jsonResponse(400, { status: 'error', message: 'Nama siswa wajib diisi.' }, request);
   }
@@ -314,6 +312,9 @@ async function handleRegisterSpmb(request, env, body) {
   }
   if (!nisn && !emailOrangtua) {
     return jsonResponse(400, { status: 'error', message: 'Harap isi minimal salah satu: NISN atau Email Orang Tua.' }, request);
+  }
+  if (!initialPassword) {
+    return jsonResponse(400, { status: 'error', message: 'Tanggal lahir siswa wajib diisi dengan format valid (DDMMYYYY).' }, request);
   }
   const accessToken = await getGoogleAccessToken(env);
   const { projectId, dbUrl } = getEnvConfig(env);
@@ -347,8 +348,6 @@ async function handleRegisterSpmb(request, env, body) {
     uid = `SISWA_${nextNisStr}`;
     emailLogin = getStudentEmail(nextNisStr);
   }
-  const birthDate = String(payload.tanggal_lahir || payload.birthDate || '').trim();
-  const initialPassword = getStudentDefaultPassword(birthDate, nextNisStr);
   const created = await identityRequest(projectId, accessToken, 'accounts', {
     localId: uid,
     email: emailLogin,

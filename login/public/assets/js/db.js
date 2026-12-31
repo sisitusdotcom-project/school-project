@@ -1468,7 +1468,10 @@ const DB = {
     let resolvedParentId = data?.parentId || existingStudent?.parentId || '';
     if (!existingStudent && options.ensureAuth !== false && cleanNis && (!resolvedParentId || resolvedParentId === studentId)) {
       const email = AppConfig.getStudentEmail(cleanNis);
-      const defaultPwd = options.password || AppConfig.getStudentDefaultPassword(data?.birthDate || existingStudent?.birthDate || '', cleanNis);
+      const defaultPwd = options.password || AppConfig.getStudentDefaultPassword(data?.birthDate || existingStudent?.birthDate || '');
+      if (!defaultPwd) {
+        throw new Error('Tanggal lahir siswa wajib diisi dengan format valid (DDMMYYYY) sebagai password default.');
+      }
       try {
         const authRes = await this._createSecondaryAuthAccount(email, defaultPwd, data?.name || '', studentId);
         if (authRes.uid) resolvedParentId = authRes.uid;
@@ -1699,7 +1702,10 @@ const DB = {
     const studentBirthDate = reg.tanggal_lahir || reg.birthDate || '';
     if (!parentUid) {
       const email = AppConfig.getStudentEmail(cleanNis);
-      const defaultPwd = AppConfig.getStudentDefaultPassword(studentBirthDate, cleanNis);
+      const defaultPwd = AppConfig.getStudentDefaultPassword(studentBirthDate);
+      if (!defaultPwd) {
+        throw new Error('Tanggal lahir calon siswa belum valid untuk membuat password login (DDMMYYYY).');
+      }
       try {
         const authRes = await this._createSecondaryAuthAccount(email, defaultPwd, name, studentId);
         parentUid = authRes.uid || studentId;
@@ -2269,11 +2275,13 @@ const DB = {
           let parentUid = sid;
           if (!dryRun && createAuth) {
             try {
-              const studentPwd = AppConfig.getStudentDefaultPassword(rawBirthDate, cleanNis);
-              const authRes = await this._createSecondaryAuthAccount(AppConfig.getStudentEmail(cleanNis), studentPwd, name, sid);
-              if (authRes.uid) {
-                parentUid = authRes.uid;
-                summary.authCreated++;
+              const studentPwd = AppConfig.getStudentDefaultPassword(rawBirthDate);
+              if (studentPwd) {
+                const authRes = await this._createSecondaryAuthAccount(AppConfig.getStudentEmail(cleanNis), studentPwd, name, sid);
+                if (authRes.uid) {
+                  parentUid = authRes.uid;
+                  summary.authCreated++;
+                }
               }
             } catch (_) {}
           }
@@ -3621,7 +3629,7 @@ const DB = {
           studentId: sid,
           name: s.name || sid,
           email: users[pUid]?.email || AppConfig.getStudentEmail(cleanNis),
-          defaultPassword: AppConfig.getStudentDefaultPassword(s.birthDate || '', cleanNis)
+          defaultPassword: AppConfig.getStudentDefaultPassword(s.birthDate || '')
         });
       }
     });

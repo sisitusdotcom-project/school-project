@@ -88,12 +88,8 @@
     if (yNum < 1990 || yNum > 2099 || mNum < 1 || mNum > 12 || dNum < 1 || dNum > 31) return '';
     return `${String(dNum).padStart(2, '0')}${String(mNum).padStart(2, '0')}${String(yNum).padStart(4, '0')}`;
   }
-  function getStudentDefaultPassword(birthDate = '', nisOrUid = '') {
-    const ddmmyyyy = formatStudentBirthDatePassword(birthDate);
-    if (ddmmyyyy) return ddmmyyyy;
-    const raw = String(nisOrUid || '').trim().replace(/^SISWA_/i, '');
-    const clean = normalizeNis(raw).toLowerCase().replace(/[^a-z0-9]/g, '');
-    return clean ? `musada${clean}` : 'musada1234';
+  function getStudentDefaultPassword(birthDate = '') {
+    return formatStudentBirthDatePassword(birthDate);
   }
   function cleanPersonName(str = '') {
     return String(str || '')

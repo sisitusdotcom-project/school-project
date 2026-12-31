@@ -53,9 +53,12 @@ const payload = Object.fromEntries(formData.entries());
 const authWorkerUrl = String(window.CLOUDFLARE_AUTH_WORKER_URL || (typeof firebaseConfig !== 'undefined' && firebaseConfig.authWorkerUrl) || '').trim();
 let nextNisStr = '';
 let emailLogin = '';
-const initialPassword = (typeof MusadaSSOT !== 'undefined' && payload.tanggal_lahir)
-  ? MusadaSSOT.getStudentDefaultPassword(payload.tanggal_lahir, '')
-  : 'Password123!';
+const initialPassword = typeof MusadaSSOT !== 'undefined'
+  ? MusadaSSOT.getStudentDefaultPassword(payload.tanggal_lahir || '')
+  : '';
+if (!initialPassword) {
+  throw new Error('Tanggal lahir calon siswa wajib diisi dengan format valid (DDMMYYYY).');
+}
 let displayPassword = initialPassword;
 const namaSiswaDisplay = payload.nama_siswa || payload.nama_lengkap || 'Calon Siswa';
 let workerDone = false;
@@ -71,7 +74,7 @@ if (workerRes.ok && workerData.status === 'success') {
 nextNisStr = workerData.nis;
 emailLogin = workerData.email;
 if (workerData.defaultPassword) displayPassword = workerData.defaultPassword;
-else if (typeof MusadaSSOT !== 'undefined') displayPassword = MusadaSSOT.getStudentDefaultPassword(payload.tanggal_lahir || '', nextNisStr);
+else if (typeof MusadaSSOT !== 'undefined') displayPassword = MusadaSSOT.getStudentDefaultPassword(payload.tanggal_lahir || '');
 workerDone = true;
 } else if (workerRes.status >= 400 && workerRes.status < 500) {
 throw new Error(workerData.message || 'Pendaftaran gagal divalidasi.');
@@ -123,9 +126,7 @@ body: JSON.stringify({ idToken: tempToken })
 emailLogin = typeof MusadaSSOT !== 'undefined'
   ? MusadaSSOT.getStudentEmail(nextNisStr)
   : ('siswa' + nextNisStr + '@musada.sch.id');
-displayPassword = typeof MusadaSSOT !== 'undefined'
-  ? MusadaSSOT.getStudentDefaultPassword(payload.tanggal_lahir || '', nextNisStr)
-  : initialPassword;
+displayPassword = initialPassword;
 const officialRes = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=' + apiKey, {
 method: 'POST',
 headers: { 'Content-Type': 'application/json' },
