@@ -61,6 +61,12 @@ prompt('Salin Nomor Virtual Account Bank Muamalat:', va);
 });
 });
 },
+_filterUnpaidBills(bills = []) {
+return (bills || []).filter((b) => {
+const bal = AppConfig.getBillBalance ? AppConfig.getBillBalance(b) : { remaining: Number(b?.amount || 0), isPaid: false, isFree: false };
+return !bal.isFree && !bal.isPaid && bal.remaining > 0;
+});
+},
 async renderDashboard(container) {
 Router.setTitle('Perkembangan Anak', 'Pantau seluruh hasil belajar, karakter, dan data alumni.');
 const myStudents = await DB.getStudentsByParent(Auth.currentUser.uid);
@@ -113,6 +119,8 @@ switcherHtml = `<div class="ortu-child-switcher"><button type="button" class="bt
 }
 let html = switcherHtml + '<div id="ortu-bulletin-container" class="section-spacer"></div>';
 for (const student of studentArr) {
+const stuBills = billsByStudent[student.id] || [];
+const stuUnpaidBills = OrtuPages._filterUnpaidBills(stuBills);
 const stuAchDirect = DB.toArray(stuAchievementsMap[student.id] || student.achievements || {});
 const stuAchievements = stuAchDirect.concat(
 achList.filter(a => a && (a.studentId === student.id || (student.nis && String(a.nis) === String(student.nis)) || (student.name && a.studentName && a.studentName.toLowerCase() === student.name.toLowerCase())))
