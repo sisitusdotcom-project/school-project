@@ -155,11 +155,20 @@ const FinancePayrollModule = {
       const ekstraSummary = ekstraSummaryByEmp[emp.id] || (uid ? ekstraSummaryByEmp[uid] : null) || { ekstraTotal: 0, tahfidzTotal: 0 };
       const monthlyInput = saved
         ? {
+            functionalSalary: saved.functionalSalary,
+            structuralSalary: saved.structuralSalary,
+            maxTeachingLoad: saved.maxTeachingLoad,
+            actualTeachingLoad: saved.actualTeachingLoad,
+            healthAllowance: saved.healthAllowance,
+            familyAllowance: saved.familyAllowance,
             presentDays: saved.presentDays,
             onTimeDays: saved.onTimeDays,
             bpjsDeduction: saved.bpjsDeduction,
             installmentDeduction: saved.installmentDeduction,
             otherDeduction: saved.otherDeduction,
+            otherDeductionNote: saved.otherDeductionNote || '',
+            otherAllowance: saved.otherAllowance,
+            otherAllowanceNote: saved.otherAllowanceNote || '',
             ekstraHonor: saved.ekstraHonor,
             tahfidzHonor: saved.tahfidzHonor
           }
@@ -224,6 +233,8 @@ const FinancePayrollModule = {
         if (l && l.lineId) savedById[l.lineId] = l;
       });
     }
+    const specialActivityIds = new Set(['', 'TAHFIDZ_CAMP', 'CLASMEETING', 'GURU_HW', 'INSIDENTAL']);
+    const cleanAct = (s) => String(s || '').toLowerCase().replace(/\b(pembina|pendamping|ekskul|kelas\s*\d[\d-]*)\b/g, ' ').replace(/[^a-z0-9]/g, '');
     const lines = [];
     const usedAttSubIds = new Set();
     assignList.forEach((assign) => {
@@ -234,10 +245,19 @@ const FinancePayrollModule = {
       const userObj = ident?.user || null;
       const salaryGroup = AppConfig.resolveEmployeeSalaryGroup(prof, ident?.employee || {}, userObj);
       const isInternalMain = !ident?.isExternal && (salaryGroup === 'gtk' || salaryGroup === 'ummi');
+      const assignEksId = String(assign.ekstraId || '').trim();
+      const assignActNorm = cleanAct(assign.activityName || '');
       let autoSessions = 0;
       attList.forEach((att) => {
         if (att.isSubstitute) return;
-        const matchEkstra = !assign.ekstraId || assign.ekstraId === 'TAHFIDZ_CAMP' || att.ekstraId === assign.ekstraId;
+        const attEksId = String(att.ekstraId || '').trim();
+        let matchEkstra = false;
+        if (!specialActivityIds.has(assignEksId)) {
+          matchEkstra = attEksId === assignEksId;
+        } else if (assignEksId === '' && assignActNorm) {
+          const attActNorm = cleanAct(att.ekstraName || ekskulsMap[attEksId]?.name || '');
+          matchEkstra = Boolean(attActNorm && (attActNorm === assignActNorm || attActNorm.includes(assignActNorm) || assignActNorm.includes(attActNorm)));
+        }
         if (!matchEkstra) return;
         const matchTeacher = att.teacherId && (att.teacherId === assign.personId || att.teacherId === userId || att.teacherId === empId);
         const matchCompanion = att.companionId && (att.companionId === assign.personId || att.companionId === userId || att.companionId === empId);
@@ -261,11 +281,18 @@ const FinancePayrollModule = {
       const lineId = `ASG_${assign.id}`;
       const savedLine = savedById[lineId] || null;
       const sessions = savedLine && savedLine.sessions !== undefined ? Number(savedLine.sessions) : (autoSessions > 0 ? autoSessions : Number(assign.defaultSessions || 0));
-      const transportDays = savedLine && savedLine.transportDays !== undefined ? Number(savedLine.transportDays) : (assign.transportEligible ? sessions : 0);
+      const transportEligible = savedLine && savedLine.transportEligible !== undefined ? Boolean(savedLine.transportEligible) : Boolean(assign.transportEligible);
+      const transportDays = savedLine && savedLine.transportDays !== undefined ? Number(savedLine.transportDays) : (transportEligible ? sessions : 0);
       const substituteHonor = savedLine && savedLine.substituteHonor !== undefined ? Number(savedLine.substituteHonor) : subHonorAuto;
+      const ratePerSession = savedLine && savedLine.ratePerSession !== undefined ? Number(savedLine.ratePerSession) : undefined;
+      const transportRate = savedLine && savedLine.transportRate !== undefined ? Number(savedLine.transportRate) : undefined;
+      const payrollTargetColumn = savedLine && savedLine.payrollTargetColumn ? (savedLine.payrollTargetColumn === 'tahfidz' ? 'tahfidz' : 'ekstra') : (assign.payrollTargetColumn === 'tahfidz' ? 'tahfidz' : 'ekstra');
       const calc = AppConfig.calculateEkstraAssignmentLine({
         assignment: assign,
         config: cfg,
+        ratePerSession,
+        transportRate,
+        transportEligible,
         sessions,
         transportDays,
         substituteHonor
@@ -280,7 +307,7 @@ const FinancePayrollModule = {
         ekstraId: assign.ekstraId || '',
         activityName: assign.activityName || (ekskulsMap[assign.ekstraId]?.name) || '-',
         roleType: assign.roleType || 'pembina',
-        payrollTargetColumn: assign.payrollTargetColumn === 'tahfidz' ? 'tahfidz' : 'ekstra',
+        payrollTargetColumn,
         isInternalMain,
         autoSessions,
         note: (savedLine && savedLine.note !== undefined) ? savedLine.note : subNotes.join(', '),
@@ -296,12 +323,16 @@ const FinancePayrollModule = {
       const isInternalMain = !ident?.isExternal && (salaryGroup === 'gtk' || salaryGroup === 'ummi');
       const lineId = `SUB_${att.id}`;
       const savedLine = savedById[lineId] || null;
-      const ratePerSession = Number(att.substituteFeeRate) > 0 ? Number(att.substituteFeeRate) : cfg.rates.ekskulCoachRate;
+      const ratePerSession = savedLine && savedLine.ratePerSession !== undefined ? Number(savedLine.ratePerSession) : (Number(att.substituteFeeRate) > 0 ? Number(att.substituteFeeRate) : cfg.rates.ekskulCoachRate);
       const sessions = savedLine && savedLine.sessions !== undefined ? Number(savedLine.sessions) : 1;
       const transportDays = savedLine && savedLine.transportDays !== undefined ? Number(savedLine.transportDays) : 0;
+      const transportEligible = savedLine && savedLine.transportEligible !== undefined ? Boolean(savedLine.transportEligible) : (transportDays > 0);
+      const payrollTargetColumn = savedLine && savedLine.payrollTargetColumn === 'tahfidz' ? 'tahfidz' : 'ekstra';
       const calc = AppConfig.calculateEkstraAssignmentLine({
-        assignment: { roleType: 'pembina', ratePerSession, transportEligible: transportDays > 0 },
+        assignment: { roleType: 'pembina', ratePerSession, transportEligible },
         config: cfg,
+        ratePerSession,
+        transportEligible,
         sessions,
         transportDays,
         substituteHonor: 0
@@ -316,7 +347,7 @@ const FinancePayrollModule = {
         ekstraId: att.ekstraId || '',
         activityName: att.ekstraName || 'Pengganti Ekskul',
         roleType: 'pengganti',
-        payrollTargetColumn: 'ekstra',
+        payrollTargetColumn,
         isInternalMain,
         autoSessions: 1,
         note: (savedLine && savedLine.note !== undefined) ? savedLine.note : (att.replacesName ? `Mengganti ${att.replacesName}` : 'Pengganti Pertemuan'),
@@ -367,11 +398,20 @@ const FinancePayrollModule = {
       config: ctx.payrollConfig,
       attendanceSummary: row.attSummary,
       monthlyInput: {
+        functionalSalary: row.functionalSalary,
+        structuralSalary: row.structuralSalary,
+        maxTeachingLoad: row.maxTeachingLoad,
+        actualTeachingLoad: row.actualTeachingLoad,
+        healthAllowance: row.healthAllowance,
+        familyAllowance: row.familyAllowance,
         presentDays: row.presentDays,
         onTimeDays: row.onTimeDays,
         bpjsDeduction: row.bpjsDeduction,
         installmentDeduction: row.installmentDeduction,
         otherDeduction: row.otherDeduction,
+        otherDeductionNote: row.otherDeductionNote || '',
+        otherAllowance: row.otherAllowance,
+        otherAllowanceNote: row.otherAllowanceNote || '',
         ekstraHonor: row.ekstraHonor,
         tahfidzHonor: row.tahfidzHonor
       },
@@ -464,20 +504,28 @@ const FinancePayrollModule = {
     const sumGtk = allRows.filter((r) => r.salaryGroup === 'gtk').reduce((a, b) => a + b.netSalary, 0);
     const sumUmmi = allRows.filter((r) => r.salaryGroup === 'ummi').reduce((a, b) => a + b.netSalary, 0);
     const sumDed = allRows.reduce((a, b) => a + b.totalDeductions, 0);
-    const sumEkstraInternal = allRows.reduce((a, b) => a + b.ekstraHonor + b.tahfidzHonor, 0);
+    const sumEkstraInternal = allRows.reduce((a, b) => a + (b.otherAllowance || 0) + b.ekstraHonor + b.tahfidzHonor, 0);
     const extEkstraTotal = this._state.ekstraRows.filter((l) => !l.isInternalMain).reduce((a, b) => a + Number(b.totalAmount || 0), 0);
     const grandTotal = sumGtk + sumUmmi + extEkstraTotal;
     const renderRowsHtml = (list) => {
       if (!list.length) return '<tr><td colspan="12" class="text-center text-muted">Tidak ada data pegawai pada filter ini.</td></tr>';
       return list.map((r, idx) => {
         const kesKel = r.healthAllowance + r.familyAllowance;
-        const eksTah = r.ekstraHonor + r.tahfidzHonor;
+        const eksTah = (r.otherAllowance || 0) + r.ekstraHonor + r.tahfidzHonor;
         const stBadge = r.status === 'Draft' || r.status === 'Belum Disimpan' ? 'badge-warning' : 'badge-success';
+        const autoTag = r.isAutoInferred ? '<span class="badge badge-outline">Auto</span>' : '';
+        const otherDedSub = (r.otherDeduction || 0) > 0 ? `<span class="pay-cell-sub">Pot.Lain ${this._rp(r.otherDeduction)}</span>` : '';
+        const otherAllSub = (r.otherAllowance || 0) > 0 ? `Lain ${this._rp(r.otherAllowance)}` : '';
+        const eksSubParts = [
+          otherAllSub,
+          r.ekstraHonor > 0 ? `Eks ${this._rp(r.ekstraHonor)}` : '',
+          r.tahfidzHonor > 0 ? `Tah ${this._rp(r.tahfidzHonor)}` : ''
+        ].filter(Boolean).join(' · ');
         return `
           <tr data-row-emp="${this._esc(r.empId)}">
             <td class="text-center">${idx + 1}</td>
             <td>
-              <p class="pay-emp-name">${this._esc(r.name)}</p>
+              <p class="pay-emp-name">${this._esc(r.name)} ${autoTag}</p>
               <p class="pay-emp-sub">${this._esc(r.position)} · ${this._esc(r.employmentStatus)}</p>
             </td>
             <td class="text-center"><span class="badge badge-outline">${this._esc(r.golongan || '-')}</span></td>
@@ -495,17 +543,18 @@ const FinancePayrollModule = {
             <td class="text-right">
               <span class="pay-cell-sub">BPJS ${this._rp(r.bpjsDeduction)} · UIG ${this._rp(r.uigDeduction)}</span>
               <input type="number" min="0" step="1000" class="pay-inline-money" title="Angsuran / Kasbon" data-edit-field="installmentDeduction" data-emp-id="${this._esc(r.empId)}" value="${r.installmentDeduction}">
+              ${otherDedSub}
             </td>
             <td class="text-right">
               <span data-cell-ekstra="${this._esc(r.empId)}">${eksTah > 0 ? this._rp(eksTah) : '<span class="text-muted">-</span>'}</span>
-              <span class="pay-cell-sub">${r.ekstraHonor > 0 ? `Eks ${this._rp(r.ekstraHonor)}` : ''}${r.ekstraHonor > 0 && r.tahfidzHonor > 0 ? ' · ' : ''}${r.tahfidzHonor > 0 ? `Tah ${this._rp(r.tahfidzHonor)}` : ''}</span>
+              <span class="pay-cell-sub">${eksSubParts}</span>
             </td>
             <td class="text-right">
               <span class="pay-net-val" data-cell-net="${this._esc(r.empId)}">${this._rp(r.netSalary)}</span>
               <span class="pay-cell-sub"><span class="badge ${stBadge}">${this._esc(r.status)}</span></span>
             </td>
             <td class="action-cell">
-              <button type="button" class="btn btn-outline btn-sm" data-view-slip="${this._esc(r.empId)}" title="Lihat &amp; Cetak Slip"><i class="ph ph-receipt"></i></button>
+              <button type="button" class="btn btn-outline btn-sm" data-view-slip="${this._esc(r.empId)}" title="Pratinjau Slip &amp; Sesuaikan Baris Bulan Ini"><i class="ph ph-receipt"></i></button>
             </td>
           </tr>
         `;
@@ -516,7 +565,7 @@ const FinancePayrollModule = {
       const secTrans = list.reduce((a, b) => a + b.transportTotal, 0);
       const secOnTime = list.reduce((a, b) => a + b.onTimeTotal, 0);
       const secDed = list.reduce((a, b) => a + b.totalDeductions, 0);
-      const secEks = list.reduce((a, b) => a + b.ekstraHonor + b.tahfidzHonor, 0);
+      const secEks = list.reduce((a, b) => a + (b.otherAllowance || 0) + b.ekstraHonor + b.tahfidzHonor, 0);
       return `
         <div class="card">
           <div class="card-header">
@@ -642,7 +691,7 @@ const FinancePayrollModule = {
       const sumGtk = allRows.filter((r) => r.salaryGroup === 'gtk').reduce((a, b) => a + b.netSalary, 0);
       const sumUmmi = allRows.filter((r) => r.salaryGroup === 'ummi').reduce((a, b) => a + b.netSalary, 0);
       const sumDed = allRows.reduce((a, b) => a + b.totalDeductions, 0);
-      const sumEks = allRows.reduce((a, b) => a + b.ekstraHonor + b.tahfidzHonor, 0);
+      const sumEks = allRows.reduce((a, b) => a + (b.otherAllowance || 0) + b.ekstraHonor + b.tahfidzHonor, 0);
       const extEks = this._state.ekstraRows.filter((l) => !l.isInternalMain).reduce((a, b) => a + Number(b.totalAmount || 0), 0);
       const setTxt = (id, txt) => {
         const el = container.querySelector(id);
@@ -716,6 +765,9 @@ const FinancePayrollModule = {
           bpjsDeduction: r.bpjsDeduction,
           installmentDeduction: r.installmentDeduction,
           otherDeduction: r.otherDeduction,
+          otherDeductionNote: r.otherDeductionNote || '',
+          otherAllowance: r.otherAllowance || 0,
+          otherAllowanceNote: r.otherAllowanceNote || '',
           totalDeductions: r.totalDeductions,
           baseNetSalary: r.baseNetSalary,
           ekstraHonor: r.ekstraHonor,
@@ -841,8 +893,11 @@ const FinancePayrollModule = {
     const allPembina = AppConfig.getEkstraPembinaCandidates(ctx.usersMap, ctx.payeesMap);
     const rowsHtml = lines.length ? lines.map((l, idx) => {
       const roleLabels = { pembina: 'Pembina Ekskul', pendamping: 'Pendamping', tahfidz: 'HW / Tahfidz', tahfidz_camp_leader: 'Tahfidz Camp (Koord)', tahfidz_camp_staff: 'Tahfidz Camp (Pendamping)', pengganti: 'Pengganti' };
-      const targetBadge = l.isInternalMain
-        ? `<span class="badge badge-success">Gaji Utama (${l.payrollTargetColumn === 'tahfidz' ? 'Tahfidz' : 'Ekstra'})</span>`
+      const targetHtml = l.isInternalMain
+        ? `<select class="pay-inline-select" data-eks-field="payrollTargetColumn" data-line-id="${this._esc(l.lineId)}">
+            <option value="ekstra" ${l.payrollTargetColumn !== 'tahfidz' ? 'selected' : ''}>Gaji Utama (Ekstra)</option>
+            <option value="tahfidz" ${l.payrollTargetColumn === 'tahfidz' ? 'selected' : ''}>Gaji Utama (Tahfidz/HW)</option>
+          </select>`
         : '<span class="badge badge-warning">Transfer Eksternal</span>';
       return `
         <tr data-eks-line="${this._esc(l.lineId)}">
@@ -852,8 +907,10 @@ const FinancePayrollModule = {
             <p class="pay-emp-sub">${this._esc(roleLabels[l.roleType] || l.roleType)}</p>
           </td>
           <td>${this._esc(l.activityName)}</td>
-          <td>${targetBadge}</td>
-          <td class="text-right">${this._rp(l.ratePerSession)}</td>
+          <td>${targetHtml}</td>
+          <td class="text-right">
+            <input type="number" min="0" step="5000" class="pay-inline-money" data-eks-field="ratePerSession" data-line-id="${this._esc(l.lineId)}" value="${l.ratePerSession}">
+          </td>
           <td class="text-center">
             <input type="number" min="0" class="pay-inline-num" data-eks-field="sessions" data-line-id="${this._esc(l.lineId)}" value="${l.sessions}">
             <span class="pay-cell-sub">Otomatis: ${l.autoSessions || 0}</span>
@@ -909,17 +966,50 @@ const FinancePayrollModule = {
           </div>
         </div>
         <div class="pay-ekstra-box" id="eks-quick-add-box">
-          <select id="eks-add-person" class="pay-select-sm">
-            <option value="">-- Pilih GTK / Pembina Pengganti --</option>
-            ${allPembina.map((p) => `<option value="${this._esc(p.id)}">${this._esc(p.name)}</option>`).join('')}
-          </select>
-          <input type="text" id="eks-add-activity" class="pay-search-input" placeholder="Kegiatan (mis. Futsal / Mengganti Bu Isna)">
-          <input type="number" id="eks-add-amount" class="pay-search-input" min="0" step="5000" value="${ctx.payrollConfig.rates.ekskulCoachRate}" placeholder="Nominal Honor (Rp)">
-          <select id="eks-add-col" class="pay-select-sm">
-            <option value="ekstra">Masuk Kolom Ekstra</option>
-            <option value="tahfidz">Masuk Kolom Tahfidz / HW</option>
-          </select>
-          <button type="button" class="btn btn-primary btn-sm" id="btn-eks-confirm-add"><i class="ph ph-plus-circle"></i> Tambahkan Baris</button>
+          <div class="form-group">
+            <label>Penerima (GTK / Eksternal / Bebas)</label>
+            <select id="eks-add-person" class="pay-select-sm">
+              <option value="">-- Pilih GTK / Pembina --</option>
+              <option value="__custom__">+ Ketik Nama Pengganti / Baru...</option>
+              ${allPembina.map((p) => `<option value="${this._esc(p.id)}">${this._esc(p.name)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group" id="eks-custom-name-wrap">
+            <label>Nama Pengganti Insidental</label>
+            <input type="text" id="eks-add-custom-name" class="pay-search-input" placeholder="Mis. Sandriya">
+            <label class="pay-checkbox-inline"><input type="checkbox" id="eks-add-save-ext"> Simpan ke Master Eksternal</label>
+          </div>
+          <div class="form-group">
+            <label>Kegiatan / Tugas</label>
+            <input type="text" id="eks-add-activity" class="pay-search-input" placeholder="Mis. Clasmeeting / Pengganti">
+          </div>
+          <div class="form-group">
+            <label>Tarif per Sesi (Rp)</label>
+            <input type="number" id="eks-add-amount" class="pay-search-input" min="0" step="5000" value="${ctx.payrollConfig.rates.ekskulCoachRate}">
+          </div>
+          <div class="form-group">
+            <label>Sesi</label>
+            <input type="number" id="eks-add-sessions" class="pay-search-input" min="0" value="1">
+          </div>
+          <div class="form-group">
+            <label>Hari Transport</label>
+            <input type="number" id="eks-add-transport-days" class="pay-search-input" min="0" value="0">
+          </div>
+          <div class="form-group">
+            <label>Masuk Kolom</label>
+            <select id="eks-add-col" class="pay-select-sm">
+              <option value="ekstra">Kolom Ekstra</option>
+              <option value="tahfidz">Kolom Tahfidz / HW</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Catatan</label>
+            <input type="text" id="eks-add-note" class="pay-search-input" placeholder="Mis. Mengganti Bu Lina">
+          </div>
+          <div class="form-group">
+            <label>&nbsp;</label>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-eks-confirm-add"><i class="ph ph-plus-circle"></i> Tambahkan Baris</button>
+          </div>
         </div>
         <div class="pay-table-wrap">
           <table class="pay-table">
@@ -955,46 +1045,83 @@ const FinancePayrollModule = {
       if (e.target.value) reloadPeriod(e.target.value);
     });
     const quickBox = container.querySelector('#eks-quick-add-box');
+    const customWrap = container.querySelector('#eks-custom-name-wrap');
     if (quickBox) quickBox.hidden = true;
+    if (customWrap) customWrap.hidden = true;
     container.querySelector('#btn-eks-add-manual')?.addEventListener('click', () => {
       if (quickBox) quickBox.hidden = !quickBox.hidden;
     });
-    container.querySelector('#btn-eks-confirm-add')?.addEventListener('click', () => {
-      const personId = container.querySelector('#eks-add-person')?.value || '';
+    container.querySelector('#eks-add-person')?.addEventListener('change', (e) => {
+      if (customWrap) customWrap.hidden = e.target.value !== '__custom__';
+    });
+    container.querySelector('#btn-eks-confirm-add')?.addEventListener('click', async () => {
+      const personVal = container.querySelector('#eks-add-person')?.value || '';
+      const customName = container.querySelector('#eks-add-custom-name')?.value.trim() || '';
+      const saveAsExt = Boolean(container.querySelector('#eks-add-save-ext')?.checked);
       const activityName = container.querySelector('#eks-add-activity')?.value.trim() || 'Honor Tambahan / Pengganti';
       const ratePerSession = Math.max(0, Number(container.querySelector('#eks-add-amount')?.value || 0));
+      const sessions = Math.max(0, Number(container.querySelector('#eks-add-sessions')?.value || 1));
+      const transportDays = Math.max(0, Number(container.querySelector('#eks-add-transport-days')?.value || 0));
       const payrollTargetColumn = container.querySelector('#eks-add-col')?.value === 'tahfidz' ? 'tahfidz' : 'ekstra';
-      if (!personId) {
-        alert('Pilih pembina atau pegawai terlebih dahulu.');
+      const noteText = container.querySelector('#eks-add-note')?.value.trim() || activityName;
+      if (!personVal || (personVal === '__custom__' && !customName)) {
+        alert('Pilih pembina atau ketik nama penerima insidental terlebih dahulu.');
         return;
       }
-      const ident = this._resolvePersonIdentity(personId, ctx.maps, ctx.dirMap, ctx.usersMap);
-      const prof = ctx.profilesMap[ident?.empId] || {};
-      const grp = AppConfig.resolveEmployeeSalaryGroup(prof, ident?.employee || {}, ident?.user || null);
-      const isInternalMain = !ident?.isExternal && (grp === 'gtk' || grp === 'ummi');
+      let personId = personVal;
+      let empId = personVal;
+      let userId = '';
+      let personName = customName;
+      let isInternalMain = false;
+      if (personVal === '__custom__') {
+        if (saveAsExt) {
+          const savedExt = await DB.saveExternalPayee(null, { name: customName, specialty: activityName, status: 'Aktif' });
+          if (savedExt && savedExt.id) {
+            personId = savedExt.id;
+            empId = savedExt.id;
+            personName = savedExt.name;
+            ctx.payeesMap[savedExt.id] = savedExt;
+          }
+        } else {
+          personId = `TEMP_${Date.now()}`;
+          empId = personId;
+        }
+      } else {
+        const ident = this._resolvePersonIdentity(personVal, ctx.maps, ctx.dirMap, ctx.usersMap);
+        const prof = ctx.profilesMap[ident?.empId] || {};
+        const grp = AppConfig.resolveEmployeeSalaryGroup(prof, ident?.employee || {}, ident?.user || null);
+        personId = ident?.personId || personVal;
+        empId = ident?.empId || personVal;
+        userId = ident?.userId || '';
+        personName = ident?.name || personVal;
+        isInternalMain = !ident?.isExternal && (grp === 'gtk' || grp === 'ummi');
+      }
+      const honorTotal = sessions * ratePerSession;
+      const transportRate = ctx.payrollConfig.rates.ekskulTransportRate;
+      const transportTotal = transportDays * transportRate;
       this._state.ekstraRows.push({
         lineId: `MAN_${Date.now()}`,
         assignmentId: '',
-        personId: ident?.personId || personId,
-        empId: ident?.empId || personId,
-        userId: ident?.userId || '',
-        personName: ident?.name || personId,
+        personId,
+        empId,
+        userId,
+        personName,
         ekstraId: '',
         activityName,
         roleType: 'pengganti',
         payrollTargetColumn,
         isInternalMain,
         autoSessions: 0,
-        sessions: 1,
+        sessions,
         ratePerSession,
-        honorTotal: ratePerSession,
-        transportEligible: false,
-        transportDays: 0,
-        transportRate: ctx.payrollConfig.rates.ekskulTransportRate,
-        transportTotal: 0,
+        honorTotal,
+        transportEligible: transportDays > 0,
+        transportDays,
+        transportRate,
+        transportTotal,
         substituteHonor: 0,
-        totalAmount: ratePerSession,
-        note: activityName
+        totalAmount: honorTotal + transportTotal,
+        note: noteText
       });
       this._paint(container, ctx);
     });
@@ -1060,7 +1187,8 @@ const FinancePayrollModule = {
       });
     });
     container.querySelectorAll('[data-eks-field]').forEach((inp) => {
-      inp.addEventListener('input', () => {
+      const eventName = inp.tagName === 'SELECT' ? 'change' : 'input';
+      inp.addEventListener(eventName, () => {
         const line = this._state.ekstraRows.find((x) => x.lineId === inp.dataset.lineId);
         if (!line) return;
         const field = inp.dataset.eksField;
@@ -1068,7 +1196,14 @@ const FinancePayrollModule = {
           line.note = inp.value;
           return;
         }
+        if (field === 'payrollTargetColumn') {
+          line.payrollTargetColumn = inp.value === 'tahfidz' ? 'tahfidz' : 'ekstra';
+          return;
+        }
         line[field] = Math.max(0, Number(inp.value || 0));
+        if (field === 'transportDays' && line.transportDays > 0) {
+          line.transportEligible = true;
+        }
         line.honorTotal = line.sessions * line.ratePerSession;
         line.transportTotal = line.transportDays * (line.transportRate || ctx.payrollConfig.rates.ekskulTransportRate);
         line.totalAmount = line.honorTotal + line.transportTotal + Number(line.substituteHonor || 0);
@@ -1116,18 +1251,22 @@ const FinancePayrollModule = {
     const filteredDir = dirList.filter((d) => {
       const p = ctx.profilesMap[d.id];
       const u = d.userId ? ctx.usersMap[d.userId] : null;
-      const grp = AppConfig.resolveEmployeeSalaryGroup(p || {}, d, u);
-      if (pf === 'missing' && p) return false;
+      const eff = AppConfig.resolvePayrollProfileDefaults(p || {}, d, u, ctx.payrollConfig);
+      const grp = eff.salaryGroup;
+      if (pf === 'missing' && eff.isHrComplete) return false;
       if ((pf === 'gtk' || pf === 'ummi' || pf === 'ekskul') && grp !== pf) return false;
-      if (pq && !`${d.name || ''} ${d.position || ''} ${d.structuralAmanah || ''} ${p?.golongan || d.golongan || ''}`.toLowerCase().includes(pq)) return false;
+      if (pq && !`${d.name || ''} ${d.position || ''} ${d.structuralAmanah || ''} ${eff.golongan || ''}`.toLowerCase().includes(pq)) return false;
       return true;
     });
     const profileRows = filteredDir.map((d, idx) => {
       const p = ctx.profilesMap[d.id] || {};
       const u = d.userId ? ctx.usersMap[d.userId] : null;
-      const grp = AppConfig.resolveEmployeeSalaryGroup(p, d, u);
-      const hasProfile = Boolean(ctx.profilesMap[d.id]);
-      const fam = (Number(p.spouseCount || 0) * ctx.payrollConfig.rates.spouseAllowance) + (Number(p.childCount || 0) * ctx.payrollConfig.rates.childAllowance);
+      const eff = AppConfig.resolvePayrollProfileDefaults(p, d, u, ctx.payrollConfig);
+      const grp = eff.salaryGroup;
+      const fam = (eff.spouseCount * ctx.payrollConfig.rates.spouseAllowance) + (eff.childCount * ctx.payrollConfig.rates.childAllowance);
+      const hrBadge = !eff.isHrComplete && grp !== 'ekskul'
+        ? '<span class="badge badge-warning">Lengkapi Golongan (Personalia)</span>'
+        : '<span class="badge badge-success">Sumber Personalia</span>';
       return `
         <tr>
           <td class="text-center">${idx + 1}</td>
@@ -1135,16 +1274,16 @@ const FinancePayrollModule = {
             <p class="pay-emp-name">${this._esc(d.name)}</p>
             <p class="pay-emp-sub">${this._esc(d.structuralAmanah || d.position || '-')} · ${this._esc(grp.toUpperCase())}</p>
           </td>
-          <td class="text-center">${this._esc(p.golongan || d.golongan || '-')}</td>
-          <td class="text-right">${this._rp(p.functionalSalary ?? 0)}</td>
-          <td class="text-right">${this._rp(p.structuralSalary ?? 0)}</td>
-          <td class="text-center">${p.maxTeachingLoad || 0} / ${p.actualTeachingLoad || 0}</td>
+          <td class="text-center">${this._esc(eff.golongan || '-')}</td>
+          <td class="text-right">${this._rp(eff.functionalSalary)}</td>
+          <td class="text-right">${this._rp(eff.structuralSalary)}</td>
+          <td class="text-center">${eff.maxTeachingLoad} / ${eff.actualTeachingLoad}</td>
           <td class="text-right">${this._rp(fam)}</td>
-          <td class="text-right">${this._rp(p.bpjsDeduction || 0)}</td>
-          <td class="text-center">${p.uigEligible === false ? '<span class="badge badge-outline">Tidak</span>' : '<span class="badge badge-success">Ya</span>'}</td>
-          <td class="text-center">${hasProfile ? '<span class="badge badge-success">Aktif</span>' : '<span class="badge badge-warning">Belum Diatur</span>'}</td>
+          <td class="text-right">${this._rp(eff.bpjsDeduction)}</td>
+          <td class="text-center">${eff.uigEligible === false ? '<span class="badge badge-outline">Tidak</span>' : '<span class="badge badge-success">Ya</span>'}</td>
+          <td class="text-center">${hrBadge}</td>
           <td class="action-cell">
-            <button type="button" class="btn btn-outline btn-sm" data-edit-profile="${this._esc(d.id)}"><i class="ph ph-pencil-simple"></i> Atur</button>
+            <button type="button" class="btn btn-outline btn-sm" data-edit-profile="${this._esc(d.id)}"><i class="ph ph-bank"></i> Rekening &amp; Potongan</button>
           </td>
         </tr>
       `;
@@ -1183,7 +1322,7 @@ const FinancePayrollModule = {
     return `
       <div class="card">
         <div class="card-header">
-          <h3 class="card-title">Master Komponen Gaji Pegawai (${filteredDir.length})</h3>
+          <h3 class="card-title">Master Finansial, Rekening &amp; Potongan Pegawai (${filteredDir.length})</h3>
           <div class="pay-actions-bar">
             <input type="search" id="pay-prof-search" class="pay-search-input" placeholder="Cari nama pegawai / golongan..." value="${this._esc(this._state.profileSearch)}">
             <select id="pay-prof-filter" class="pay-select-sm">
@@ -1191,7 +1330,7 @@ const FinancePayrollModule = {
               <option value="gtk" ${pf === 'gtk' ? 'selected' : ''}>GTK &amp; Tendik</option>
               <option value="ummi" ${pf === 'ummi' ? 'selected' : ''}>Guru BTQ Ummi</option>
               <option value="ekskul" ${pf === 'ekskul' ? 'selected' : ''}>Pembina Ekskul</option>
-              <option value="missing" ${pf === 'missing' ? 'selected' : ''}>Belum Diatur Profilnya</option>
+              <option value="missing" ${pf === 'missing' ? 'selected' : ''}>Belum Ada Golongan di Personalia</option>
             </select>
           </div>
         </div>
@@ -1311,6 +1450,31 @@ const FinancePayrollModule = {
     const c = AppConfig.normalizePayrollConfig(ctx.payrollConfig || {});
     const r = c.rates;
     const bku = c.bkuAccount;
+    const gradeRowsHtml = c.gradePresets.map((g, idx) => `
+      <tr data-grade-row="${idx}" data-grade-id="${this._esc(g.id)}">
+        <td class="text-center">${idx + 1}</td>
+        <td>
+          <select class="pay-inline-select" data-gp-field="group">
+            <option value="gtk" ${g.group !== 'ummi' ? 'selected' : ''}>GTK &amp; Tendik</option>
+            <option value="ummi" ${g.group === 'ummi' ? 'selected' : ''}>Guru Ummi</option>
+          </select>
+        </td>
+        <td><input type="text" class="pay-preset-input" data-gp-field="grade" value="${this._esc(g.grade)}"></td>
+        <td><input type="text" class="pay-preset-input" data-gp-field="label" value="${this._esc(g.label)}"></td>
+        <td><input type="number" min="0" step="50000" class="pay-preset-num" data-gp-field="defaultFunctionalSalary" value="${g.defaultFunctionalSalary}"></td>
+        <td><input type="number" min="0" class="pay-preset-num" data-gp-field="defaultMaxLoad" value="${g.defaultMaxLoad}"></td>
+        <td class="action-cell"><button type="button" class="btn btn-danger btn-sm" data-del-grade-row title="Hapus Preset"><i class="ph ph-trash"></i></button></td>
+      </tr>
+    `).join('');
+    const structRowsHtml = c.structuralPresets.map((s, idx) => `
+      <tr data-struct-row="${idx}" data-struct-id="${this._esc(s.id)}">
+        <td class="text-center">${idx + 1}</td>
+        <td><input type="text" class="pay-preset-input" data-sp-field="label" value="${this._esc(s.label)}"></td>
+        <td><input type="number" min="0" step="50000" class="pay-preset-num" data-sp-field="defaultStructuralSalary" value="${s.defaultStructuralSalary}"></td>
+        <td><input type="number" min="0" class="pay-preset-num" data-sp-field="defaultMaxLoad" value="${s.defaultMaxLoad}"></td>
+        <td class="action-cell"><button type="button" class="btn btn-danger btn-sm" data-del-struct-row title="Hapus Preset"><i class="ph ph-trash"></i></button></td>
+      </tr>
+    `).join('');
     return `
       <form id="form-payroll-config" class="pay-shell">
         <div class="card">
@@ -1340,6 +1504,48 @@ const FinancePayrollModule = {
           </div>
         </div>
         <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">Master Preset Golongan &amp; Gaji Fungsional (${c.gradePresets.length})</h3>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-cfg-add-grade"><i class="ph ph-plus"></i> Tambah Preset Golongan</button>
+          </div>
+          <div class="pay-table-wrap">
+            <table class="pay-table" id="cfg-grade-table">
+              <thead>
+                <tr>
+                  <th class="text-center">No</th>
+                  <th>Kelompok</th>
+                  <th>Golongan</th>
+                  <th>Label Preset</th>
+                  <th class="text-right">Gaji Fungsional (Rp)</th>
+                  <th class="text-right">Beban Maks (JP)</th>
+                  <th class="text-center">Aksi</th>
+                </tr>
+              </thead>
+              <tbody>${gradeRowsHtml}</tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">Master Preset Jabatan Struktural / Amanah (${c.structuralPresets.length})</h3>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-cfg-add-struct"><i class="ph ph-plus"></i> Tambah Preset Struktural</button>
+          </div>
+          <div class="pay-table-wrap">
+            <table class="pay-table" id="cfg-struct-table">
+              <thead>
+                <tr>
+                  <th class="text-center">No</th>
+                  <th>Label Amanah / Jabatan</th>
+                  <th class="text-right">Gaji Struktural (Rp)</th>
+                  <th class="text-right">Beban Maks (JP)</th>
+                  <th class="text-center">Aksi</th>
+                </tr>
+              </thead>
+              <tbody>${structRowsHtml}</tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
           <div class="card-header"><h3 class="card-title">Akun Otomatis Buku Kas Umum (Arus Kas)</h3></div>
           <div class="pay-config-grid">
             <div class="form-group"><label>Kategori Arus Kas</label><input type="text" id="cfg-bku-category" value="${this._esc(bku.category)}"></div>
@@ -1354,10 +1560,83 @@ const FinancePayrollModule = {
   _bindConfigTab(container, ctx) {
     const form = container.querySelector('#form-payroll-config');
     if (!form) return;
+    const renumberRows = (tbodySelector) => {
+      container.querySelectorAll(`${tbodySelector} tr`).forEach((tr, idx) => {
+        const firstTd = tr.querySelector('td');
+        if (firstTd) firstTd.textContent = String(idx + 1);
+      });
+    };
+    const bindRowDelete = (tr, tbodySelector) => {
+      tr.querySelector('[data-del-grade-row], [data-del-struct-row]')?.addEventListener('click', () => {
+        tr.remove();
+        renumberRows(tbodySelector);
+      });
+    };
+    container.querySelectorAll('#cfg-grade-table tbody tr').forEach((tr) => bindRowDelete(tr, '#cfg-grade-table tbody'));
+    container.querySelectorAll('#cfg-struct-table tbody tr').forEach((tr) => bindRowDelete(tr, '#cfg-struct-table tbody'));
+    container.querySelector('#btn-cfg-add-grade')?.addEventListener('click', () => {
+      const tbody = container.querySelector('#cfg-grade-table tbody');
+      if (!tbody) return;
+      const idx = tbody.querySelectorAll('tr').length;
+      const tr = document.createElement('tr');
+      tr.dataset.gradeId = `grade_custom_${Date.now()}`;
+      tr.innerHTML = `
+        <td class="text-center">${idx + 1}</td>
+        <td><select class="pay-inline-select" data-gp-field="group"><option value="gtk" selected>GTK &amp; Tendik</option><option value="ummi">Guru Ummi</option></select></td>
+        <td><input type="text" class="pay-preset-input" data-gp-field="grade" placeholder="Mis. III/b"></td>
+        <td><input type="text" class="pay-preset-input" data-gp-field="label" placeholder="Mis. III/b Baru"></td>
+        <td><input type="number" min="0" step="50000" class="pay-preset-num" data-gp-field="defaultFunctionalSalary" value="0"></td>
+        <td><input type="number" min="0" class="pay-preset-num" data-gp-field="defaultMaxLoad" value="20"></td>
+        <td class="action-cell"><button type="button" class="btn btn-danger btn-sm" data-del-grade-row title="Hapus Preset"><i class="ph ph-trash"></i></button></td>
+      `;
+      tbody.appendChild(tr);
+      bindRowDelete(tr, '#cfg-grade-table tbody');
+    });
+    container.querySelector('#btn-cfg-add-struct')?.addEventListener('click', () => {
+      const tbody = container.querySelector('#cfg-struct-table tbody');
+      if (!tbody) return;
+      const idx = tbody.querySelectorAll('tr').length;
+      const tr = document.createElement('tr');
+      tr.dataset.structId = `str_custom_${Date.now()}`;
+      tr.innerHTML = `
+        <td class="text-center">${idx + 1}</td>
+        <td><input type="text" class="pay-preset-input" data-sp-field="label" placeholder="Mis. Koordinator Tim"></td>
+        <td><input type="number" min="0" step="50000" class="pay-preset-num" data-sp-field="defaultStructuralSalary" value="0"></td>
+        <td><input type="number" min="0" class="pay-preset-num" data-sp-field="defaultMaxLoad" value="18"></td>
+        <td class="action-cell"><button type="button" class="btn btn-danger btn-sm" data-del-struct-row title="Hapus Preset"><i class="ph ph-trash"></i></button></td>
+      `;
+      tbody.appendChild(tr);
+      bindRowDelete(tr, '#cfg-struct-table tbody');
+    });
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const numVal = (id) => Math.max(0, Number(container.querySelector(id)?.value || 0));
       const strVal = (id) => String(container.querySelector(id)?.value || '').trim();
+      const gradePresets = [];
+      container.querySelectorAll('#cfg-grade-table tbody tr').forEach((tr, idx) => {
+        const grade = String(tr.querySelector('[data-gp-field="grade"]')?.value || '').trim();
+        const label = String(tr.querySelector('[data-gp-field="label"]')?.value || '').trim();
+        if (!grade && !label) return;
+        gradePresets.push({
+          id: tr.dataset.gradeId || `grade_${idx}`,
+          group: tr.querySelector('[data-gp-field="group"]')?.value === 'ummi' ? 'ummi' : 'gtk',
+          grade: grade || label,
+          label: label || grade,
+          defaultFunctionalSalary: Math.max(0, Number(tr.querySelector('[data-gp-field="defaultFunctionalSalary"]')?.value || 0)),
+          defaultMaxLoad: Math.max(0, Number(tr.querySelector('[data-gp-field="defaultMaxLoad"]')?.value || 0))
+        });
+      });
+      const structuralPresets = [];
+      container.querySelectorAll('#cfg-struct-table tbody tr').forEach((tr, idx) => {
+        const label = String(tr.querySelector('[data-sp-field="label"]')?.value || '').trim();
+        if (!label) return;
+        structuralPresets.push({
+          id: tr.dataset.structId || `str_${idx}`,
+          label,
+          defaultStructuralSalary: Math.max(0, Number(tr.querySelector('[data-sp-field="defaultStructuralSalary"]')?.value || 0)),
+          defaultMaxLoad: Math.max(0, Number(tr.querySelector('[data-sp-field="defaultMaxLoad"]')?.value || 0))
+        });
+      });
       const nextCfg = {
         ...ctx.payrollConfig,
         rates: {
@@ -1375,6 +1654,8 @@ const FinancePayrollModule = {
           ekskulTahfidzCampStaffRate: numVal('#cfg-ekskulTahfidzCampStaffRate'),
           ekskulTransportRate: numVal('#cfg-ekskulTransportRate')
         },
+        gradePresets,
+        structuralPresets,
         bkuAccount: {
           category: strVal('#cfg-bku-category'),
           accountCode: strVal('#cfg-bku-code'),
@@ -1383,7 +1664,7 @@ const FinancePayrollModule = {
         }
       };
       await DB.savePayrollConfig(nextCfg);
-      if (App.showToast) App.showToast('Konfigurasi tarif payroll berhasil disimpan dan langsung berlaku untuk perhitungan.', 'success');
+      if (App.showToast) App.showToast('Konfigurasi tarif, preset golongan & struktural berhasil disimpan.', 'success');
       await this.render(container);
     });
   },
@@ -1392,75 +1673,43 @@ const FinancePayrollModule = {
     if (!host) return;
     const prof = ctx.profilesMap[emp.id] || {};
     const user = emp.userId ? ctx.usersMap[emp.userId] : null;
-    const grp = AppConfig.resolveEmployeeSalaryGroup(prof, emp, user);
     const c = AppConfig.normalizePayrollConfig(ctx.payrollConfig || {});
+    const eff = AppConfig.resolvePayrollProfileDefaults(prof, emp, user, c);
+    const grpLabel = eff.salaryGroup === 'ummi' ? 'Guru BTQ Ummi' : (eff.salaryGroup === 'ekskul' ? 'Pembina Ekskul Khusus' : 'GTK & Tendik');
+    const golText = eff.matchedGradePresetLabel ? `${eff.matchedGradePresetLabel} (${eff.golongan})` : (eff.golongan || '-');
+    const strText = eff.matchedStructPresetLabel ? `${eff.matchedStructPresetLabel}${eff.structuralRoleLabel && eff.structuralRoleLabel !== eff.matchedStructPresetLabel ? ` · ${eff.structuralRoleLabel}` : ''}` : (eff.structuralRoleLabel || '-');
+    const famText = `${eff.spouseCount > 0 ? 'Menikah' : 'Belum Menikah'}${eff.childCount > 0 ? `, ${eff.childCount} Anak` : ''}`;
     host.innerHTML = `
       <div class="modal-overlay active" id="modal-pay-profile">
         <div class="modal modal-lg">
           <div class="modal-header">
-            <h3 class="modal-title">Atur Komponen Gaji — ${this._esc(emp.name)}</h3>
+            <h3 class="modal-title">Pengaturan Keuangan &amp; Rekening — ${this._esc(emp.name)}</h3>
             <button type="button" class="btn-icon" id="close-pay-prof"><i class="ph ph-x"></i></button>
           </div>
           <form id="form-pay-prof">
             <div class="modal-body">
+              <div class="pay-hr-readonly-box">
+                <div class="pay-hr-readonly-head">
+                  <span><i class="ph ph-lock-key"></i> Data Kepegawaian Satu Pintu (Sumber: Personalia)</span>
+                  <span class="badge ${eff.isHrComplete ? 'badge-success' : 'badge-warning'}">${eff.isHrComplete ? 'Tersinkron Otomatis' : 'Golongan Belum Diisi Personalia'}</span>
+                </div>
+                <div class="pay-hr-readonly-grid">
+                  <div class="pay-hr-readonly-item"><span class="pay-hr-readonly-label">Kelompok</span><span class="pay-hr-readonly-val">${this._esc(grpLabel)}</span></div>
+                  <div class="pay-hr-readonly-item"><span class="pay-hr-readonly-label">Skala &amp; Golongan</span><span class="pay-hr-readonly-val">${this._esc(golText)} (${this._rp(eff.functionalSalary)})</span></div>
+                  <div class="pay-hr-readonly-item"><span class="pay-hr-readonly-label">Amanah Struktural</span><span class="pay-hr-readonly-val">${this._esc(strText)} (${this._rp(eff.structuralSalary)})</span></div>
+                  <div class="pay-hr-readonly-item"><span class="pay-hr-readonly-label">Beban Mengajar (Maks / Aktual)</span><span class="pay-hr-readonly-val">${eff.maxTeachingLoad} / ${eff.actualTeachingLoad} JP</span></div>
+                  <div class="pay-hr-readonly-item"><span class="pay-hr-readonly-label">Status Keluarga</span><span class="pay-hr-readonly-val">${this._esc(famText)}</span></div>
+                </div>
+                <p class="pay-hr-readonly-note">Perubahan pangkat, golongan, amanah struktural, beban mengajar (JP), dan keluarga dilakukan satu pintu oleh Personalia pada menu <strong>Data Kepegawaian</strong>. Keuangan hanya mengatur tarif skala serta rekening &amp; potongan di bawah ini.</p>
+              </div>
               <div class="pay-modal-grid">
                 <div class="form-group">
-                  <label>Kelompok Payroll</label>
-                  <select id="prof-salaryGroup">
-                    <option value="gtk" ${grp === 'gtk' ? 'selected' : ''}>GTK &amp; Tendik</option>
-                    <option value="ummi" ${grp === 'ummi' ? 'selected' : ''}>Guru BTQ Ummi</option>
-                    <option value="ekskul" ${grp === 'ekskul' ? 'selected' : ''}>Pembina Ekskul Khusus</option>
-                  </select>
-                </div>
-                <div class="form-group">
-                  <label>Bantuan Preset Golongan</label>
-                  <select id="prof-grade-preset">
-                    <option value="">-- Pilih untuk mengisi otomatis --</option>
-                    ${c.gradePresets.map((g) => `<option value="${this._esc(g.id)}">${this._esc(g.label)} (${this._rp(g.defaultFunctionalSalary)})</option>`).join('')}
-                  </select>
-                </div>
-                <div class="form-group">
-                  <label>Golongan</label>
-                  <input type="text" id="prof-golongan" value="${this._esc(prof.golongan || emp.golongan || '')}" placeholder="Contoh: III/c, Kontrak +, III C">
-                </div>
-                <div class="form-group">
-                  <label>Gaji Fungsional (Rp)</label>
-                  <input type="number" min="0" id="prof-functionalSalary" value="${Number(prof.functionalSalary ?? 0)}">
-                </div>
-                <div class="form-group">
-                  <label>Bantuan Preset Struktural</label>
-                  <select id="prof-str-preset">
-                    <option value="">-- Pilih untuk mengisi otomatis --</option>
-                    ${c.structuralPresets.map((s) => `<option value="${this._esc(s.id)}">${this._esc(s.label)} (${this._rp(s.defaultStructuralSalary)})</option>`).join('')}
-                  </select>
-                </div>
-                <div class="form-group">
-                  <label>Gaji Struktural / Tugas (Rp)</label>
-                  <input type="number" min="0" id="prof-structuralSalary" value="${Number(prof.structuralSalary ?? 0)}">
-                </div>
-                <div class="form-group">
-                  <label>Beban Maksimal Mengajar (JP)</label>
-                  <input type="number" min="0" id="prof-maxTeachingLoad" value="${Number(prof.maxTeachingLoad ?? 0)}">
-                </div>
-                <div class="form-group">
-                  <label>Beban Mengajar Aktual (JP)</label>
-                  <input type="number" min="0" id="prof-actualTeachingLoad" value="${Number(prof.actualTeachingLoad ?? 0)}">
-                </div>
-                <div class="form-group">
-                  <label>Tunjangan Suami/Istri (Jumlah: 0 atau 1)</label>
-                  <input type="number" min="0" max="1" id="prof-spouseCount" value="${Number(prof.spouseCount ?? 0)}">
-                </div>
-                <div class="form-group">
-                  <label>Tunjangan Anak (Jumlah: 0, 1, ...)</label>
-                  <input type="number" min="0" max="10" id="prof-childCount" value="${Number(prof.childCount ?? 0)}">
-                </div>
-                <div class="form-group">
                   <label>Potongan BPJS Bulanan (Rp)</label>
-                  <input type="number" min="0" id="prof-bpjsDeduction" value="${Number(prof.bpjsDeduction ?? 0)}">
+                  <input type="number" min="0" id="prof-bpjsDeduction" value="${eff.bpjsDeduction}">
                 </div>
                 <div class="form-group">
                   <label>Angsuran Rutin Default (Rp)</label>
-                  <input type="number" min="0" id="prof-defaultInstallment" value="${Number(prof.defaultInstallment ?? 0)}">
+                  <input type="number" min="0" id="prof-defaultInstallment" value="${eff.defaultInstallment}">
                 </div>
                 <div class="form-group">
                   <label>Nama Bank</label>
@@ -1472,16 +1721,16 @@ const FinancePayrollModule = {
                 </div>
               </div>
               <div class="pay-check-row">
-                <label class="pay-check-label"><input type="checkbox" id="prof-healthEligible" ${prof.healthEligible !== false ? 'checked' : ''}> Dapat T. Kesehatan</label>
-                <label class="pay-check-label"><input type="checkbox" id="prof-transportEligible" ${prof.transportEligible !== false ? 'checked' : ''}> Dapat Transport Harian</label>
-                <label class="pay-check-label"><input type="checkbox" id="prof-onTimeEligible" ${prof.onTimeEligible !== false ? 'checked' : ''}> Dapat T. Tepat Waktu</label>
-                <label class="pay-check-label"><input type="checkbox" id="prof-uigEligible" ${prof.uigEligible !== false ? 'checked' : ''}> Potong UIG (${c.rates.uigPercent}%)</label>
+                <label class="pay-check-label"><input type="checkbox" id="prof-healthEligible" ${eff.healthEligible ? 'checked' : ''}> Dapat T. Kesehatan</label>
+                <label class="pay-check-label"><input type="checkbox" id="prof-transportEligible" ${eff.transportEligible ? 'checked' : ''}> Dapat Transport Harian</label>
+                <label class="pay-check-label"><input type="checkbox" id="prof-onTimeEligible" ${eff.onTimeEligible ? 'checked' : ''}> Dapat T. Tepat Waktu</label>
+                <label class="pay-check-label"><input type="checkbox" id="prof-uigEligible" ${eff.uigEligible ? 'checked' : ''}> Potong UIG (${c.rates.uigPercent}%)</label>
                 <label class="pay-check-label"><input type="checkbox" id="prof-payrollActive" ${prof.payrollActive !== false ? 'checked' : ''}> Aktif di Penggajian Bulanan</label>
               </div>
             </div>
             <div class="modal-footer">
               <button type="button" class="btn btn-outline" id="cancel-pay-prof">Batal</button>
-              <button type="submit" class="btn btn-primary"><i class="ph ph-floppy-disk"></i> Simpan Profil Gaji</button>
+              <button type="submit" class="btn btn-primary"><i class="ph ph-floppy-disk"></i> Simpan Data Keuangan</button>
             </div>
           </form>
         </div>
@@ -1490,33 +1739,10 @@ const FinancePayrollModule = {
     const close = () => { host.innerHTML = ''; };
     host.querySelector('#close-pay-prof')?.addEventListener('click', close);
     host.querySelector('#cancel-pay-prof')?.addEventListener('click', close);
-    host.querySelector('#prof-grade-preset')?.addEventListener('change', (e) => {
-      const p = c.gradePresets.find((x) => x.id === e.target.value);
-      if (!p) return;
-      host.querySelector('#prof-golongan').value = p.grade;
-      host.querySelector('#prof-functionalSalary').value = p.defaultFunctionalSalary;
-      if (p.defaultMaxLoad > 0 && Number(host.querySelector('#prof-maxTeachingLoad').value || 0) === 0) {
-        host.querySelector('#prof-maxTeachingLoad').value = p.defaultMaxLoad;
-      }
-    });
-    host.querySelector('#prof-str-preset')?.addEventListener('change', (e) => {
-      const s = c.structuralPresets.find((x) => x.id === e.target.value);
-      if (!s) return;
-      host.querySelector('#prof-structuralSalary').value = s.defaultStructuralSalary;
-      if (s.defaultMaxLoad > 0) host.querySelector('#prof-maxTeachingLoad').value = s.defaultMaxLoad;
-    });
     host.querySelector('#form-pay-prof')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       await DB.savePayrollProfile(emp.id, {
         userId: emp.userId || '',
-        salaryGroup: host.querySelector('#prof-salaryGroup').value,
-        golongan: host.querySelector('#prof-golongan').value.trim(),
-        functionalSalary: Number(host.querySelector('#prof-functionalSalary').value || 0),
-        structuralSalary: Number(host.querySelector('#prof-structuralSalary').value || 0),
-        maxTeachingLoad: Number(host.querySelector('#prof-maxTeachingLoad').value || 0),
-        actualTeachingLoad: Number(host.querySelector('#prof-actualTeachingLoad').value || 0),
-        spouseCount: Number(host.querySelector('#prof-spouseCount').value || 0),
-        childCount: Number(host.querySelector('#prof-childCount').value || 0),
         bpjsDeduction: Number(host.querySelector('#prof-bpjsDeduction').value || 0),
         defaultInstallment: Number(host.querySelector('#prof-defaultInstallment').value || 0),
         bankName: host.querySelector('#prof-bankName').value.trim(),
@@ -1528,7 +1754,7 @@ const FinancePayrollModule = {
         payrollActive: host.querySelector('#prof-payrollActive').checked
       });
       close();
-      if (App.showToast) App.showToast(`Profil gaji ${emp.name} diperbarui.`, 'success');
+      if (App.showToast) App.showToast(`Pengaturan keuangan ${emp.name} diperbarui.`, 'success');
       await this.render(container);
     });
   },
@@ -1609,7 +1835,11 @@ const FinancePayrollModule = {
               <div class="form-group">
                 <label>Tautkan ke Cabang Ekskul (untuk tarik presensi otomatis)</label>
                 <select id="asg-ekstraId">
-                  <option value="">-- Kegiatan Non-Ekskul / Tahfidz Camp --</option>
+                  <option value="">-- Kegiatan Non-Presensi Ekskul --</option>
+                  <option value="TAHFIDZ_CAMP" ${asg?.ekstraId === 'TAHFIDZ_CAMP' ? 'selected' : ''}>Tahfidz Camp (Kegiatan Khusus)</option>
+                  <option value="GURU_HW" ${asg?.ekstraId === 'GURU_HW' ? 'selected' : ''}>Hizbul Wathan (HW)</option>
+                  <option value="CLASMEETING" ${asg?.ekstraId === 'CLASMEETING' ? 'selected' : ''}>Clasmeeting / Panitia</option>
+                  <option value="INSIDENTAL" ${asg?.ekstraId === 'INSIDENTAL' ? 'selected' : ''}>Kegiatan Insidental Lainnya</option>
                   ${ekskulArr.map((e) => `<option value="${this._esc(e.id)}" ${asg?.ekstraId === e.id ? 'selected' : ''}>${this._esc(e.name)}</option>`).join('')}
                 </select>
               </div>
@@ -1801,7 +2031,17 @@ const FinancePayrollModule = {
           </div>
           <div class="modal-body" id="pay-slip-print-area">
             <div class="pay-ekstra-box pay-no-print">
+              <div class="form-group"><label>Gaji Fungsional Bulan Ini (Rp)</label><input type="number" min="0" step="50000" id="slip-adj-func" value="${Number(row.functionalSalary || 0)}"></div>
+              <div class="form-group"><label>Gaji Struktural Bulan Ini (Rp)</label><input type="number" min="0" step="50000" id="slip-adj-struc" value="${Number(row.structuralSalary || 0)}"></div>
+              <div class="form-group"><label>Beban Ajar Aktual (JP)</label><input type="number" min="0" id="slip-adj-load" value="${Number(row.actualTeachingLoad || 0)}"></div>
+              <div class="form-group"><label>Tunjangan Kesehatan (Rp)</label><input type="number" min="0" step="10000" id="slip-adj-health" value="${Number(row.healthAllowance || 0)}"></div>
+              <div class="form-group"><label>Tunjangan Keluarga (Rp)</label><input type="number" min="0" step="50000" id="slip-adj-family" value="${Number(row.familyAllowance || 0)}"></div>
+              <div class="form-group"><label>Potongan BPJS Bulan Ini (Rp)</label><input type="number" min="0" step="1000" id="slip-adj-bpjs" value="${Number(row.bpjsDeduction || 0)}"></div>
+              <div class="form-group"><label>Angsuran / Kasbon (Rp)</label><input type="number" min="0" step="10000" id="slip-adj-inst" value="${Number(row.installmentDeduction || 0)}"></div>
               <div class="form-group"><label>Potongan Lainnya (Rp)</label><input type="number" min="0" step="1000" id="slip-adj-other" value="${Number(row.otherDeduction || 0)}"></div>
+              <div class="form-group"><label>Keterangan Potongan Lain</label><input type="text" id="slip-adj-other-note" value="${this._esc(row.otherDeductionNote || '')}" placeholder="Opsional"></div>
+              <div class="form-group"><label>Tunjangan / Bonus Lain (Rp)</label><input type="number" min="0" step="10000" id="slip-adj-bonus" value="${Number(row.otherAllowance || 0)}"></div>
+              <div class="form-group"><label>Keterangan Tunjangan Lain</label><input type="text" id="slip-adj-bonus-note" value="${this._esc(row.otherAllowanceNote || '')}" placeholder="Mis. Panitia Clasmeeting"></div>
               <div class="form-group"><label>Honor Ekstra (Rp)</label><input type="number" min="0" step="5000" id="slip-adj-ekstra" value="${Number(row.ekstraHonor || 0)}"></div>
               <div class="form-group"><label>Honor Tahfidz / HW (Rp)</label><input type="number" min="0" step="5000" id="slip-adj-tahfidz" value="${Number(row.tahfidzHonor || 0)}"></div>
               <div class="form-group">
@@ -1816,7 +2056,10 @@ const FinancePayrollModule = {
               </div>
               <div class="form-group">
                 <label>&nbsp;</label>
-                <button type="button" class="btn btn-primary btn-sm" id="btn-apply-slip-adj"><i class="ph ph-check"></i> Terapkan Penyesuaian</button>
+                <div class="pay-actions-bar">
+                  <button type="button" class="btn btn-primary btn-sm" id="btn-apply-slip-adj"><i class="ph ph-check"></i> Terapkan</button>
+                  <button type="button" class="btn btn-outline btn-sm" id="btn-reset-slip-adj"><i class="ph ph-arrow-counter-clockwise"></i> Reset Master</button>
+                </div>
               </div>
             </div>
             <div class="salary-slip-sheet">
@@ -1858,12 +2101,38 @@ const FinancePayrollModule = {
     host.querySelector('#cancel-pay-slip')?.addEventListener('click', close);
     host.querySelector('#btn-print-modal-slip')?.addEventListener('click', () => window.print());
     host.querySelector('#btn-apply-slip-adj')?.addEventListener('click', () => {
+      row.functionalSalary = Math.max(0, Number(host.querySelector('#slip-adj-func')?.value || 0));
+      row.structuralSalary = Math.max(0, Number(host.querySelector('#slip-adj-struc')?.value || 0));
+      row.actualTeachingLoad = Math.max(0, Number(host.querySelector('#slip-adj-load')?.value || 0));
+      row.healthAllowance = Math.max(0, Number(host.querySelector('#slip-adj-health')?.value || 0));
+      row.familyAllowance = Math.max(0, Number(host.querySelector('#slip-adj-family')?.value || 0));
+      row.bpjsDeduction = Math.max(0, Number(host.querySelector('#slip-adj-bpjs')?.value || 0));
+      row.installmentDeduction = Math.max(0, Number(host.querySelector('#slip-adj-inst')?.value || 0));
       row.otherDeduction = Math.max(0, Number(host.querySelector('#slip-adj-other')?.value || 0));
+      row.otherDeductionNote = String(host.querySelector('#slip-adj-other-note')?.value || '').trim();
+      row.otherAllowance = Math.max(0, Number(host.querySelector('#slip-adj-bonus')?.value || 0));
+      row.otherAllowanceNote = String(host.querySelector('#slip-adj-bonus-note')?.value || '').trim();
       row.ekstraHonor = Math.max(0, Number(host.querySelector('#slip-adj-ekstra')?.value || 0));
       row.tahfidzHonor = Math.max(0, Number(host.querySelector('#slip-adj-tahfidz')?.value || 0));
       row._customRowStatus = host.querySelector('#slip-adj-status')?.value || '';
       if (row._customRowStatus) row.status = row._customRowStatus;
       this._recalcDraftRow(row.empId, ctx);
+      this._paint(container, ctx);
+      this._openSlipPreviewModal(container, ctx, this._state.draftRows[row.empId]);
+    });
+    host.querySelector('#btn-reset-slip-adj')?.addEventListener('click', () => {
+      const resetCalc = AppConfig.calculatePayrollRow({
+        profile: row.profile,
+        employee: row.employee,
+        user: row.user,
+        config: ctx.payrollConfig,
+        attendanceSummary: row.attSummary,
+        monthlyInput: {},
+        ekstraSummary: row.ekstraSummary
+      });
+      row._customRowStatus = '';
+      row.status = ctx.periodMeta?.status || 'Draft';
+      Object.assign(row, resetCalc);
       this._paint(container, ctx);
       this._openSlipPreviewModal(container, ctx, this._state.draftRows[row.empId]);
     });
@@ -1887,13 +2156,18 @@ const FinancePayrollModule = {
       T_Kesehatan: r.healthAllowance,
       T_Keluarga: r.familyAllowance,
       Hari_Hadir: r.presentDays,
+      Tarif_Transport: r.transportRate,
       T_Transport: r.transportTotal,
       Hari_Tepat_Waktu: r.onTimeDays,
+      Tarif_Tepat_Waktu: r.onTimeRate,
       T_Tepat_Waktu: r.onTimeTotal,
       BPJS: r.bpjsDeduction,
       UIG: r.uigDeduction,
       Angsuran: r.installmentDeduction,
       Potongan_Lain: r.otherDeduction,
+      Ket_Potongan: r.otherDeductionNote || '',
+      Tunjangan_Lain: r.otherAllowance || 0,
+      Ket_Tunjangan: r.otherAllowanceNote || '',
       Ekstra: r.ekstraHonor,
       Tahfidz_HW: r.tahfidzHonor,
       Gaji_Bersih: r.netSalary,
@@ -1901,6 +2175,38 @@ const FinancePayrollModule = {
       Rekening: r.profile?.bankAccount || '',
       Status: r.status
     }));
+    sheet1Data.push({
+      No: '',
+      Kelompok: '',
+      Nama: 'TOTAL',
+      Amanah: `${rows.length} Pegawai`,
+      Golongan: '',
+      Gaji_Fungsional: rows.reduce((a, b) => a + b.functionalSalary, 0),
+      Gaji_Struktural: rows.reduce((a, b) => a + b.structuralSalary, 0),
+      Lebih_Beban_JP: rows.reduce((a, b) => a + b.excessHours, 0),
+      Honor_Lebih_Beban: rows.reduce((a, b) => a + b.overloadSalary, 0),
+      T_Kesehatan: rows.reduce((a, b) => a + b.healthAllowance, 0),
+      T_Keluarga: rows.reduce((a, b) => a + b.familyAllowance, 0),
+      Hari_Hadir: rows.reduce((a, b) => a + b.presentDays, 0),
+      Tarif_Transport: '',
+      T_Transport: rows.reduce((a, b) => a + b.transportTotal, 0),
+      Hari_Tepat_Waktu: rows.reduce((a, b) => a + b.onTimeDays, 0),
+      Tarif_Tepat_Waktu: '',
+      T_Tepat_Waktu: rows.reduce((a, b) => a + b.onTimeTotal, 0),
+      BPJS: rows.reduce((a, b) => a + b.bpjsDeduction, 0),
+      UIG: rows.reduce((a, b) => a + b.uigDeduction, 0),
+      Angsuran: rows.reduce((a, b) => a + b.installmentDeduction, 0),
+      Potongan_Lain: rows.reduce((a, b) => a + (b.otherDeduction || 0), 0),
+      Ket_Potongan: '',
+      Tunjangan_Lain: rows.reduce((a, b) => a + (b.otherAllowance || 0), 0),
+      Ket_Tunjangan: '',
+      Ekstra: rows.reduce((a, b) => a + b.ekstraHonor, 0),
+      Tahfidz_HW: rows.reduce((a, b) => a + b.tahfidzHonor, 0),
+      Gaji_Bersih: rows.reduce((a, b) => a + b.netSalary, 0),
+      Bank: '',
+      Rekening: '',
+      Status: ''
+    });
     const sheet2Data = this._state.ekstraRows.map((l, i) => ({
       No: i + 1,
       Nama: l.personName,
@@ -1916,6 +2222,21 @@ const FinancePayrollModule = {
       Total: l.totalAmount,
       Catatan: l.note || ''
     }));
+    sheet2Data.push({
+      No: '',
+      Nama: 'TOTAL',
+      Kegiatan: `${this._state.ekstraRows.length} Baris`,
+      Peran: '',
+      Jalur: '',
+      Tarif_Sesi: '',
+      Sesi: this._state.ekstraRows.reduce((a, b) => a + Number(b.sessions || 0), 0),
+      Honor_Sesi: this._state.ekstraRows.reduce((a, b) => a + Number(b.honorTotal || 0), 0),
+      Hari_Transport: this._state.ekstraRows.reduce((a, b) => a + Number(b.transportDays || 0), 0),
+      Transport: this._state.ekstraRows.reduce((a, b) => a + Number(b.transportTotal || 0), 0),
+      Honor_Pengganti: this._state.ekstraRows.reduce((a, b) => a + Number(b.substituteHonor || 0), 0),
+      Total: this._state.ekstraRows.reduce((a, b) => a + Number(b.totalAmount || 0), 0),
+      Catatan: ''
+    });
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sheet1Data), 'GAJI_GTK_UMMI');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sheet2Data), 'KO_EKSTRAKURIKULER');

@@ -2599,10 +2599,16 @@ const DB = {
       nik: data.nik !== undefined ? data.nik : (existingEmp.nik || ''),
       nbm: data.nbm !== undefined ? data.nbm : (existingEmp.nbm || ''),
       nuptk: data.nuptk !== undefined ? data.nuptk : (existingEmp.nuptk || ''),
+      structuralPresetId: data.structuralPresetId !== undefined ? String(data.structuralPresetId).trim() : (existingEmp.structuralPresetId || ''),
       structuralAmanah: data.structuralAmanah !== undefined ? data.structuralAmanah : (existingEmp.structuralAmanah || ''),
       position: data.position || existingEmp.position || existingUser.jabatan || 'Guru',
       employmentStatus: data.employmentStatus || existingEmp.employmentStatus || 'GTY',
+      gradePresetId: data.gradePresetId !== undefined ? String(data.gradePresetId).trim() : (existingEmp.gradePresetId || ''),
       golongan: data.golongan !== undefined ? data.golongan : (existingEmp.golongan || ''),
+      maxTeachingLoad: data.maxTeachingLoad !== undefined ? Math.max(0, Number(data.maxTeachingLoad || 0)) : Number(existingEmp.maxTeachingLoad || 0),
+      actualTeachingLoad: data.actualTeachingLoad !== undefined ? Math.max(0, Number(data.actualTeachingLoad || 0)) : Number(existingEmp.actualTeachingLoad || 0),
+      maritalStatus: data.maritalStatus !== undefined ? String(data.maritalStatus).trim() : (existingEmp.maritalStatus || ''),
+      childrenCount: data.childrenCount !== undefined ? Math.max(0, Number(data.childrenCount || 0)) : Number(existingEmp.childrenCount || 0),
       birthPlace: AppConfig.normalizePlaceName ? AppConfig.normalizePlaceName(data.birthPlace !== undefined ? data.birthPlace : (existingEmp.birthPlace || '')) : (data.birthPlace !== undefined ? data.birthPlace : (existingEmp.birthPlace || '')),
       birthDate: data.birthDate !== undefined ? data.birthDate : (existingEmp.birthDate || ''),
       phone: data.phone !== undefined ? data.phone : (existingEmp.phone || ''),
@@ -3402,21 +3408,11 @@ const DB = {
     const existing = await this._read(`finance/payroll_profiles/${empId}`, {});
     const nowIso = new Date().toISOString();
     const payload = {
-      ...existing,
       empId,
       userId: data.userId !== undefined ? data.userId : (existing.userId || ''),
-      salaryGroup: data.salaryGroup || existing.salaryGroup || 'gtk',
       payrollActive: data.payrollActive !== undefined ? Boolean(data.payrollActive) : (existing.payrollActive !== false),
-      golongan: data.golongan !== undefined ? String(data.golongan).trim() : (existing.golongan || ''),
-      structuralRoleLabel: data.structuralRoleLabel !== undefined ? String(data.structuralRoleLabel).trim() : (existing.structuralRoleLabel || ''),
-      functionalSalary: data.functionalSalary !== undefined ? Number(data.functionalSalary || 0) : Number(existing.functionalSalary || 0),
-      structuralSalary: data.structuralSalary !== undefined ? Number(data.structuralSalary || 0) : Number(existing.structuralSalary || 0),
-      maxTeachingLoad: data.maxTeachingLoad !== undefined ? Number(data.maxTeachingLoad || 0) : Number(existing.maxTeachingLoad || 0),
-      actualTeachingLoad: data.actualTeachingLoad !== undefined ? Number(data.actualTeachingLoad || 0) : Number(existing.actualTeachingLoad || 0),
       overloadRateOverride: data.overloadRateOverride !== undefined ? Number(data.overloadRateOverride || 0) : Number(existing.overloadRateOverride || 0),
       healthEligible: data.healthEligible !== undefined ? Boolean(data.healthEligible) : (existing.healthEligible !== false),
-      spouseCount: data.spouseCount !== undefined ? Number(data.spouseCount || 0) : Number(existing.spouseCount || 0),
-      childCount: data.childCount !== undefined ? Number(data.childCount || 0) : Number(existing.childCount || 0),
       transportEligible: data.transportEligible !== undefined ? Boolean(data.transportEligible) : (existing.transportEligible !== false),
       onTimeEligible: data.onTimeEligible !== undefined ? Boolean(data.onTimeEligible) : (existing.onTimeEligible !== false),
       transportRateOverride: data.transportRateOverride !== undefined ? Number(data.transportRateOverride || 0) : Number(existing.transportRateOverride || 0),
@@ -3430,15 +3426,6 @@ const DB = {
       updatedAt: nowIso
     };
     await db.ref(`finance/payroll_profiles/${empId}`).set(payload);
-    if (String(empId).startsWith('EMP_')) {
-      const dirExists = await this._read(`personnel/directory/${empId}/id`, '');
-      if (dirExists) {
-        const dirUpdates = {};
-        dirUpdates[`personnel/directory/${empId}/golongan`] = payload.golongan;
-        dirUpdates[`personnel/directory/${empId}/updatedAt`] = nowIso;
-        await db.ref().update(dirUpdates).catch(() => {});
-      }
-    }
     return payload;
   },
   async getPayrollSalaries(periodKey = '') {

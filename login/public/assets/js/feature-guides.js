@@ -37,10 +37,10 @@ const FeatureGuides = {
       usage: 'Pilih kategori unit, klik Atur Penugasan pada nama pegawai, centang amanahnya, lalu simpan agar menu kerjanya langsung aktif.'
     },
     '#/personnel/data': {
-      func: 'Buku induk kepegawaian resmi sekolah: NBM, NUPTK, status pegawai, pendidikan terakhir, jabatan, dan dokumen GTK.',
+      func: 'Buku induk kepegawaian satu pintu (SSOT): NBM, NUPTK, status pegawai, skala pangkat/golongan, amanah struktural, beban mengajar (JP), dan status keluarga.',
       from: 'Personalia & Pembaruan Profil Pegawai',
-      to: 'Arsip Sekolah & Data Kepegawaian',
-      usage: 'Klik Tambah untuk pegawai baru atau ikon edit untuk memperbarui biodata dan berkas kepegawaian.'
+      to: 'Arsip Sekolah, Direktori GTK & Dasar Komponen Penggajian Keuangan',
+      usage: 'Klik Tambah untuk pegawai baru atau Edit untuk memperbarui pangkat/golongan, amanah struktural, beban mengajar (JP), dan tanggungan keluarga. Perubahan otomatis menjadi acuan Keuangan.'
     },
     '#/admin/attendance': {
       func: 'Memantau kehadiran harian GTK, menyetujui atau menolak alasan keterlambatan, dan melihat rekap disiplin penggajian.',
@@ -295,10 +295,10 @@ const FeatureGuides = {
       usage: 'Cek status Lunas atau Belum Lunas per siswa, catat pembayaran masuk, atau lihat bukti kwitansi.'
     },
     '#/finance/salaries': {
-      func: 'Menghitung gaji bulanan GTK & Guru Ummi, honor Ko-Ekskul/Pengganti, dan pembukuan ke Arus Kas.',
-      from: 'Presensi Cutoff, Master Profil Gaji, & Presensi Ekskul',
+      func: 'Menghitung gaji bulanan GTK & Guru Ummi, honor Ko-Ekskul/Pengganti, dan pembukuan ke Arus Kas berdasarkan data kepegawaian Personalia + tarif Keuangan.',
+      from: 'Data Kepegawaian Personalia, Presensi Cutoff, & Konfigurasi Tarif',
       to: 'Slip Gaji Pribadi GTK, Rekap Transfer & Buku Kas (BKU)',
-      usage: 'Pilih periode bulan, sistem otomatis menarik Hari Hadir, Tepat Waktu, BPJS, UIG, & Ekskul. Cek/isi Angsuran lalu klik Simpan Draf atau Finalisasi & Terbitkan.'
+      usage: 'Data golongan, struktural, JP & keluarga otomatis berasal dari Personalia. Keuangan cukup mengatur tabel tarif/konversi skala, BPJS, rekening & angsuran, lalu Finalisasi.'
     },
     '#/finance/proposals': {
       func: 'Pengajuan dan persetujuan dana kegiatan dari panitia atau unit kerja sekolah.',

@@ -1412,7 +1412,8 @@
     { id: 'gtk_kontrak_10', group: 'gtk', grade: 'Kontrak +', label: 'Kontrak + C', defaultFunctionalSalary: 1000000, defaultMaxLoad: 20 },
     { id: 'ummi_iiic', group: 'ummi', grade: 'III C', label: 'Ummi III C', defaultFunctionalSalary: 1000000, defaultMaxLoad: 0 },
     { id: 'ummi_iiib', group: 'ummi', grade: 'III B', label: 'Ummi III B', defaultFunctionalSalary: 900000, defaultMaxLoad: 0 },
-    { id: 'ummi_iiia', group: 'ummi', grade: 'III A', label: 'Ummi III A (Magang)', defaultFunctionalSalary: 500000, defaultMaxLoad: 0 }
+    { id: 'ummi_iiia', group: 'ummi', grade: 'III A', label: 'Ummi III A', defaultFunctionalSalary: 800000, defaultMaxLoad: 0 },
+    { id: 'ummi_iiia_magang', group: 'ummi', grade: 'III A', label: 'Ummi III A (Magang)', defaultFunctionalSalary: 500000, defaultMaxLoad: 0 }
   ]);
   const DEFAULT_PAYROLL_STRUCTURAL_PRESETS = Object.freeze([
     { id: 'str_ks', label: 'Kepala Sekolah', defaultStructuralSalary: 2200000, defaultMaxLoad: 15 },
@@ -1480,10 +1481,118 @@
     const assigns = Array.isArray(user?.assignments) ? user.assignments : [];
     const pos = String(employee?.position || user?.jabatan || '').toLowerCase();
     const amanah = String(employee?.structuralAmanah || '').toLowerCase();
+    const empName = String(employee?.name || user?.name || '').toLowerCase();
     const hasNonUmmiRole = assigns.some((a) => a.startsWith('WAKA_') || a.startsWith('STAF_') || a.startsWith('GURU_KELAS_') || a.startsWith('GURU_MAPEL_') || a === 'TIM_B_INGGRIS');
     if (role === 'guruUmmi' || (!hasNonUmmiRole && (pos.includes('ummi') || amanah.includes('btq')))) return 'ummi';
-    if (role === 'guruEkskul' || pos.includes('ekstrakurikuler') || amanah.includes('ekstrakurikuler')) return 'ekskul';
+    if (role === 'guruEkskul' || (!hasNonUmmiRole && (pos.includes('ekstra') || amanah.includes('ekstra') || empName.includes('pembina ekstra')))) return 'ekskul';
     return 'gtk';
+  }
+  function resolvePayrollProfileDefaults(profile = {}, employee = {}, user = null, config = {}) {
+    const prof = profile && typeof profile === 'object' ? profile : {};
+    const emp = employee && typeof employee === 'object' ? employee : {};
+    const usr = user && typeof user === 'object' ? user : null;
+    const cfg = normalizePayrollConfig(config || {});
+    const hasEmpRoleInfo = Boolean(usr?.role || emp.role || emp.position || emp.structuralAmanah || emp.name || (Array.isArray(usr?.assignments) && usr.assignments.length));
+    const salaryGroup = hasEmpRoleInfo
+      ? resolveEmployeeSalaryGroup({}, emp, usr)
+      : resolveEmployeeSalaryGroup(prof, emp, usr);
+    const golongan = String(emp.golongan || usr?.golongan || prof.golongan || '').trim();
+    const structuralRoleLabel = String(emp.structuralAmanah || emp.position || usr?.jabatan || prof.structuralRoleLabel || '').trim();
+    const normStr = (v) => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const golKey = normStr(golongan);
+    const labelKey = structuralRoleLabel.toLowerCase();
+    const isMagang = labelKey.includes('magang') || String(golongan).toLowerCase().includes('magang') || String(emp.employmentStatus || '').toLowerCase().includes('magang');
+    const groupGrades = cfg.gradePresets.filter((g) => g.group === (salaryGroup === 'ummi' ? 'ummi' : 'gtk'));
+    let matchedGrade = null;
+    if (emp.gradePresetId) {
+      matchedGrade = cfg.gradePresets.find((g) => g.id === emp.gradePresetId) || null;
+    }
+    if (!matchedGrade && golKey) {
+      const candidates = groupGrades.filter((g) => normStr(g.grade) === golKey || normStr(g.label) === golKey);
+      if (candidates.length) {
+        matchedGrade = candidates.find((g) => isMagang ? g.label.toLowerCase().includes('magang') : !g.label.toLowerCase().includes('magang')) || candidates[0];
+      }
+    }
+    const assigns = Array.isArray(usr?.assignments) ? usr.assignments : [];
+    const findStructByKeyword = (kw) => cfg.structuralPresets.find((s) => String(s.label || '').toLowerCase().trim() === kw) || cfg.structuralPresets.find((s) => String(s.label || '').toLowerCase().includes(kw)) || null;
+    let matchedStruct = null;
+    if (emp.structuralPresetId) {
+      matchedStruct = cfg.structuralPresets.find((s) => s.id === emp.structuralPresetId) || null;
+    }
+    if (!matchedStruct && salaryGroup === 'gtk') {
+      const hasWalas = assigns.some((a) => a.startsWith('WALAS_')) || labelKey.includes('wali kelas');
+      const hasStaf = assigns.some((a) => a.startsWith('STAF_')) || labelKey.includes('staf');
+      if (usr?.role === 'kepsek' || assigns.includes('KEPALA_SEKOLAH') || labelKey.includes('kepala sekolah')) {
+        matchedStruct = findStructByKeyword('kepala sekolah');
+      } else if (assigns.includes('WAKA_KESISWAAN') || labelKey.includes('waka kesiswaan')) {
+        matchedStruct = findStructByKeyword('waka kesiswaan') || findStructByKeyword('waka');
+      } else if (assigns.some((a) => a.startsWith('WAKA_')) || labelKey.includes('waka')) {
+        matchedStruct = findStructByKeyword('waka bidang') || findStructByKeyword('waka');
+      } else if (hasStaf && hasWalas) {
+        matchedStruct = findStructByKeyword('staf + wali');
+      } else if (hasStaf || labelKey.includes('kaur medsos')) {
+        matchedStruct = findStructByKeyword('staf');
+      } else if (labelKey.includes('kaur')) {
+        matchedStruct = findStructByKeyword('kaur');
+      } else if (hasWalas) {
+        matchedStruct = findStructByKeyword('wali kelas');
+      } else if (usr?.role === 'guru' || assigns.some((a) => a.startsWith('GURU_')) || labelKey.includes('guru') || labelKey.includes('koperasi')) {
+        matchedStruct = findStructByKeyword('guru mapel');
+      }
+    }
+    const effectiveGolongan = matchedGrade ? matchedGrade.grade : golongan;
+    const functionalSalary = matchedGrade
+      ? matchedGrade.defaultFunctionalSalary
+      : (prof.functionalSalary !== undefined && prof.functionalSalary !== null && prof.functionalSalary !== '' ? Math.max(0, Number(prof.functionalSalary)) : 0);
+    const structuralSalary = matchedStruct
+      ? matchedStruct.defaultStructuralSalary
+      : (prof.structuralSalary !== undefined && prof.structuralSalary !== null && prof.structuralSalary !== '' ? Math.max(0, Number(prof.structuralSalary)) : 0);
+    const hasEmpMaxLoad = emp.maxTeachingLoad !== undefined && emp.maxTeachingLoad !== null && emp.maxTeachingLoad !== '';
+    const hasProfMaxLoad = prof.maxTeachingLoad !== undefined && prof.maxTeachingLoad !== null && prof.maxTeachingLoad !== '';
+    const maxTeachingLoad = hasEmpMaxLoad
+      ? Math.max(0, Number(emp.maxTeachingLoad))
+      : (matchedStruct && matchedStruct.defaultMaxLoad > 0 ? matchedStruct.defaultMaxLoad : (matchedGrade && matchedGrade.defaultMaxLoad > 0 ? matchedGrade.defaultMaxLoad : (hasProfMaxLoad ? Math.max(0, Number(prof.maxTeachingLoad)) : 0)));
+    const hasEmpActLoad = emp.actualTeachingLoad !== undefined && emp.actualTeachingLoad !== null && emp.actualTeachingLoad !== '';
+    const hasProfActLoad = prof.actualTeachingLoad !== undefined && prof.actualTeachingLoad !== null && prof.actualTeachingLoad !== '';
+    const actualTeachingLoad = hasEmpActLoad
+      ? Math.max(0, Number(emp.actualTeachingLoad))
+      : (emp.teachingHours !== undefined && emp.teachingHours !== null && emp.teachingHours !== '' ? Math.max(0, Number(emp.teachingHours)) : (hasProfActLoad ? Math.max(0, Number(prof.actualTeachingLoad)) : 0));
+    const maritalNorm = String(emp.maritalStatus || '').trim().toLowerCase();
+    let spouseCount = 0;
+    if (maritalNorm === 'menikah' || maritalNorm === 'kawin') spouseCount = 1;
+    else if (maritalNorm === 'belum menikah' || maritalNorm === 'cerai') spouseCount = 0;
+    else if (emp.spouseCount !== undefined && emp.spouseCount !== null && emp.spouseCount !== '') spouseCount = Math.max(0, Number(emp.spouseCount));
+    else if (prof.spouseCount !== undefined && prof.spouseCount !== null && prof.spouseCount !== '') spouseCount = Math.max(0, Number(prof.spouseCount));
+    const hasEmpChild = emp.childrenCount !== undefined && emp.childrenCount !== null && emp.childrenCount !== '';
+    const childCount = hasEmpChild
+      ? Math.max(0, Number(emp.childrenCount))
+      : (prof.childCount !== undefined && prof.childCount !== null && prof.childCount !== '' ? Math.max(0, Number(prof.childCount)) : 0);
+    const hasSavedProfile = Boolean(prof.empId || prof.updatedAt || prof.bankAccount || prof.bpjsDeduction !== undefined);
+    const isHrComplete = Boolean(matchedGrade || effectiveGolongan);
+    return {
+      salaryGroup,
+      hasSavedProfile,
+      isHrComplete,
+      isAutoInferred: !hasSavedProfile,
+      matchedGradePresetId: matchedGrade?.id || '',
+      matchedGradePresetLabel: matchedGrade?.label || '',
+      matchedStructPresetId: matchedStruct?.id || '',
+      matchedStructPresetLabel: matchedStruct?.label || '',
+      golongan: effectiveGolongan,
+      structuralRoleLabel,
+      functionalSalary,
+      structuralSalary,
+      maxTeachingLoad,
+      actualTeachingLoad,
+      spouseCount,
+      childCount,
+      bpjsDeduction: Math.max(0, Number(prof.bpjsDeduction || 0)),
+      defaultInstallment: Math.max(0, Number(prof.defaultInstallment || 0)),
+      healthEligible: salaryGroup === 'ekskul' ? Boolean(prof.healthEligible === true) : (prof.healthEligible !== false),
+      transportEligible: salaryGroup === 'ekskul' ? Boolean(prof.transportEligible === true) : (prof.transportEligible !== false),
+      onTimeEligible: salaryGroup === 'ekskul' ? Boolean(prof.onTimeEligible === true) : (prof.onTimeEligible !== false),
+      uigEligible: salaryGroup === 'ekskul' ? Boolean(prof.uigEligible === true) : (prof.uigEligible !== false)
+    };
   }
   function calculatePayrollRow(params = {}) {
     const profile = params.profile && typeof params.profile === 'object' ? params.profile : {};
@@ -1494,52 +1603,56 @@
     const att = params.attendanceSummary && typeof params.attendanceSummary === 'object' ? params.attendanceSummary : {};
     const mi = params.monthlyInput && typeof params.monthlyInput === 'object' ? params.monthlyInput : {};
     const eks = params.ekstraSummary && typeof params.ekstraSummary === 'object' ? params.ekstraSummary : {};
-    const salaryGroup = resolveEmployeeSalaryGroup(profile, employee, user);
-    const isEkskulOnly = salaryGroup === 'ekskul';
-    const golongan = String(profile.golongan || employee.golongan || '').trim();
-    const structuralRoleLabel = String(profile.structuralRoleLabel || employee.structuralAmanah || employee.position || user?.jabatan || '').trim();
-    const functionalSalary = Math.max(0, Number(mi.functionalSalary !== undefined && mi.functionalSalary !== '' ? mi.functionalSalary : (profile.functionalSalary ?? 0)));
-    const structuralSalary = Math.max(0, Number(mi.structuralSalary !== undefined && mi.structuralSalary !== '' ? mi.structuralSalary : (profile.structuralSalary ?? 0)));
-    const maxTeachingLoad = Math.max(0, Number(mi.maxTeachingLoad !== undefined && mi.maxTeachingLoad !== '' ? mi.maxTeachingLoad : (profile.maxTeachingLoad || 0)));
-    const actualTeachingLoad = Math.max(0, Number(mi.actualTeachingLoad !== undefined && mi.actualTeachingLoad !== '' ? mi.actualTeachingLoad : (profile.actualTeachingLoad || 0)));
+    const eff = resolvePayrollProfileDefaults(profile, employee, user, cfg);
+    const salaryGroup = eff.salaryGroup;
+    const golongan = eff.golongan;
+    const structuralRoleLabel = eff.structuralRoleLabel;
+    const functionalSalary = Math.max(0, Number(mi.functionalSalary !== undefined && mi.functionalSalary !== '' && mi.functionalSalary !== null ? mi.functionalSalary : eff.functionalSalary));
+    const structuralSalary = Math.max(0, Number(mi.structuralSalary !== undefined && mi.structuralSalary !== '' && mi.structuralSalary !== null ? mi.structuralSalary : eff.structuralSalary));
+    const maxTeachingLoad = Math.max(0, Number(mi.maxTeachingLoad !== undefined && mi.maxTeachingLoad !== '' && mi.maxTeachingLoad !== null ? mi.maxTeachingLoad : eff.maxTeachingLoad));
+    const actualTeachingLoad = Math.max(0, Number(mi.actualTeachingLoad !== undefined && mi.actualTeachingLoad !== '' && mi.actualTeachingLoad !== null ? mi.actualTeachingLoad : eff.actualTeachingLoad));
     const excessHours = (maxTeachingLoad > 0 && actualTeachingLoad > maxTeachingLoad) ? (actualTeachingLoad - maxTeachingLoad) : 0;
     const overloadRate = Number(profile.overloadRateOverride) > 0 ? Number(profile.overloadRateOverride) : rates.overloadPerHour;
     const overloadSalary = excessHours * overloadRate;
-    const healthEligible = isEkskulOnly ? Boolean(profile.healthEligible === true) : (profile.healthEligible !== false);
-    const healthAllowance = healthEligible ? Math.max(0, Number(mi.healthAllowance !== undefined && mi.healthAllowance !== '' ? mi.healthAllowance : rates.healthAllowance)) : 0;
-    const spouseCount = Math.max(0, Number(profile.spouseCount || 0));
-    const childCount = Math.max(0, Number(profile.childCount || 0));
+    const healthEligible = eff.healthEligible;
+    const healthAllowance = healthEligible ? Math.max(0, Number(mi.healthAllowance !== undefined && mi.healthAllowance !== '' && mi.healthAllowance !== null ? mi.healthAllowance : rates.healthAllowance)) : 0;
+    const spouseCount = eff.spouseCount;
+    const childCount = eff.childCount;
     const spouseAllowance = spouseCount * rates.spouseAllowance;
     const childAllowance = childCount * rates.childAllowance;
-    const familyAllowance = mi.familyAllowance !== undefined && mi.familyAllowance !== '' ? Math.max(0, Number(mi.familyAllowance)) : (spouseAllowance + childAllowance);
+    const familyAllowance = mi.familyAllowance !== undefined && mi.familyAllowance !== '' && mi.familyAllowance !== null ? Math.max(0, Number(mi.familyAllowance)) : (spouseAllowance + childAllowance);
     const autoPresentDays = Math.max(0, Number(att.totalHadir ?? att.totalPresent ?? 0));
     const autoOnTimeDays = Math.max(0, Number(att.onTime ?? att.onTimeCount ?? 0));
     const hasPresentOverride = mi.presentDays !== undefined && mi.presentDays !== '' && mi.presentDays !== null;
     const hasOnTimeOverride = mi.onTimeDays !== undefined && mi.onTimeDays !== '' && mi.onTimeDays !== null;
     const presentDays = Math.max(0, hasPresentOverride ? Number(mi.presentDays) : autoPresentDays);
     const onTimeDays = Math.max(0, hasOnTimeOverride ? Number(mi.onTimeDays) : autoOnTimeDays);
-    const transportEligible = isEkskulOnly ? Boolean(profile.transportEligible === true) : (profile.transportEligible !== false);
-    const onTimeEligible = isEkskulOnly ? Boolean(profile.onTimeEligible === true) : (profile.onTimeEligible !== false);
+    const transportEligible = eff.transportEligible;
+    const onTimeEligible = eff.onTimeEligible;
     const transportRate = Number(profile.transportRateOverride) > 0 ? Number(profile.transportRateOverride) : rates.transportPerDay;
     const onTimeRate = Number(profile.onTimeRateOverride) > 0 ? Number(profile.onTimeRateOverride) : rates.onTimePerDay;
     const transportTotal = transportEligible ? presentDays * transportRate : 0;
     const onTimeTotal = onTimeEligible ? onTimeDays * onTimeRate : 0;
     const grossBase = functionalSalary + structuralSalary + overloadSalary + healthAllowance + familyAllowance + transportTotal + onTimeTotal;
-    const uigEligible = isEkskulOnly ? Boolean(profile.uigEligible === true) : (profile.uigEligible !== false);
+    const uigEligible = eff.uigEligible;
     const hasUigRateOverride = profile.uigRateOverride !== undefined && profile.uigRateOverride !== '' && profile.uigRateOverride !== null;
     const uigPercent = uigEligible ? Math.max(0, hasUigRateOverride ? Number(profile.uigRateOverride) : rates.uigPercent) : 0;
     const uigDeduction = uigEligible ? Math.round(functionalSalary * (uigPercent / 100)) : 0;
-    const bpjsDeduction = Math.max(0, Number(mi.bpjsDeduction !== undefined && mi.bpjsDeduction !== '' && mi.bpjsDeduction !== null ? mi.bpjsDeduction : (profile.bpjsDeduction || 0)));
-    const installmentDeduction = Math.max(0, Number(mi.installmentDeduction !== undefined && mi.installmentDeduction !== '' && mi.installmentDeduction !== null ? mi.installmentDeduction : (profile.defaultInstallment || 0)));
+    const bpjsDeduction = Math.max(0, Number(mi.bpjsDeduction !== undefined && mi.bpjsDeduction !== '' && mi.bpjsDeduction !== null ? mi.bpjsDeduction : eff.bpjsDeduction));
+    const installmentDeduction = Math.max(0, Number(mi.installmentDeduction !== undefined && mi.installmentDeduction !== '' && mi.installmentDeduction !== null ? mi.installmentDeduction : eff.defaultInstallment));
     const otherDeduction = Math.max(0, Number(mi.otherDeduction || 0));
+    const otherDeductionNote = String(mi.otherDeductionNote || '').trim();
+    const otherAllowance = Math.max(0, Number(mi.otherAllowance || 0));
+    const otherAllowanceNote = String(mi.otherAllowanceNote || '').trim();
     const totalDeductions = uigDeduction + bpjsDeduction + installmentDeduction + otherDeduction;
     const baseNetSalary = grossBase - totalDeductions;
     const hasEkstraOverride = mi.ekstraHonor !== undefined && mi.ekstraHonor !== '' && mi.ekstraHonor !== null;
     const hasTahfidzOverride = mi.tahfidzHonor !== undefined && mi.tahfidzHonor !== '' && mi.tahfidzHonor !== null;
     const ekstraHonor = Math.max(0, Number(hasEkstraOverride ? mi.ekstraHonor : (eks.ekstraTotal || 0)));
     const tahfidzHonor = Math.max(0, Number(hasTahfidzOverride ? mi.tahfidzHonor : (eks.tahfidzTotal || 0)));
-    const netSalary = baseNetSalary + ekstraHonor + tahfidzHonor;
+    const netSalary = baseNetSalary + otherAllowance + ekstraHonor + tahfidzHonor;
     return {
+      isAutoInferred: eff.isAutoInferred,
       salaryGroup,
       golongan,
       structuralRoleLabel,
@@ -1571,15 +1684,18 @@
       bpjsDeduction,
       installmentDeduction,
       otherDeduction,
+      otherDeductionNote,
+      otherAllowance,
+      otherAllowanceNote,
       totalDeductions,
       baseNetSalary,
       ekstraHonor,
       tahfidzHonor,
-      grossSalary: grossBase + ekstraHonor + tahfidzHonor,
+      grossSalary: grossBase + otherAllowance + ekstraHonor + tahfidzHonor,
       netSalary,
       basicSalary: functionalSalary,
       functionalAllowance: structuralSalary + healthAllowance + familyAllowance,
-      teachingAllowance: overloadSalary + transportTotal + onTimeTotal + ekstraHonor + tahfidzHonor,
+      teachingAllowance: overloadSalary + transportTotal + onTimeTotal + otherAllowance + ekstraHonor + tahfidzHonor,
       deductions: totalDeductions
     };
   }
@@ -1593,12 +1709,14 @@
     else if (roleType === 'tahfidz') defaultRate = rates.ekskulTahfidzRate;
     else if (roleType === 'tahfidz_camp_leader') defaultRate = rates.ekskulTahfidzCampLeaderRate;
     else if (roleType === 'tahfidz_camp_staff') defaultRate = rates.ekskulTahfidzCampStaffRate;
-    const ratePerSession = Number(assign.ratePerSession) > 0 ? Number(assign.ratePerSession) : defaultRate;
+    const hasCustomRate = params.ratePerSession !== undefined && params.ratePerSession !== null && params.ratePerSession !== '';
+    const ratePerSession = hasCustomRate ? Math.max(0, Number(params.ratePerSession)) : (Number(assign.ratePerSession) > 0 ? Number(assign.ratePerSession) : defaultRate);
     const sessions = Math.max(0, Number(params.sessions !== undefined ? params.sessions : (assign.defaultSessions || 0)));
     const honorTotal = sessions * ratePerSession;
-    const transportEligible = Boolean(assign.transportEligible);
+    const transportEligible = params.transportEligible !== undefined ? Boolean(params.transportEligible) : Boolean(assign.transportEligible);
     const transportDays = transportEligible ? Math.max(0, Number(params.transportDays !== undefined ? params.transportDays : sessions)) : 0;
-    const transportRate = Number(assign.transportRateOverride) > 0 ? Number(assign.transportRateOverride) : rates.ekskulTransportRate;
+    const hasCustomTrRate = params.transportRate !== undefined && params.transportRate !== null && params.transportRate !== '';
+    const transportRate = hasCustomTrRate ? Math.max(0, Number(params.transportRate)) : (Number(assign.transportRateOverride) > 0 ? Number(assign.transportRateOverride) : rates.ekskulTransportRate);
     const transportTotal = transportEligible ? transportDays * transportRate : 0;
     const substituteHonor = Math.max(0, Number(params.substituteHonor || 0));
     const totalAmount = honorTotal + transportTotal + substituteHonor;
@@ -1743,6 +1861,7 @@
     DEFAULT_PAYROLL_CONFIG,
     normalizePayrollConfig,
     resolveEmployeeSalaryGroup,
+    resolvePayrollProfileDefaults,
     calculatePayrollRow,
     calculateEkstraAssignmentLine,
     getUmmiMappingIndex

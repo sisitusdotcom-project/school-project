@@ -1864,11 +1864,14 @@
             const onTimeTotal = Number(mRec && mRec.onTimeTotal !== undefined ? mRec.onTimeTotal : (c.onTimeTotal || 0));
             const ekstraHonor = Number(mRec && mRec.ekstraHonor !== undefined ? mRec.ekstraHonor : (c.ekstraHonor || 0));
             const tahfidzHonor = Number(mRec && mRec.tahfidzHonor !== undefined ? mRec.tahfidzHonor : (c.tahfidzHonor || 0));
+            const otherAllowance = Number(mRec && mRec.otherAllowance !== undefined ? mRec.otherAllowance : (c.otherAllowance || 0));
+            const otherAllowanceNote = String((mRec && mRec.otherAllowanceNote) || c.otherAllowanceNote || '').trim();
             const uigDeduction = Number(mRec && mRec.uigDeduction !== undefined ? mRec.uigDeduction : (c.uigDeduction || 0));
             const uigPercent = Number(mRec && mRec.uigPercent !== undefined ? mRec.uigPercent : (c.uigPercent ?? cfg.rates?.uigPercent ?? 1));
             const bpjsDeduction = Number(mRec && mRec.bpjsDeduction !== undefined ? mRec.bpjsDeduction : (c.bpjsDeduction || 0));
             const installmentDeduction = Number(mRec && mRec.installmentDeduction !== undefined ? mRec.installmentDeduction : (c.installmentDeduction || 0));
             const otherDeduction = Number(mRec && mRec.otherDeduction !== undefined ? mRec.otherDeduction : (c.otherDeduction || 0));
+            const otherDeductionNote = String((mRec && mRec.otherDeductionNote) || c.otherDeductionNote || '').trim();
             const incomeItems = [];
             if (!isEkstra || functionalSalary > 0) {
                 incomeItems.push({ label: `Gaji Fungsional${golongan && golongan !== '-' ? ` (Gol. ${golongan})` : ''}`, amount: functionalSalary });
@@ -1883,6 +1886,7 @@
             if (!isEkstra || onTimeTotal > 0) {
                 incomeItems.push({ label: `Tunjangan Tepat Waktu (${oDays} hari tepat waktu)`, amount: onTimeTotal });
             }
+            if (otherAllowance > 0) incomeItems.push({ label: otherAllowanceNote || 'Tunjangan / Insentif Tambahan', amount: otherAllowance });
             if (ekstraHonor > 0) incomeItems.push({ label: 'Honor Pembinaan & Transport Ekstrakurikuler', amount: ekstraHonor });
             if (tahfidzHonor > 0) incomeItems.push({ label: 'Honor Tahfidz / HW', amount: tahfidzHonor });
             if (!incomeItems.length) {
@@ -1892,10 +1896,10 @@
             if (bpjsDeduction > 0) deductionItems.push({ label: 'Potongan BPJS', amount: bpjsDeduction });
             if (uigDeduction > 0) deductionItems.push({ label: `Potongan UIG (${uigPercent}%)`, amount: uigDeduction });
             if (installmentDeduction > 0) deductionItems.push({ label: 'Angsuran Koperasi / Kasbon', amount: installmentDeduction });
-            if (otherDeduction > 0) deductionItems.push({ label: 'Potongan Lainnya', amount: otherDeduction });
+            if (otherDeduction > 0) deductionItems.push({ label: otherDeductionNote || 'Potongan Lainnya', amount: otherDeduction });
             const legacyBasic = Number(mRec && mRec.basicSalary !== undefined ? mRec.basicSalary : functionalSalary);
             const legacyFunc = Number(mRec && mRec.functionalAllowance !== undefined ? mRec.functionalAllowance : (structuralSalary + healthAllowance + familyAllowance));
-            const legacyTeach = Number(mRec && mRec.teachingAllowance !== undefined ? mRec.teachingAllowance : (overloadSalary + transportTotal + onTimeTotal + ekstraHonor + tahfidzHonor));
+            const legacyTeach = Number(mRec && mRec.teachingAllowance !== undefined ? mRec.teachingAllowance : (overloadSalary + transportTotal + onTimeTotal + otherAllowance + ekstraHonor + tahfidzHonor));
             const totalDeductions = deductionItems.length
               ? deductionItems.reduce((a, b) => a + b.amount, 0)
               : Number(mRec && mRec.deductions !== undefined ? mRec.deductions : (c.totalDeductions || 0));
@@ -3224,6 +3228,7 @@
         DEFAULT_PAYROLL_CONFIG: S.DEFAULT_PAYROLL_CONFIG || {},
         normalizePayrollConfig: S.normalizePayrollConfig || ((x) => x || {}),
         resolveEmployeeSalaryGroup: S.resolveEmployeeSalaryGroup || (() => 'gtk'),
+        resolvePayrollProfileDefaults: S.resolvePayrollProfileDefaults || ((p) => p || {}),
         calculatePayrollRow: S.calculatePayrollRow || (() => ({})),
         calculateEkstraAssignmentLine: S.calculateEkstraAssignmentLine || (() => ({})),
         summarizePayrollAttendanceRange,

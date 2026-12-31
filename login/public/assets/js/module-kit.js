@@ -100,7 +100,25 @@ const ModuleKit = {
     ummiClass: (ctx) => ModuleKit.scopedClasses('ummi_classes', 'teacherId', ctx, 'KOORD_UMMI'),
     ummiStudent: (ctx) => ModuleKit.scopedStudents('ummi_classes', 'teacherId', ctx, 'KOORD_UMMI'),
     engClass: (ctx) => ModuleKit.scopedClasses('english_classes', 'createdBy', ctx, 'TIM_B_INGGRIS_KOORD'),
-    engStudent: (ctx) => ModuleKit.scopedStudents('english_classes', 'createdBy', ctx, 'TIM_B_INGGRIS_KOORD')
+    engStudent: (ctx) => ModuleKit.scopedStudents('english_classes', 'createdBy', ctx, 'TIM_B_INGGRIS_KOORD'),
+    payrollGradePreset: async (ctx) => {
+      const cfg = DB.getPayrollConfig ? await DB.getPayrollConfig() : (AppConfig.DEFAULT_PAYROLL_CONFIG || {});
+      if (ctx && ctx.meta) ctx.meta.payrollConfig = cfg;
+      const out = {};
+      (cfg.gradePresets || []).forEach((g) => {
+        if (g && g.id) out[g.id] = { name: `${g.label} (${g.group === 'ummi' ? 'Guru Ummi' : 'GTK'})`, ...g };
+      });
+      return out;
+    },
+    payrollStructuralPreset: async (ctx) => {
+      const cfg = DB.getPayrollConfig ? await DB.getPayrollConfig() : (AppConfig.DEFAULT_PAYROLL_CONFIG || {});
+      if (ctx && ctx.meta) ctx.meta.payrollConfig = cfg;
+      const out = {};
+      (cfg.structuralPresets || []).forEach((s) => {
+        if (s && s.id) out[s.id] = { name: s.label, ...s };
+      });
+      return out;
+    }
   },
   register(defs) {
     Object.assign(this.defs, defs);
@@ -1195,6 +1213,34 @@ const ModuleKit = {
               }
             };
           }
+        }
+      }
+      if (def.node === 'personnel/directory') {
+        const cfg = refs.__ctx?.meta?.payrollConfig || {};
+        const gradeSel = form.querySelector('#mk-f-gradePresetId');
+        const golInp = form.querySelector('#mk-f-golongan');
+        const structSel = form.querySelector('#mk-f-structuralPresetId');
+        const amanahInp = form.querySelector('#mk-f-structuralAmanah');
+        const maxLoadInp = form.querySelector('#mk-f-maxTeachingLoad');
+        if (gradeSel && golInp) {
+          gradeSel.onchange = () => {
+            const chosen = (cfg.gradePresets || []).find((g) => g.id === gradeSel.value);
+            if (!chosen) return;
+            golInp.value = chosen.grade || '';
+            if (maxLoadInp && (!maxLoadInp.value || Number(maxLoadInp.value) === 0) && Number(chosen.defaultMaxLoad || 0) > 0) {
+              maxLoadInp.value = chosen.defaultMaxLoad;
+            }
+          };
+        }
+        if (structSel) {
+          structSel.onchange = () => {
+            const chosen = (cfg.structuralPresets || []).find((s) => s.id === structSel.value);
+            if (!chosen) return;
+            if (amanahInp && !amanahInp.value.trim()) amanahInp.value = chosen.label || '';
+            if (maxLoadInp && Number(chosen.defaultMaxLoad || 0) > 0) {
+              maxLoadInp.value = chosen.defaultMaxLoad;
+            }
+          };
         }
       }
       App.openModal(modalId);
