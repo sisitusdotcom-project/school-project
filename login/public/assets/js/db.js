@@ -3297,12 +3297,28 @@ const DB = {
   },
   async deleteStudentBill(id) {
     if (!isDBReady() || !id) return;
-    const snap = await db.ref(`finance/student_bills/${id}`).once('value');
+    const [snap, claimsSnap] = await Promise.all([
+      db.ref(`finance/student_bills/${id}`).once('value'),
+      db.ref('finance/qris_claims').orderByChild('billId').equalTo(String(id)).once('value').catch(() => null)
+    ]);
     const bill = snap.val();
     const updates = { [`finance/student_bills/${id}`]: null };
     if (bill && bill.vaNumber) {
       updates[`finance/va_index/${bill.vaNumber}`] = null;
     }
+    if (bill && bill.ledgerEntryId) {
+      updates[`finance/ledger/${bill.ledgerEntryId}`] = null;
+    }
+    if (bill && bill.installments && typeof bill.installments === 'object') {
+      Object.values(bill.installments).forEach((inst) => {
+        if (inst && inst.ledgerEntryId) updates[`finance/ledger/${inst.ledgerEntryId}`] = null;
+      });
+    }
+    const linkedClaims = (claimsSnap && claimsSnap.val()) || {};
+    Object.entries(linkedClaims).forEach(([cid, clm]) => {
+      updates[`finance/qris_claims/${cid}`] = null;
+      if (clm && clm.ledgerEntryId) updates[`finance/ledger/${clm.ledgerEntryId}`] = null;
+    });
     await db.ref().update(updates);
   },
   async markStudentBillPaid(id, opts = {}) {
