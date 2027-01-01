@@ -282,7 +282,6 @@
             { hash: '#/personnel', icon: 'ph-briefcase', text: 'Dasbor Personalia', group: 'Personalia' },
             { hash: '#/personnel/settings', icon: 'ph-gear', text: 'Pengaturan Presensi', group: 'Personalia' },
             { hash: '#/admin/users', icon: 'ph-users', text: 'Akun & Penugasan GTK', group: 'Personalia' },
-            { hash: '#/admin/extracurriculars', icon: 'ph-trophy', text: 'Ekstrakurikuler', group: 'Personalia' },
             { hash: '#/personnel/data', icon: 'ph-identification-card', text: 'Data GTK & Guru', group: 'Personalia' },
             { hash: '#/personnel/leaves', icon: 'ph-calendar-check', text: 'Verifikasi Izin & Cuti', group: 'Personalia' },
             { hash: '#/admin/attendance', icon: 'ph-clock-user', text: 'Rekap Presensi GTK', group: 'Kinerja GTK' },
@@ -298,7 +297,6 @@
         ],
         'STAF_HUMAS_PERSONALIA': [
             { hash: '#/personnel', icon: 'ph-briefcase', text: 'Dasbor Personalia', group: 'Personalia' },
-            { hash: '#/admin/extracurriculars', icon: 'ph-trophy', text: 'Ekstrakurikuler', group: 'Personalia' },
             { hash: '#/personnel/data', icon: 'ph-identification-card', text: 'Data GTK & Guru', group: 'Personalia' },
             { hash: '#/personnel/leaves', icon: 'ph-calendar-check', text: 'Verifikasi Izin & Cuti', group: 'Personalia' },
             { hash: '#/personnel/portfolio', icon: 'ph-folder-user', text: 'Portofolio & Telaah GTK', group: 'Kinerja GTK' },
@@ -345,7 +343,6 @@
             { hash: '#/curriculum/monitoring', icon: 'ph-desktop', text: 'Pantau KBM', group: 'Pembelajaran' },
             { hash: '#/curriculum/questions', icon: 'ph-file-text', text: 'Bank Soal', group: 'Pembelajaran' },
             { hash: '#/curriculum/journals', icon: 'ph-notebook', text: 'Jurnal Mengajar', group: 'Pembelajaran' },
-            { hash: '#/admin/attendance', icon: 'ph-clock', text: 'Rekap Presensi GTK', group: 'Pembelajaran' },
             { hash: '#/leger', icon: 'ph-table', text: 'Buku Leger Rapor', group: 'Evaluasi' },
             { hash: '#/curriculum/supervision', icon: 'ph-check-circle', text: 'Supervisi Guru', group: 'Evaluasi' }
         ],

@@ -1013,7 +1013,7 @@
       ]
     },
     '#/guru/ekstra/syllabus': {
-      node: 'ekstra/syllabus', noun: 'Program Latihan Ekskul', writeRoles: [R.GURU], dateField: 'date', statusField: 'status', badges,
+      node: 'ekstra/syllabus', noun: 'Program Latihan Ekskul', writeRoles: [R.GURU, R.GURU_EKSKUL, R.STUDENT_AFFAIRS, R.ADMIN], units: ['GURU_EKSTRA', 'WAKA_KESISWAAN', 'STAF_KESISWAAN'], dateField: 'date', statusField: 'status', badges,
       subtitle: 'Perencanaan dan target latihan ekstrakurikuler.',
       summary: [
         { label: 'Total Program', icon: 'ph-clipboard-text', tone: 'primary' },
@@ -1028,7 +1028,7 @@
       ]
     },
     '#/guru/ekstra/talents': {
-      node: 'ekstra/talents', noun: 'Pemetaan Siswa Berbakat', writeRoles: [R.GURU],
+      node: 'ekstra/talents', noun: 'Pemetaan Siswa Berbakat', writeRoles: [R.GURU, R.GURU_EKSKUL, R.STUDENT_AFFAIRS, R.ADMIN], units: ['GURU_EKSTRA', 'WAKA_KESISWAAN', 'STAF_KESISWAAN'],
       subtitle: 'Pencatatan potensi dan bakat khusus siswa.',
       summary: [
         { label: 'Total Siswa', icon: 'ph-star', tone: 'primary' }
@@ -1153,8 +1153,8 @@
     '#/student-affairs/leaves': {
       node: 'student_affairs/leaves', noun: 'Perizinan Siswa', writeRoles: [R.ORTU, R.STUDENT_AFFAIRS], dateField: 'startDate', statusField: 'status', badges: { Disetujui: 'success', Diajukan: 'warning', Ditolak: 'danger' },
       approverRoles: [R.STUDENT_AFFAIRS],
-      approverUnits: ['WALI_KELAS', 'WAKA_KESISWAAN', 'STAF_KESISWAAN', 'WAKA_KURIKULUM'],
-      seeAllUnits: ['WAKA_KESISWAAN', 'STAF_KESISWAAN', 'WAKA_KURIKULUM'],
+      approverUnits: ['WALI_KELAS', 'WAKA_KESISWAAN', 'STAF_KESISWAAN'],
+      seeAllUnits: ['WAKA_KESISWAAN', 'STAF_KESISWAAN'],
       subtitle: 'Pengajuan izin sakit/keperluan oleh wali murid dan verifikasi wali kelas & kesiswaan.',
       summary: [
         { label: 'Total Pengajuan', icon: 'ph-calendar-x', tone: 'primary' },

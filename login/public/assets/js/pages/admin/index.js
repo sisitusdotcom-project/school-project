@@ -1315,7 +1315,7 @@ document.getElementById('modal-sub').classList.add('active');
 },
 async renderExtracurriculars(container) {
 Router.setTitle('Ekstrakurikuler', 'Kelola daftar ekstrakurikuler sekolah dan pemetaan peserta resmi.');
-const canManageEks = AdminPages._canManage([AppConfig.ROLES.STUDENT_AFFAIRS, AppConfig.ROLES.PERSONNEL], ['WAKA_KESISWAAN', 'STAF_KESISWAAN', 'WAKA_HUMAS_PERSONALIA', 'STAF_HUMAS_PERSONALIA']);
+const canManageEks = AdminPages._canManage([AppConfig.ROLES.STUDENT_AFFAIRS], ['WAKA_KESISWAAN', 'STAF_KESISWAAN']);
 const [ekskuls, users, classes, allStudents, externalPayees] = await Promise.all([
 DB.getExtracurriculars(),
 DB.getAllUsers(),

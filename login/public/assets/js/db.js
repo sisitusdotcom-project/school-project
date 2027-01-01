@@ -65,7 +65,7 @@ const DB = {
   _currentUserCanWriteEkstras() {
     if (typeof Auth === 'undefined') return false;
     const assigns = Auth.currentAssignments || [];
-    return Auth.currentRole === AppConfig.ROLES.ADMIN || Auth.currentRole === AppConfig.ROLES.KEPSEK || Auth.currentRole === AppConfig.ROLES.STUDENT_AFFAIRS || Auth.currentRole === AppConfig.ROLES.PERSONNEL || assigns.includes('WAKA_KESISWAAN') || assigns.includes('STAF_KESISWAAN') || assigns.includes('WAKA_HUMAS_PERSONALIA') || assigns.includes('STAF_HUMAS_PERSONALIA') || assigns.includes('TIM_IT');
+    return Auth.currentRole === AppConfig.ROLES.ADMIN || Auth.currentRole === AppConfig.ROLES.STUDENT_AFFAIRS || assigns.includes('WAKA_KESISWAAN') || assigns.includes('STAF_KESISWAAN') || assigns.includes('TIM_IT');
   },
   async _syncUserMasterAssignmentCode(uid, assignmentCode, shouldHave, prefix = '') {
     if (!isDBReady() || !uid || !assignmentCode || !this._currentUserCanWriteAssignments()) return;

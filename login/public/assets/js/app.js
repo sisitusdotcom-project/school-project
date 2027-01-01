@@ -152,7 +152,7 @@ const App = {
       if (path === '#/personnel/settings') {
         return role === AppConfig.ROLES.PERSONNEL || assignments.includes('WAKA_HUMAS_PERSONALIA') || assignments.includes('TIM_IT');
       }
-      const persAllowed = ['#/admin/extracurriculars', '#/guru/kpi', '#/guru/portfolio', '#/tendik/portfolio', '#/gtk/official-travel', '#/humas/official-travel'];
+      const persAllowed = ['#/guru/kpi', '#/guru/portfolio', '#/tendik/portfolio', '#/gtk/official-travel', '#/humas/official-travel'];
       if (persAllowed.includes(path)) return true;
       if (path === '#/personnel' || path.startsWith('#/personnel/') || path.startsWith('#/humas/')) return true;
     }
