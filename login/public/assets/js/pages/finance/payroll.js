@@ -9,6 +9,12 @@ const FinancePayrollModule = {
     draftRows: {},
     ekstraRows: []
   },
+  _isReadOnly() {
+    if (AppConfig.isKepsekReadOnly && AppConfig.isKepsekReadOnly()) return true;
+    const role = Auth.currentRole;
+    const assigns = typeof App !== 'undefined' && App.getAssignments ? App.getAssignments() : (Auth.currentAssignments || []);
+    return !(role === AppConfig.ROLES.ADMIN || role === AppConfig.ROLES.FINANCE || assigns.includes('WAKA_KEUANGAN') || assigns.includes('STAF_KEUANGAN'));
+  },
   _esc(v) {
     return AppConfig.escapeHtml ? AppConfig.escapeHtml(v || '') : String(v || '');
   },
@@ -456,6 +462,19 @@ const FinancePayrollModule = {
     else if (tab === 'ekskul') this._bindEkskulTab(container, ctx);
     else if (tab === 'profiles') this._bindProfilesTab(container, ctx);
     else this._bindConfigTab(container, ctx);
+    if (this._isReadOnly()) {
+      const shell = container.querySelector('.pay-shell');
+      if (shell) {
+        const roBanner = document.createElement('div');
+        roBanner.className = 'panel-callout panel-callout--primary';
+        roBanner.innerHTML = '<i class="ph ph-eye"></i> <strong>Mode Pantau (Read-Only Kepala Sekolah):</strong> Anda dapat melihat rincian penggajian, mencetak laporan, dan mengunduh Excel tanpa mengubah data.';
+        shell.insertBefore(roBanner, shell.firstChild);
+      }
+      container.querySelectorAll('#btn-pay-sync-att, #btn-pay-save-draft, #btn-pay-finalize, #btn-pay-book-bku, #btn-eks-add-manual, #btn-eks-sync-to-sheet, #btn-add-ext-payee, #btn-add-ekstra-asg, #btn-cfg-add-grade, #btn-cfg-add-struct, [data-del-eks-line], [data-zero-eks-line], [data-reset-eks-line], [data-edit-profile], [data-edit-ext], [data-del-ext], [data-edit-asg], [data-del-asg], [data-del-grade-row], [data-del-struct-row], #form-payroll-config button[type="submit"]').forEach((el) => el.remove());
+      container.querySelectorAll('.pay-table input, .pay-table select, #form-payroll-config input, #form-payroll-config select').forEach((el) => {
+        el.disabled = true;
+      });
+    }
   },
   _renderPeriodHeader(ctx) {
     const pm = ctx.periodMeta || {};
@@ -2102,6 +2121,8 @@ const FinancePayrollModule = {
         </div>
       </div>
     `;
+    const adjBox = host.querySelector('.pay-ekstra-box');
+    if (adjBox && this._isReadOnly()) adjBox.remove();
     const close = () => { host.innerHTML = ''; };
     host.querySelector('#close-pay-slip')?.addEventListener('click', close);
     host.querySelector('#cancel-pay-slip')?.addEventListener('click', close);

@@ -1,6 +1,8 @@
 window.AdminAssignmentsModule = {
   async render(container) {
     Router.setTitle('Distribusi Penugasan GTK', 'Peta pembagian tugas struktural dan amanah tambahan seluruh pendidik & tenaga kependidikan.');
+    const assignsSelf = typeof App !== 'undefined' && App.getAssignments ? App.getAssignments() : (Auth.currentAssignments || []);
+    const canManageAssign = !(AppConfig.isKepsekReadOnly && AppConfig.isKepsekReadOnly()) && (Auth.currentRole === AppConfig.ROLES.ADMIN || Auth.currentRole === AppConfig.ROLES.PERSONNEL || assignsSelf.includes('WAKA_HUMAS_PERSONALIA') || assignsSelf.includes('TIM_IT'));
     const [usersData, classesData, ekskulsData] = await Promise.all([
       DB.getAllUsers(),
       DB.getClasses(),
@@ -53,12 +55,12 @@ window.AdminAssignmentsModule = {
             </td>
             <td><span class="badge ${AppConfig.getRoleBadgeClass(u.role)}">${AppConfig.PRIMARY_ROLES[u.role] || u.role}</span></td>
             <td><div class="user-badges-container">${badgesHtml}</div></td>
-            <td class="action-cell">
+            ${canManageAssign ? `<td class="action-cell">
               <button class="btn btn-outline btn-sm" data-edit-assign="${u.id}"><i class="ph ph-sliders"></i> Atur Penugasan</button>
-            </td>
+            </td>` : ''}
           </tr>
         `;
-      }).join('') : '<tr><td colspan="5" class="text-center text-muted">Tidak ada personil pada unit ini.</td></tr>';
+      }).join('') : `<tr><td colspan="${canManageAssign ? 5 : 4}" class="text-center text-muted">Tidak ada personil pada unit ini.</td></tr>`;
       const tbody = container.querySelector('#tbody-assignments');
       if (tbody) tbody.innerHTML = rows;
       container.querySelectorAll('[data-edit-assign]').forEach(btn => {
@@ -145,7 +147,7 @@ window.AdminAssignmentsModule = {
                 <th>Nama Pegawai / Email</th>
                 <th>Peran Utama</th>
                 <th>Plotting Penugasan Aktif</th>
-                <th class="table-col-md">Aksi</th>
+                ${canManageAssign ? '<th class="table-col-md">Aksi</th>' : ''}
               </tr>
             </thead>
             <tbody id="tbody-assignments"></tbody>

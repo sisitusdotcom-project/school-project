@@ -1,4 +1,12 @@
 const AdminPages = {
+_canManage(allowedRoles = [], allowedUnits = []) {
+if (AppConfig.isKepsekReadOnly && AppConfig.isKepsekReadOnly()) return false;
+const role = Auth.currentRole;
+if (role === AppConfig.ROLES.ADMIN || Auth.hasRole(AppConfig.ROLES.ADMIN)) return true;
+if (allowedRoles.some((r) => role === r || Auth.hasRole(r))) return true;
+const assigns = typeof App !== 'undefined' && App.getAssignments ? App.getAssignments() : (Auth.currentAssignments || []);
+return allowedUnits.some((u) => assigns.includes(u) || Auth.hasUnit(u));
+},
 async renderDashboard(container) {
 Router.setTitle('Dasbor Admin', 'Ringkasan data dan pengaturan sistem.');
 const today = new Date();
@@ -32,6 +40,7 @@ const summaryCards = [
 { label: 'Kelas', value: classArr.length, tone: 'warning', icon: 'ph-books' },
 { label: 'Siswa', value: studentArr.length, tone: 'danger', icon: 'ph-student' }
 ];
+const settingsFormHtml = AppConfig.getAcademicSettingsFormHtml(settings, { idPrefix: 'adm-set-', formId: 'form-admin-academic-settings' });
 container.innerHTML = `
 ${heroHtml}
 <section class="card-grid section-spacer">
@@ -45,8 +54,8 @@ ${summaryCards.map((item) => `
 <div id="admin-bulletin-container" class="section-spacer"></div>
 <section class="card section-spacer">
 <div class="card-header">
-<h3 class="card-title">Konfigurasi sekolah (SSOT)</h3>
-<a href="#/curriculum" class="btn btn-outline btn-sm"><i class="ph ph-calendar"></i> Pengaturan di Kurikulum</a>
+<h3 class="card-title">Konfigurasi Sekolah (SSOT)</h3>
+<button type="button" class="btn btn-primary btn-sm" id="btn-toggle-admin-ssot"><i class="ph ph-gear"></i> Edit Konfigurasi Sekolah</button>
 </div>
 <ul class="list-plain">
 <li>Tahun ajaran: <strong>${settings.currentAcademicYear || AppConfig.DEFAULT_SETTINGS.currentAcademicYear}</strong></li>
@@ -54,12 +63,27 @@ ${summaryCards.map((item) => `
 <li>Indikator karakter aktif: <strong>${charArr.filter(c => c.active !== false).length}</strong></li>
 <li>Orang tua terdaftar: <strong>${ortuCount}</strong></li>
 </ul>
+<div id="admin-ssot-settings-wrap" class="hidden">
+${settingsFormHtml}
+</div>
 </section>
 `;
+const toggleSsotBtn = document.getElementById('btn-toggle-admin-ssot');
+const ssotWrap = document.getElementById('admin-ssot-settings-wrap');
+if (toggleSsotBtn && ssotWrap) {
+toggleSsotBtn.addEventListener('click', () => {
+ssotWrap.classList.toggle('hidden');
+});
+AppConfig.bindAcademicSettingsForm(document.getElementById('form-admin-academic-settings'), {
+idPrefix: 'adm-set-',
+onSaved: () => this.renderDashboard(container)
+});
+}
 AppConfig.renderBulletinBoard(container.querySelector('#admin-bulletin-container'), { user });
 },
 async renderCharacters(container) {
 Router.setTitle('Indikator karakter', 'Aspek karakter yang dinilai guru.');
+const canManage = AdminPages._canManage([AppConfig.ROLES.STUDENT_AFFAIRS], ['WAKA_KESISWAAN', 'STAF_KESISWAAN']);
 const chars = await DB.getCharacters();
 const charArr = DB.toArray(chars).sort((a, b) => (a.order || 0) - (b.order || 0));
 const rows = charArr.length ? charArr.map(c => `
@@ -70,25 +94,26 @@ const rows = charArr.length ? charArr.map(c => `
 <div class="text-muted text-xs">${AppConfig.escapeHtml(c.shortDescription ? `Otomatis: Ananda [Predikat] dalam ${AppConfig.extractCharacterShortDesc(c.shortDescription)}.` : `Otomatis: Ananda [Predikat] dalam aspek ${c.name}.`)}</div>
 </td>
 <td><span class="badge ${c.active !== false ? 'badge-success' : 'badge-danger'}">${c.active !== false ? 'Aktif' : 'Nonaktif'}</span></td>
-<td class="action-cell">
+${canManage ? `<td class="action-cell">
 <button class="btn btn-outline btn-sm" data-edit-char="${c.id}"><i class="ph ph-pencil-simple"></i></button>
 <button class="btn btn-danger btn-sm" data-del-char="${c.id}"><i class="ph ph-trash"></i></button>
-</td>
+</td>` : ''}
 </tr>
-`).join('') : '<tr><td colspan="4" class="text-center text-muted">Belum ada indikator. Klik "Tambah" untuk memulai.</td></tr>';
+`).join('') : `<tr><td colspan="${canManage ? 4 : 3}" class="text-center text-muted">Belum ada indikator. Klik "Tambah" untuk memulai.</td></tr>`;
 container.innerHTML = `
 <div class="card">
 <div class="card-header">
 <h3 class="card-title">Daftar aspek karakter</h3>
-<button class="btn btn-primary" id="btn-add-char"><i class="ph ph-plus"></i> Tambah</button>
+${canManage ? '<button class="btn btn-primary" id="btn-add-char"><i class="ph ph-plus"></i> Tambah</button>' : ''}
 </div>
 <div class="table-responsive">
-<table class="table"><thead><tr><th class="table-col-sm">No</th><th>Nama</th><th>Status</th><th class="table-col-md">Aksi</th></tr></thead>
+<table class="table"><thead><tr><th class="table-col-sm">No</th><th>Nama</th><th>Status</th>${canManage ? '<th class="table-col-md">Aksi</th>' : ''}</tr></thead>
 <tbody>${rows}</tbody></table>
 </div>
 </div>
 ${AdminPages._charModal()}
 `;
+if (canManage) {
 document.getElementById('btn-add-char').onclick = () => AdminPages._openCharModal(null, charArr.length + 1);
 container.querySelectorAll('[data-edit-char]').forEach(btn => {
 btn.onclick = () => {
@@ -103,6 +128,7 @@ await DB.deleteCharacter(btn.dataset.delChar);
 AdminPages.renderCharacters(container);
 };
 });
+}
 document.getElementById('form-char').onsubmit = async (e) => {
 e.preventDefault();
 const id = document.getElementById('char-id').value || null;
@@ -164,6 +190,7 @@ App.openModal('modal-char');
 },
 async renderUsers(container) {
 Router.setTitle('Kelola Pengguna', 'Tambah, edit, dan atur peran pengguna sistem.');
+const canManageUsers = AdminPages._canManage([AppConfig.ROLES.PERSONNEL, AppConfig.ROLES.IT_ADMIN], ['WAKA_HUMAS_PERSONALIA', 'TIM_IT']);
 const [users, classes, subjects, ekskuls] = await Promise.all([
 DB.getAllUsers(),
 DB.getClasses(),
@@ -226,13 +253,13 @@ return `<span class="badge ${badgeClass}">${AppConfig.escapeHtml(label)}</span>`
 }).join('')}
 </div>
 </td>
-<td class="action-cell">
+${canManageUsers ? `<td class="action-cell">
 <button class="btn btn-outline btn-sm" data-edit-usr="${u.id}"><i class="ph ph-pencil-simple"></i></button>
 <button class="btn btn-danger btn-sm" data-del-usr="${u.id}"><i class="ph ph-trash"></i></button>
-</td>
+</td>` : ''}
 </tr>
 `;
-}).join('') : '<tr><td colspan="4" class="text-center text-muted">Tidak ada pengguna ditemukan.</td></tr>';
+}).join('') : `<tr><td colspan="${canManageUsers ? 3 : 2}" class="text-center text-muted">Tidak ada pengguna ditemukan.</td></tr>`;
 const tbody = container.querySelector('#tbody-users');
 if (tbody) tbody.innerHTML = rows;
 container.querySelectorAll('[data-edit-usr]').forEach(btn => {
@@ -293,12 +320,12 @@ container.innerHTML = `
 ${Object.entries(AppConfig.PRIMARY_ROLES).map(([val, label]) => `<option value="${val}">${label}</option>`).join('')}
 </select>
 </div>
-<button class="btn btn-primary" id="btn-add-usr"><i class="ph ph-plus"></i> Tambah Pengguna</button>
+${canManageUsers ? '<button class="btn btn-primary" id="btn-add-usr"><i class="ph ph-plus"></i> Tambah Pengguna</button>' : ''}
 </div>
 </div>
 <div class="card">
 <div class="table-responsive">
-<table class="table"><thead><tr><th class="table-col-user">Nama / Email</th><th>Peran</th><th class="table-col-md">Aksi</th></tr></thead>
+<table class="table"><thead><tr><th class="table-col-user">Nama / Email</th><th>Peran</th>${canManageUsers ? '<th class="table-col-md">Aksi</th>' : ''}</tr></thead>
 <tbody id="tbody-users"></tbody></table>
 </div>
 </div>
@@ -369,7 +396,8 @@ ${Object.entries(AppConfig.PRIMARY_ROLES).map(([val, label]) => `<option value="
 renderTable();
 document.getElementById('search-user').addEventListener('input', renderTable);
 document.getElementById('filter-role').addEventListener('change', renderTable);
-document.getElementById('btn-add-usr').onclick = () => {
+const btnAddUsr = document.getElementById('btn-add-usr');
+if (btnAddUsr) btnAddUsr.onclick = () => {
 document.getElementById('usr-modal-title').innerText = 'Tambah pengguna';
 document.getElementById('usr-id').value = '';
 document.getElementById('usr-name').value = '';
@@ -476,7 +504,7 @@ DB.getAllStudents(),
 DB.getSubjects()
 ]);
 const classArr = DB.toArray(classes);
-const isKurikulum = Auth.currentRole === AppConfig.ROLES.ADMIN || Auth.currentRole === AppConfig.ROLES.CURRICULUM || Auth.hasRole(AppConfig.ROLES.ADMIN) || Auth.hasRole(AppConfig.ROLES.CURRICULUM) || Auth.hasUnit('WAKA_KURIKULUM') || Auth.hasUnit('STAF_KURIKULUM') || (Auth.currentAssignments && (Auth.currentAssignments.includes('WAKA_KURIKULUM') || Auth.currentAssignments.includes('STAF_KURIKULUM')));
+const isKurikulum = AdminPages._canManage([AppConfig.ROLES.CURRICULUM], ['WAKA_KURIKULUM', 'STAF_KURIKULUM']);
 const guruArr = DB.toArray(users).filter(u => AppConfig.isTeacher(u));
 const subArr = DB.toArray(subjects).sort((a, b) => (a.order || 0) - (b.order || 0));
 const studentArr = DB.toArray(students);
@@ -916,6 +944,7 @@ container.innerHTML = '<div class="card"><p class="error-text">Kelas tidak ditem
 return;
 }
 Router.setTitle(`Siswa kelas ${cls.name}`, 'Kelola data siswa dan hubungkan dengan akun orang tua.');
+const canManageStu = AdminPages._canManage([AppConfig.ROLES.CURRICULUM, AppConfig.ROLES.STUDENT_AFFAIRS], ['WAKA_KURIKULUM', 'STAF_KURIKULUM', 'WAKA_KESISWAAN', 'STAF_KESISWAAN']);
 const [studentData, users] = await Promise.all([
 DB.getStudentsByClass(classId),
 DB.getAllUsers()
@@ -938,13 +967,13 @@ return `
 <td><strong>${AppConfig.escapeHtml(s.name)}</strong></td>
 <td>${s.gender === 'L' ? 'Laki-laki' : s.gender === 'P' ? 'Perempuan' : '-'}</td>
 <td>${parent ? parent.name : '<span class="text-muted">Belum tertaut</span>'}</td>
-<td class="action-cell">
+${canManageStu ? `<td class="action-cell">
 <button class="btn btn-outline btn-sm" data-edit-stu="${s.id}"><i class="ph ph-pencil-simple"></i></button>
 <button class="btn btn-danger btn-sm" data-del-stu="${s.id}"><i class="ph ph-trash"></i></button>
-</td>
+</td>` : ''}
 </tr>
 `;
-}).join('') : '<tr><td colspan="5" class="text-center text-muted">Tidak ada data siswa ditemukan.</td></tr>';
+}).join('') : `<tr><td colspan="${canManageStu ? 5 : 4}" class="text-center text-muted">Tidak ada data siswa ditemukan.</td></tr>`;
 const tbody = container.querySelector('#tbody-students');
 if (tbody) tbody.innerHTML = rows;
 container.querySelectorAll('[data-edit-stu]').forEach(btn => {
@@ -986,12 +1015,12 @@ container.innerHTML = `
 <option value="P">Perempuan</option>
 </select>
 </div>
-<button class="btn btn-primary" id="btn-add-stu"><i class="ph ph-plus"></i> Tambah Siswa</button>
+${canManageStu ? '<button class="btn btn-primary" id="btn-add-stu"><i class="ph ph-plus"></i> Tambah Siswa</button>' : ''}
 </div>
 </div>
 <div class="card">
 <div class="table-responsive">
-<table class="table"><thead><tr><th>NIS</th><th>Nama Siswa</th><th>L/P</th><th>Orang Tua</th><th class="table-col-md">Aksi</th></tr></thead>
+<table class="table"><thead><tr><th>NIS</th><th>Nama Siswa</th><th>L/P</th><th>Orang Tua</th>${canManageStu ? '<th class="table-col-md">Aksi</th>' : ''}</tr></thead>
 <tbody id="tbody-students"></tbody></table>
 </div>
 </div>
@@ -1026,7 +1055,8 @@ container.innerHTML = `
 renderTable();
 document.getElementById('search-student').addEventListener('input', renderTable);
 document.getElementById('filter-gender').addEventListener('change', renderTable);
-document.getElementById('btn-add-stu').onclick = async () => {
+const btnAddStu = document.getElementById('btn-add-stu');
+if (btnAddStu) btnAddStu.onclick = async () => {
 document.getElementById('stu-modal-title').innerText = 'Tambah siswa';
 document.getElementById('stu-id').value = '';
 const nextNis = await DB.getNextNis();
@@ -1075,6 +1105,7 @@ alert(err.message || 'Gagal menyimpan data siswa.');
 },
 async renderSubjects(container) {
 Router.setTitle('Pemetaan Mapel & Guru', 'Kelola struktur mata pelajaran kurikulum dan pemetaan guru pengampu.');
+const canManageSub = AdminPages._canManage([AppConfig.ROLES.CURRICULUM], ['WAKA_KURIKULUM', 'STAF_KURIKULUM']);
 const [subjects, classes, users] = await Promise.all([DB.getSubjects(), DB.getClasses(), DB.getAllUsers()]);
 const subArr = DB.toArray(subjects).sort((a, b) => (a.order || 0) - (b.order || 0));
 const classArr = DB.toArray(classes);
@@ -1103,13 +1134,13 @@ return `
 <td><strong>${AppConfig.escapeHtml(s.name)}</strong></td>
 <td><span class="badge ${catMeta.badgeClass}">${AppConfig.escapeHtml(catMeta.label)}</span></td>
 <td>${mappingInfo}</td>
-<td class="action-cell">
+${canManageSub ? `<td class="action-cell">
 <button class="btn btn-outline btn-sm" data-edit-sub="${s.id}"><i class="ph ph-pencil-simple"></i></button>
 <button class="btn btn-danger btn-sm" data-del-sub="${s.id}"><i class="ph ph-trash"></i></button>
-</td>
+</td>` : ''}
 </tr>
 `;
-}).join('') : '<tr><td colspan="6" class="text-center text-muted">Belum ada mata pelajaran.</td></tr>';
+}).join('') : `<tr><td colspan="${canManageSub ? 6 : 5}" class="text-center text-muted">Belum ada mata pelajaran.</td></tr>`;
 const tbody = container.querySelector('#tbody-subjects');
 if (tbody) tbody.innerHTML = rows;
 container.querySelectorAll('[data-edit-sub]').forEach(btn => {
@@ -1140,15 +1171,15 @@ container.innerHTML = `
 <input type="text" id="search-sub" placeholder="Cari mata pelajaran...">
 </div>
 </div>
-<div class="toolbar-actions">
+${canManageSub ? `<div class="toolbar-actions">
 <a href="#/admin/classes" class="btn btn-outline"><i class="ph ph-chalkboard-teacher"></i> Atur Pemetaan per Rombel</a>
 <button class="btn btn-primary" id="btn-add-sub"><i class="ph ph-plus"></i> Tambah Mapel</button>
-</div>
+</div>` : ''}
 </div>
 </div>
 <div class="card">
 <div class="table-responsive">
-<table class="table"><thead><tr><th class="table-col-sm">No</th><th>Kode</th><th>Nama Mata Pelajaran</th><th>Kategori</th><th>Guru Pengampu Terpetakan</th><th class="table-col-md">Aksi</th></tr></thead>
+<table class="table"><thead><tr><th class="table-col-sm">No</th><th>Kode</th><th>Nama Mata Pelajaran</th><th>Kategori</th><th>Guru Pengampu Terpetakan</th>${canManageSub ? '<th class="table-col-md">Aksi</th>' : ''}</tr></thead>
 <tbody id="tbody-subjects"></tbody></table>
 </div>
 </div>
@@ -1156,7 +1187,8 @@ ${AdminPages._subjectModal()}
 `;
 renderTable();
 document.getElementById('search-sub').addEventListener('input', renderTable);
-document.getElementById('btn-add-sub').onclick = () => AdminPages._openSubjectModal(null, subArr.length + 1);
+const btnAddSub = document.getElementById('btn-add-sub');
+if (btnAddSub) btnAddSub.onclick = () => AdminPages._openSubjectModal(null, subArr.length + 1);
 const subNameInput = document.getElementById('sub-name');
 const subCodeInput = document.getElementById('sub-code');
 if (subCodeInput && subNameInput) {
@@ -1264,6 +1296,7 @@ document.getElementById('modal-sub').classList.add('active');
 },
 async renderExtracurriculars(container) {
 Router.setTitle('Ekstrakurikuler', 'Kelola daftar ekstrakurikuler sekolah dan pemetaan peserta resmi.');
+const canManageEks = AdminPages._canManage([AppConfig.ROLES.STUDENT_AFFAIRS, AppConfig.ROLES.PERSONNEL], ['WAKA_KESISWAAN', 'STAF_KESISWAAN', 'WAKA_HUMAS_PERSONALIA', 'STAF_HUMAS_PERSONALIA']);
 const [ekskuls, users, classes, allStudents, externalPayees] = await Promise.all([
 DB.getExtracurriculars(),
 DB.getAllUsers(),
@@ -1283,13 +1316,13 @@ return `
 <td>${e.order || '-'}</td>
 <td><strong>${AppConfig.escapeHtml(e.name)}</strong></td>
 <td>${guru ? AppConfig.escapeHtml(guru.name) : '<span class="text-muted">Belum ada pembina</span>'}</td>
-<td><button class="btn btn-outline btn-sm" data-manage-students="${e.id}"><i class="ph ph-users-three"></i> ${studentCount} Murid</button></td>
-<td class="action-cell">
+<td>${canManageEks ? `<button class="btn btn-outline btn-sm" data-manage-students="${e.id}"><i class="ph ph-users-three"></i> ${studentCount} Murid</button>` : `${studentCount} Murid`}</td>
+${canManageEks ? `<td class="action-cell">
 <button class="btn btn-outline btn-sm" data-edit-eks="${e.id}"><i class="ph ph-pencil-simple"></i></button>
 <button class="btn btn-danger btn-sm" data-del-eks="${e.id}"><i class="ph ph-trash"></i></button>
-</td>
+</td>` : ''}
 </tr>
-`}).join('') : '<tr><td colspan="5" class="text-center text-muted">Belum ada ekstrakurikuler.</td></tr>';
+`}).join('') : `<tr><td colspan="${canManageEks ? 5 : 4}" class="text-center text-muted">Belum ada ekstrakurikuler.</td></tr>`;
 container.innerHTML = `
 <div class="panel-callout panel-callout--primary section-spacer">
 <div>
@@ -1300,17 +1333,18 @@ container.innerHTML = `
 <div class="card">
 <div class="card-header">
 <h3 class="card-title">Daftar Ekstrakurikuler</h3>
-<button class="btn btn-primary" id="btn-add-eks"><i class="ph ph-plus"></i> Tambah</button>
+${canManageEks ? '<button class="btn btn-primary" id="btn-add-eks"><i class="ph ph-plus"></i> Tambah</button>' : ''}
 </div>
 <div class="table-responsive">
-<table class="table"><thead><tr><th class="table-col-sm">No</th><th>Nama Ekstrakurikuler</th><th>Guru Pembina</th><th class="table-col-md">Jumlah Peserta</th><th class="table-col-md">Aksi</th></tr></thead>
+<table class="table"><thead><tr><th class="table-col-sm">No</th><th>Nama Ekstrakurikuler</th><th>Guru Pembina</th><th class="table-col-md">Jumlah Peserta</th>${canManageEks ? '<th class="table-col-md">Aksi</th>' : ''}</tr></thead>
 <tbody>${rows}</tbody></table>
 </div>
 </div>
 ${AdminPages._extracurricularModal(pembinaArr)}
 ${AdminPages._extracurricularStudentsModal(classArr)}
 `;
-document.getElementById('btn-add-eks').onclick = () => AdminPages._openExtracurricularModal(null, eksArr.length + 1);
+const btnAddEks = document.getElementById('btn-add-eks');
+if (btnAddEks) btnAddEks.onclick = () => AdminPages._openExtracurricularModal(null, eksArr.length + 1);
 container.querySelectorAll('[data-edit-eks]').forEach(btn => {
 btn.onclick = () => {
 const e = eksArr.find(x => x.id === btn.dataset.editEks);
@@ -1555,6 +1589,7 @@ document.getElementById('modal-eks-students').classList.add('active');
 },
 async renderAttendance(container) {
 Router.setTitle('Rekap Presensi GTK', 'Monitoring presensi harian dan rekapitulasi kehadiran bahan penggajian.');
+const canReviewAppeal = AdminPages._canManage([AppConfig.ROLES.PERSONNEL], ['WAKA_HUMAS_PERSONALIA', 'STAF_HUMAS_PERSONALIA']);
 const today = new Date();
 const pad = (n) => String(n).padStart(2, '0');
 const defaultDate = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
@@ -1654,11 +1689,11 @@ if (att.time_in && sched) {
 const isLate = AppConfig.isAttendanceLate ? AppConfig.isAttendanceLate(att.time_in, sched, att) : false;
 if (att.late_reason) {
 if (att.appeal_status === 'approved') {
-lateBadge = ` <span class="badge badge-success"><i class="ph ph-check"></i> Tepat Waktu (Ditoleransi)</span><br><small class="text-success" style="font-size:11px;">Alasan: "${AppConfig.escapeHtml(att.late_reason)}" · ACC: ${AppConfig.escapeHtml(att.appeal_reviewed_by || 'Personalia')}</small> <button type="button" class="btn btn-link btn-xs btn-appeal-action" data-action="reopen" data-date="${selectedDailyDate}" data-uid="${g.id}" data-name="${AppConfig.escapeHtml(g.name)}" style="display:inline; padding:0; font-size:10px; margin-left:4px;">(Ubah)</button>`;
+lateBadge = ` <span class="badge badge-success"><i class="ph ph-check"></i> Tepat Waktu (Ditoleransi)</span><br><small class="text-success att-appeal-note">Alasan: "${AppConfig.escapeHtml(att.late_reason)}" · ACC: ${AppConfig.escapeHtml(att.appeal_reviewed_by || 'Personalia')}</small>${canReviewAppeal ? ` <button type="button" class="btn btn-link btn-xs btn-appeal-action att-appeal-reopen" data-action="reopen" data-date="${selectedDailyDate}" data-uid="${g.id}" data-name="${AppConfig.escapeHtml(g.name)}">(Ubah)</button>` : ''}`;
 } else if (att.appeal_status === 'rejected') {
-lateBadge = ` <span class="badge badge-danger"><i class="ph ph-x"></i> Terlambat (Banding Ditolak)</span><br><small class="text-danger" style="font-size:11px;">Alasan: "${AppConfig.escapeHtml(att.late_reason)}" · Tolak: ${AppConfig.escapeHtml(att.appeal_note || '-')}</small> <button type="button" class="btn btn-link btn-xs btn-appeal-action" data-action="reopen" data-date="${selectedDailyDate}" data-uid="${g.id}" data-name="${AppConfig.escapeHtml(g.name)}" style="display:inline; padding:0; font-size:10px; margin-left:4px;">(Ubah)</button>`;
+lateBadge = ` <span class="badge badge-danger"><i class="ph ph-x"></i> Terlambat (Banding Ditolak)</span><br><small class="text-danger att-appeal-note">Alasan: "${AppConfig.escapeHtml(att.late_reason)}" · Tolak: ${AppConfig.escapeHtml(att.appeal_note || '-')}</small>${canReviewAppeal ? ` <button type="button" class="btn btn-link btn-xs btn-appeal-action att-appeal-reopen" data-action="reopen" data-date="${selectedDailyDate}" data-uid="${g.id}" data-name="${AppConfig.escapeHtml(g.name)}">(Ubah)</button>` : ''}`;
 } else {
-lateBadge = ` <span class="badge badge-warning"><i class="ph ph-clock"></i> Terlambat (Banding Menunggu)</span><br><small class="text-warning" style="font-size:11px;">Alasan: "${AppConfig.escapeHtml(att.late_reason)}"</small><div style="display:flex; gap:4px; margin-top:4px;"><button type="button" class="btn btn-xs btn-success btn-appeal-action" data-action="approve" data-date="${selectedDailyDate}" data-uid="${g.id}" data-name="${AppConfig.escapeHtml(g.name)}"><i class="ph ph-check"></i> Terima</button><button type="button" class="btn btn-xs btn-danger btn-appeal-action" data-action="reject" data-date="${selectedDailyDate}" data-uid="${g.id}" data-name="${AppConfig.escapeHtml(g.name)}"><i class="ph ph-x"></i> Tolak</button></div>`;
+lateBadge = ` <span class="badge badge-warning"><i class="ph ph-clock"></i> Terlambat (Banding Menunggu)</span><br><small class="text-warning att-appeal-note">Alasan: "${AppConfig.escapeHtml(att.late_reason)}"</small>${canReviewAppeal ? `<div class="att-appeal-actions"><button type="button" class="btn btn-xs btn-success btn-appeal-action" data-action="approve" data-date="${selectedDailyDate}" data-uid="${g.id}" data-name="${AppConfig.escapeHtml(g.name)}"><i class="ph ph-check"></i> Terima</button><button type="button" class="btn btn-xs btn-danger btn-appeal-action" data-action="reject" data-date="${selectedDailyDate}" data-uid="${g.id}" data-name="${AppConfig.escapeHtml(g.name)}"><i class="ph ph-x"></i> Tolak</button></div>` : ''}`;
 }
 } else {
 lateBadge = isLate ? ' <span class="badge badge-warning">Terlambat</span>' : ' <span class="badge badge-success">Tepat Waktu</span>';

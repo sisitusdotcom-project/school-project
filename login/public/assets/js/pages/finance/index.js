@@ -1,7 +1,9 @@
 const FinancePages = {
   async renderDashboard(container) {
     const role = Auth.currentRole || AppConfig.ROLES.ADMIN;
-    const isReadOnly = role !== AppConfig.ROLES.ADMIN;
+    const assigns = typeof App !== 'undefined' && App.getAssignments ? App.getAssignments() : (Auth.currentAssignments || []);
+    const isFinanceMgr = !AppConfig.isKepsekReadOnly() && (role === AppConfig.ROLES.ADMIN || role === AppConfig.ROLES.FINANCE || assigns.includes('WAKA_KEUANGAN') || assigns.includes('STAF_KEUANGAN'));
+    const isReadOnly = !isFinanceMgr;
     Router.setTitle('Dashboard Keuangan', 'Ringkasan kas, 4 laporan pokok, tagihan SPP, dan realisasi RKAS.');
     const today = new Date();
     const dateStr = AppConfig.getLocalDateStr ? AppConfig.getLocalDateStr(today) : today.toISOString().slice(0, 10);

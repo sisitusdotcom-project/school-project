@@ -171,20 +171,39 @@
         [ROLES.ADMIN]: [
             { hash: '#/dashboard', icon: 'ph-squares-four', text: 'Dasbor Admin' },
             { hash: '#/attendance', icon: 'ph-map-pin', text: 'Presensi Mandiri' },
-            { hash: '#/admin/users', icon: 'ph-users-three', text: 'Kelola Pengguna', group: 'Manajemen Akun' },
-            { hash: '#/admin/assignments', icon: 'ph-tree-structure', text: 'Distribusi Tugas', group: 'Manajemen Akun' },
-            { hash: '#/admin/classes', icon: 'ph-chalkboard', text: 'Pembagian Rombel', group: 'Akademik' },
-            { hash: '#/admin/subjects', icon: 'ph-book-open', text: 'Pemetaan Mapel', group: 'Akademik' },
-            { hash: '#/curriculum/cocurricular', icon: 'ph-plant', text: 'Kokurikuler (P5)', group: 'Akademik' },
-            { hash: '#/admin/characters', icon: 'ph-star', text: 'Indikator Karakter', group: 'Akademik' },
-            { hash: '#/leger', icon: 'ph-table', text: 'Buku Leger Rapor', group: 'Akademik' },
-            { hash: '#/admin/attendance', icon: 'ph-clock-user', text: 'Rekap Presensi GTK', group: 'Monitoring' },
-            { hash: '#/personnel/leaves', icon: 'ph-calendar-check', text: 'Izin & Cuti GTK', group: 'Monitoring' },
-            { hash: '#/personnel', icon: 'ph-sliders-horizontal', text: 'Pengaturan Personalia', group: 'Monitoring' },
-            { hash: '#/kepsek/reports', icon: 'ph-clipboard-text', text: 'Pantau Rapor', group: 'Monitoring' },
-            { hash: '#/it-admin/sync', icon: 'ph-arrows-clockwise', text: 'Sinkron Dapodik', group: 'Sistem & Data' },
-            { hash: '#/it-admin/backup', icon: 'ph-database', text: 'Cadangkan Data', group: 'Sistem & Data' },
-            { hash: '#/it-admin/logs', icon: 'ph-list-dashes', text: 'Log Aktivitas', group: 'Sistem & Data' }
+            { hash: '#/admin/users', icon: 'ph-users-three', text: 'Kelola Pengguna', group: 'Sistem & Pengguna' },
+            { hash: '#/admin/assignments', icon: 'ph-tree-structure', text: 'Distribusi Tugas', group: 'Sistem & Pengguna' },
+            { hash: '#/it-admin/sync', icon: 'ph-arrows-clockwise', text: 'Sinkronisasi & Dapodik', group: 'Sistem & Pengguna' },
+            { hash: '#/it-admin/backup', icon: 'ph-database', text: 'Cadangkan Data', group: 'Sistem & Pengguna' },
+            { hash: '#/it-admin/logs', icon: 'ph-list-dashes', text: 'Log Aktivitas Sistem', group: 'Sistem & Pengguna' },
+            { hash: '#/curriculum', icon: 'ph-books', text: 'Pengaturan Kurikulum', group: 'Kurikulum & Akademik' },
+            { hash: '#/curriculum/schedules', icon: 'ph-calendar', text: 'Jadwal & Kalender KBM', group: 'Kurikulum & Akademik' },
+            { hash: '#/admin/classes', icon: 'ph-chalkboard', text: 'Pembagian Rombel', group: 'Kurikulum & Akademik' },
+            { hash: '#/admin/subjects', icon: 'ph-book-open', text: 'Mata Pelajaran', group: 'Kurikulum & Akademik' },
+            { hash: '#/curriculum/cocurricular', icon: 'ph-plant', text: 'Kokurikuler (P5)', group: 'Kurikulum & Akademik' },
+            { hash: '#/curriculum/evaluations', icon: 'ph-sliders-horizontal', text: 'Bobot Penilaian', group: 'Kurikulum & Akademik' },
+            { hash: '#/leger', icon: 'ph-table', text: 'Buku Leger Rapor', group: 'Kurikulum & Akademik' },
+            { hash: '#/kepsek/reports', icon: 'ph-clipboard-text', text: 'Pantau Nilai & Rapor', group: 'Kurikulum & Akademik' },
+            { hash: '#/guru/ummi/koord/mapping', icon: 'ph-users-three', text: 'Plotting Rombel Ummi', group: 'Kurikulum & Akademik' },
+            { hash: '#/personnel', icon: 'ph-briefcase', text: 'Dasbor & Jadwal Presensi', group: 'Humas & Personalia' },
+            { hash: '#/personnel/data', icon: 'ph-identification-card', text: 'Data GTK & Guru (SSOT)', group: 'Humas & Personalia' },
+            { hash: '#/admin/attendance', icon: 'ph-clock-user', text: 'Rekap Presensi GTK', group: 'Humas & Personalia' },
+            { hash: '#/personnel/leaves', icon: 'ph-calendar-check', text: 'Verifikasi Izin & Cuti', group: 'Humas & Personalia' },
+            { hash: '#/humas/official-travel', icon: 'ph-airplane-takeoff', text: 'Verifikasi Tugas Dinas', group: 'Humas & Personalia' },
+            { hash: '#/personnel/evaluations', icon: 'ph-chart-line-up', text: 'Penilaian Kinerja SDM', group: 'Humas & Personalia' },
+            { hash: '#/personnel/publications', icon: 'ph-newspaper', text: 'Publikasi & Pengumuman', group: 'Humas & Personalia' },
+            { hash: '#/student-affairs', icon: 'ph-users-three', text: 'Dasbor Kesiswaan', group: 'Kesiswaan & Ekskul' },
+            { hash: '#/student-affairs/ppdb', icon: 'ph-user-plus', text: 'Pendaftaran SPMB', group: 'Kesiswaan & Ekskul' },
+            { hash: '#/student-affairs/attendance', icon: 'ph-calendar-check', text: 'Kehadiran Siswa', group: 'Kesiswaan & Ekskul' },
+            { hash: '#/student-affairs/leaves', icon: 'ph-calendar-x', text: 'Perizinan Siswa', group: 'Kesiswaan & Ekskul' },
+            { hash: '#/admin/characters', icon: 'ph-star', text: 'Indikator Karakter', group: 'Kesiswaan & Ekskul' },
+            { hash: '#/admin/extracurriculars', icon: 'ph-trophy', text: 'Ekstrakurikuler & Pembina', group: 'Kesiswaan & Ekskul' },
+            { hash: '#/student-affairs/achievements', icon: 'ph-medal', text: 'Prestasi & Lomba', group: 'Kesiswaan & Ekskul' },
+            { hash: '#/finance', icon: 'ph-wallet', text: 'Dasbor & Arus Kas', group: 'Keuangan & Sarpras' },
+            { hash: '#/finance/student-bills', icon: 'ph-receipt', text: 'Tagihan & SPP Siswa', group: 'Keuangan & Sarpras' },
+            { hash: '#/finance/salaries', icon: 'ph-money', text: 'Penggajian GTK & Ummi', group: 'Keuangan & Sarpras' },
+            { hash: '#/facilities', icon: 'ph-buildings', text: 'Dasbor Sarpras', group: 'Keuangan & Sarpras' },
+            { hash: '#/facilities/inventory', icon: 'ph-package', text: 'Inventaris Aset', group: 'Keuangan & Sarpras' }
         ],
         [ROLES.GURU]: [
             { hash: '#/dashboard', icon: 'ph-squares-four', text: 'Beranda' }
@@ -204,15 +223,19 @@
         ],
         [ROLES.KEPSEK]: [
             { hash: '#/dashboard', icon: 'ph-squares-four', text: 'Dasbor Kepsek' },
-            { hash: '#/kepsek/reports', icon: 'ph-clipboard-text', text: 'Laporan Rombel', group: 'Monitoring' },
-            { hash: '#/leger', icon: 'ph-table', text: 'Buku Leger Rapor', group: 'Monitoring' },
-            { hash: '#/curriculum', icon: 'ph-books', text: 'Pantau Kurikulum', group: 'Monitoring' },
-            { hash: '#/student-affairs', icon: 'ph-users-three', text: 'Pantau Kesiswaan', group: 'Monitoring' },
-            { hash: '#/finance', icon: 'ph-wallet', text: 'Pantau Keuangan', group: 'Monitoring' },
-            { hash: '#/personnel', icon: 'ph-briefcase', text: 'Pantau Personalia', group: 'Monitoring' },
-            { hash: '#/personnel/leaves', icon: 'ph-calendar-check', text: 'Verifikasi Izin & Cuti', group: 'Monitoring' },
-            { hash: '#/facilities', icon: 'ph-buildings', text: 'Pantau Sarpras', group: 'Monitoring' },
-            { hash: '#/humas/official-travel', icon: 'ph-airplane-takeoff', text: 'Verifikasi Dinas', group: 'Monitoring' },
+            { hash: '#/kepsek/reports', icon: 'ph-clipboard-text', text: 'Laporan Nilai Rombel', group: 'Monitoring Akademik & Rapor' },
+            { hash: '#/leger', icon: 'ph-table', text: 'Buku Leger Rapor', group: 'Monitoring Akademik & Rapor' },
+            { hash: '#/curriculum', icon: 'ph-books', text: 'Pantau Kurikulum', group: 'Monitoring Akademik & Rapor' },
+            { hash: '#/curriculum/schedules', icon: 'ph-calendar', text: 'Pantau Jadwal KBM', group: 'Monitoring Akademik & Rapor' },
+            { hash: '#/student-affairs', icon: 'ph-users-three', text: 'Pantau Kesiswaan', group: 'Monitoring Unit & SDM' },
+            { hash: '#/finance', icon: 'ph-wallet', text: 'Pantau Keuangan', group: 'Monitoring Unit & SDM' },
+            { hash: '#/finance/salaries', icon: 'ph-money', text: 'Pantau Penggajian', group: 'Monitoring Unit & SDM' },
+            { hash: '#/personnel', icon: 'ph-briefcase', text: 'Pantau Personalia', group: 'Monitoring Unit & SDM' },
+            { hash: '#/personnel/data', icon: 'ph-identification-card', text: 'Pantau Data GTK', group: 'Monitoring Unit & SDM' },
+            { hash: '#/admin/attendance', icon: 'ph-clock-user', text: 'Pantau Presensi GTK', group: 'Monitoring Unit & SDM' },
+            { hash: '#/personnel/leaves', icon: 'ph-calendar-check', text: 'Pantau Izin & Cuti GTK', group: 'Monitoring Unit & SDM' },
+            { hash: '#/humas/official-travel', icon: 'ph-airplane-takeoff', text: 'Pantau Tugas Dinas', group: 'Monitoring Unit & SDM' },
+            { hash: '#/facilities', icon: 'ph-buildings', text: 'Pantau Sarpras', group: 'Monitoring Unit & SDM' },
             { hash: '#/komite/activities', icon: 'ph-users-three', text: 'Agenda Paguyuban', group: 'Paguyuban' },
             { hash: '#/komite/finance-paguyuban', icon: 'ph-wallet', text: 'Kas Paguyuban', group: 'Paguyuban' }
         ],
@@ -1136,6 +1159,7 @@
         if (role === ROLES.CURRICULUM) baseNav = [...baseNav, ...(NAV_ITEMS['WAKA_KURIKULUM'] || [])];
         if (role === ROLES.STUDENT_AFFAIRS) baseNav = [...baseNav, ...(NAV_ITEMS['WAKA_KESISWAAN'] || [])];
         if (role === ROLES.FACILITIES) baseNav = [...baseNav, ...(NAV_ITEMS['WAKA_SARPRAS'] || [])];
+        if (role === ROLES.IT_ADMIN) baseNav = [...baseNav, ...(NAV_ITEMS['TIM_IT'] || [])];
         const unitAssignments = normalizeAssignments(assignments);
         const unitNav = unitAssignments.flatMap((unit) => {
             return NAV_ITEMS[unit] || [];
@@ -2879,6 +2903,134 @@
         if (clean(fallbackNbm)) return clean(fallbackNbm);
         return dNbm || uNbm || dNuptk || uNuptk || '-';
     }
+    function isKepsekReadOnly() {
+        const activeRole = (typeof Auth !== 'undefined' && Auth.currentRole) || '';
+        return activeRole === ROLES.KEPSEK;
+    }
+    function getAcademicSettingsFormHtml(settings = {}, options = {}) {
+        const idPrefix = String(options.idPrefix || 'set-');
+        const formId = String(options.formId || 'form-academic-settings');
+        const schoolProf = getSchoolProfile(settings);
+        return `
+          <form id="${escapeHtml(formId)}">
+            <div class="curriculum-cover-grid">
+              <div class="form-group compact-field">
+                <label for="${escapeHtml(idPrefix)}year">Tahun Ajaran</label>
+                <input id="${escapeHtml(idPrefix)}year" value="${escapeHtml(settings.currentAcademicYear || DEFAULT_SETTINGS.currentAcademicYear)}" placeholder="Contoh: 2026/2027">
+              </div>
+              <div class="form-group compact-field">
+                <label for="${escapeHtml(idPrefix)}sem">Semester</label>
+                <select id="${escapeHtml(idPrefix)}sem">
+                  <option value="1" ${String(settings.currentSemester || '1') === '1' ? 'selected' : ''}>Semester 1 (Ganjil)</option>
+                  <option value="2" ${String(settings.currentSemester || '1') === '2' ? 'selected' : ''}>Semester 2 (Genap)</option>
+                </select>
+              </div>
+              <div class="form-group compact-field">
+                <label for="${escapeHtml(idPrefix)}report-date">Tanggal Pembagian Rapor (Lembar 4)</label>
+                <input type="date" id="${escapeHtml(idPrefix)}report-date" value="${escapeHtml(settings.reportDate || '')}">
+              </div>
+              <div class="form-group compact-field">
+                <label for="${escapeHtml(idPrefix)}cover-city">Kota Penetapan Sampul (Lembar 3)</label>
+                <input type="text" id="${escapeHtml(idPrefix)}cover-city" value="${escapeHtml(schoolProf.coverCity || 'Sidoarjo')}" placeholder="Sidoarjo">
+              </div>
+              <div class="form-group compact-field">
+                <label for="${escapeHtml(idPrefix)}cover-date">Tanggal Penetapan Sampul (Lembar 3)</label>
+                <input type="date" id="${escapeHtml(idPrefix)}cover-date" value="${escapeHtml(settings.reportCoverDate || '')}">
+                <small class="text-muted">Kosongkan untuk otomatis mengikuti Tanggal Pembagian Rapor.</small>
+              </div>
+              <div class="form-group compact-field">
+                <label for="${escapeHtml(idPrefix)}cover-ministry">Instansi Bawah Sampul (Lembar 1)</label>
+                <input type="text" id="${escapeHtml(idPrefix)}cover-ministry" value="${escapeHtml(schoolProf.coverMinistry)}" placeholder="KEMENTERIAN PENDIDIKAN DASAR DAN MENENGAH">
+              </div>
+            </div>
+            <label class="curriculum-switch-row">
+              <input type="checkbox" id="${escapeHtml(idPrefix)}include-cover" ${settings.includeReportCover !== false ? 'checked' : ''}>
+              <span>Sertakan 3 Lembar Sampul &amp; Identitas saat Cetak Rapor (Total 5 Lembar F4)</span>
+            </label>
+            <details class="curriculum-cover-details">
+              <summary class="curriculum-cover-summary"><i class="ph ph-buildings"></i> Identitas Sekolah Sampul Lembar 2 &amp; Kop Dokumen (Kepala Sekolah &amp; NBM otomatis dari akun Kepsek)</summary>
+              <div class="curriculum-cover-grid">
+                <div class="form-group compact-field"><label for="${escapeHtml(idPrefix)}school-name">Nama Sekolah</label><input type="text" id="${escapeHtml(idPrefix)}school-name" value="${escapeHtml(schoolProf.name)}"></div>
+                <div class="form-group compact-field"><label for="${escapeHtml(idPrefix)}school-short">Singkatan / Nama Panggilan</label><input type="text" id="${escapeHtml(idPrefix)}school-short" value="${escapeHtml(schoolProf.shortName)}"></div>
+                <div class="form-group compact-field"><label for="${escapeHtml(idPrefix)}school-npsn">NPSN</label><input type="text" id="${escapeHtml(idPrefix)}school-npsn" value="${escapeHtml(schoolProf.npsn)}"></div>
+                <div class="form-group compact-field"><label for="${escapeHtml(idPrefix)}school-nss">NSS</label><input type="text" id="${escapeHtml(idPrefix)}school-nss" value="${escapeHtml(schoolProf.nss)}"></div>
+                <div class="form-group compact-field"><label for="${escapeHtml(idPrefix)}school-accr">Akreditasi</label><input type="text" id="${escapeHtml(idPrefix)}school-accr" value="${escapeHtml(schoolProf.accreditation)}"></div>
+                <div class="form-group compact-field"><label for="${escapeHtml(idPrefix)}school-street">Alamat Sekolah (Jalan / Nomor)</label><input type="text" id="${escapeHtml(idPrefix)}school-street" value="${escapeHtml(schoolProf.streetAddress)}"></div>
+                <div class="form-group compact-field"><label for="${escapeHtml(idPrefix)}school-postal">Kode Pos</label><input type="text" id="${escapeHtml(idPrefix)}school-postal" value="${escapeHtml(schoolProf.postalCode)}"></div>
+                <div class="form-group compact-field"><label for="${escapeHtml(idPrefix)}school-village">Desa / Kelurahan</label><input type="text" id="${escapeHtml(idPrefix)}school-village" value="${escapeHtml(schoolProf.village)}"></div>
+                <div class="form-group compact-field"><label for="${escapeHtml(idPrefix)}school-district">Kecamatan</label><input type="text" id="${escapeHtml(idPrefix)}school-district" value="${escapeHtml(schoolProf.district)}"></div>
+                <div class="form-group compact-field"><label for="${escapeHtml(idPrefix)}school-regency">Kabupaten / Kota</label><input type="text" id="${escapeHtml(idPrefix)}school-regency" value="${escapeHtml(schoolProf.regency)}"></div>
+                <div class="form-group compact-field"><label for="${escapeHtml(idPrefix)}school-province">Provinsi</label><input type="text" id="${escapeHtml(idPrefix)}school-province" value="${escapeHtml(schoolProf.province)}"></div>
+                <div class="form-group compact-field"><label for="${escapeHtml(idPrefix)}school-phone">Telp / WhatsApp</label><input type="text" id="${escapeHtml(idPrefix)}school-phone" value="${escapeHtml(schoolProf.phone)}"></div>
+                <div class="form-group compact-field"><label for="${escapeHtml(idPrefix)}school-website">Website</label><input type="text" id="${escapeHtml(idPrefix)}school-website" value="${escapeHtml(schoolProf.website)}"></div>
+                <div class="form-group compact-field"><label for="${escapeHtml(idPrefix)}school-email">E-mail</label><input type="email" id="${escapeHtml(idPrefix)}school-email" value="${escapeHtml(schoolProf.email)}"></div>
+              </div>
+            </details>
+            <div class="curriculum-form-actions">
+              <button type="submit" class="btn btn-primary"><i class="ph ph-floppy-disk"></i> Simpan Pengaturan Sekolah (SSOT)</button>
+            </div>
+          </form>
+        `;
+    }
+    function bindAcademicSettingsForm(formEl, options = {}) {
+        if (!formEl) return;
+        const idPrefix = String(options.idPrefix || 'set-');
+        formEl.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const isConfirmed = confirm('PERINGATAN: Mengubah Tahun Ajaran, Semester, atau Pengaturan Sampul Rapor akan berdampak ke seluruh sistem. Yakin ingin menyimpan perubahan ini?');
+            if (!isConfirmed) return;
+            const btn = formEl.querySelector('button[type="submit"]');
+            const originalHtml = btn ? btn.innerHTML : 'Simpan';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Menyimpan...';
+            }
+            try {
+                const g = (suffix) => formEl.querySelector(`#${idPrefix}${suffix}`);
+                const yearVal = g('year')?.value.trim() || '';
+                const semVal = g('sem')?.value || '1';
+                const schoolIdentity = {
+                    name: g('school-name')?.value.trim() || '',
+                    shortName: g('school-short')?.value.trim() || '',
+                    npsn: g('school-npsn')?.value.trim() || '',
+                    nss: g('school-nss')?.value.trim() || '',
+                    accreditation: g('school-accr')?.value.trim() || '',
+                    streetAddress: g('school-street')?.value.trim() || '',
+                    postalCode: g('school-postal')?.value.trim() || '',
+                    village: g('school-village')?.value.trim() || '',
+                    district: g('school-district')?.value.trim() || '',
+                    regency: g('school-regency')?.value.trim() || '',
+                    province: g('school-province')?.value.trim() || '',
+                    phone: g('school-phone')?.value.trim() || '',
+                    website: g('school-website')?.value.trim() || '',
+                    email: g('school-email')?.value.trim() || ''
+                };
+                await DB.updateSettings({
+                    academicYear: yearVal,
+                    currentAcademicYear: yearVal,
+                    semester: semVal === '2' ? 'Genap' : 'Ganjil',
+                    currentSemester: semVal,
+                    reportDate: g('report-date')?.value || '',
+                    reportCoverCity: g('cover-city')?.value.trim() || '',
+                    reportCoverDate: g('cover-date')?.value || '',
+                    reportCoverMinistry: g('cover-ministry')?.value.trim() || '',
+                    includeReportCover: g('include-cover')?.checked !== false,
+                    schoolIdentity
+                });
+                if (typeof options.onSaved === 'function') await options.onSaved();
+            } catch (error) {
+                console.error('Error updating academic settings', error);
+                if (btn) btn.innerHTML = '<i class="ph ph-x"></i> Gagal Menyimpan';
+            } finally {
+                setTimeout(() => {
+                    if (btn) {
+                        btn.disabled = false;
+                        btn.innerHTML = originalHtml;
+                    }
+                }, 1500);
+            }
+        });
+    }
     function getHeadmasterProfile(settings = {}, usersMap = null, dirMap = null, finalization = null) {
         const finName = String(finalization?.kepsekName || '').trim();
         const finNbm = String(finalization?.kepsekNbm || '').trim();
@@ -3308,6 +3460,9 @@
         return sanctions;
     };
     window.AppConfig = Object.freeze({
+        getAcademicSettingsFormHtml,
+        bindAcademicSettingsForm,
+        isKepsekReadOnly,
         SCHOOL_PROFILE,
         getSchoolProfile,
         getOfficialKopHtml,

@@ -155,6 +155,9 @@ const App = {
     if (role === AppConfig.ROLES.FACILITIES || assignments.includes('WAKA_SARPRAS') || assignments.includes('STAF_SARPRAS')) {
       if (path === '#/facilities' || path.startsWith('#/facilities/') || path.startsWith('#/sarpras/')) return true;
     }
+    if (role === AppConfig.ROLES.IT_ADMIN || assignments.includes('TIM_IT')) {
+      if (path === '#/admin/users' || path.startsWith('#/it-admin/')) return true;
+    }
     if (role === AppConfig.ROLES.TENDIK) {
       const tendikAllowed = ['#/attendance', '#/personnel/leaves', '#/guru/leaves', '#/gtk/leaves', '#/guru/kpi', '#/tendik/performance', '#/tendik/portfolio', '#/guru/portfolio', '#/gtk/official-travel', '#/gtk/salary-slip'];
       if (tendikAllowed.includes(path)) return true;

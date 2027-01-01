@@ -142,7 +142,8 @@ const ModuleKit = {
   isApprover(def) {
     if (!def) return false;
     const role = Auth.currentRole;
-    if (role === AppConfig.ROLES.ADMIN || role === AppConfig.ROLES.KEPSEK) return true;
+    if (role === AppConfig.ROLES.KEPSEK) return false;
+    if (role === AppConfig.ROLES.ADMIN) return true;
     if ((def.approverRoles || []).includes(role)) return true;
     const approverUnits = [
       ...(def.approverUnits || []),
@@ -155,18 +156,20 @@ const ModuleKit = {
     if (!def) return false;
     if (def.node !== 'personnel/leaves') return this.isApprover(def);
     const role = Auth.currentRole;
-    if (role === AppConfig.ROLES.ADMIN || role === AppConfig.ROLES.KEPSEK) return true;
+    if (role === AppConfig.ROLES.KEPSEK) return false;
+    if (role === AppConfig.ROLES.ADMIN) return true;
     const isPersonalia = role === AppConfig.ROLES.PERSONNEL || this.hasUnit('WAKA_HUMAS_PERSONALIA') || this.hasUnit('STAF_HUMAS_PERSONALIA');
     return isPersonalia;
   },
   canDeleteLeave(row, def) {
     if (!def) return false;
-    if (def.node !== 'personnel/leaves') return def.canDelete !== false;
+    if (def.node !== 'personnel/leaves') return def.canDelete !== false && Auth.currentRole !== AppConfig.ROLES.KEPSEK;
     return this.canApproveLeave(row, def);
   },
   canWrite(def) {
     const role = Auth.currentRole;
     if (role === AppConfig.ROLES.ADMIN) return true;
+    if (role === AppConfig.ROLES.KEPSEK) return false;
     if ((def.writeRoles || []).includes(role)) return true;
     const wakaUnits = (def.writeRoles || []).map((r) => this.UNIT_BY_ROLE[r]).filter(Boolean);
     const staffUnits = !def.wakaOnly ? (def.writeRoles || []).map((r) => this.STAFF_UNIT_BY_ROLE[r]).filter(Boolean) : [];
