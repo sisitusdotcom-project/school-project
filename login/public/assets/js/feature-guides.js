@@ -511,10 +511,16 @@ const FeatureGuides = {
       usage: 'Pilih kelas untuk melihat progres pengisian rapor atau meninjau kehadiran siswa di tiap rombel.'
     },
     '#/curriculum': {
-      func: 'Ringkasan kegiatan akademik sekolah: kelengkapan perangkat ajar, jadwal kelas, dan kemajuan nilai rapor.',
-      from: 'Guru, Piket & Staf Kurikulum',
-      to: 'Waka Kurikulum & Kepala Sekolah',
-      usage: 'Pantau perangkat ajar yang menunggu pemeriksaan dan progres nilai rapor seluruh jenjang.'
+      func: 'Ringkasan akademik sekolah: tahun ajaran & semester aktif, jumlah mapel, progres finalisasi rapor rombel, dan proyek P5 berjalan.',
+      from: 'Data Rombel, Rapor & Kurikulum',
+      to: 'Waka/Staf Kurikulum, Admin & Kepala Sekolah',
+      usage: 'Pantau status kesiapan rapor tiap rombel dan agenda P5 berjalan; untuk mengubah tahun ajaran atau sampul rapor buka menu Pengaturan Kurikulum.'
+    },
+    '#/curriculum/settings': {
+      func: 'Pengaturan resmi tahun ajaran aktif, semester berjalan, tanggal pembagian & sampul rapor, identitas sekolah, serta promosi kenaikan kelas.',
+      from: 'Waka Kurikulum & Administrator',
+      to: 'Seluruh Menu Akademik, E-Rapor & Cetakan Resmi',
+      usage: 'Perbarui tahun ajaran, semester aktif, atau tanggal rapor bila pergantian periode, lalu klik Simpan Pengaturan Sekolah (SSOT).'
     },
     '#/student-affairs': {
       func: 'Ringkasan kesiswaan: daftar izin siswa hari ini, pendaftar murid baru, catatan disiplin, dan prestasi lomba.',
@@ -529,10 +535,16 @@ const FeatureGuides = {
       usage: 'Pantau kas masuk-keluar terbaru dan buka menu pengajuan dana yang menunggu persetujuan.'
     },
     '#/personnel': {
-      func: 'Pusat pengaturan kepegawaian: jumlah pegawai hadir hari ini, jadwal jam kerja GTK & Ummi, hari libur/pengecualian, titik lokasi presensi, dan tanggal cutoff.',
-      from: 'Presensi Harian & Pengaturan Personalia',
-      to: 'Waka Personalia & Kepala Sekolah',
-      usage: 'Atur jam kerja mingguan (hanya berlaku mulai hari ini), tambah Kalender Pengecualian untuk libur/pekan ujian/pembinaan, atau ubah radius lokasi & tanggal cutoff.'
+      func: 'Ringkasan kepegawaian harian: jumlah GTK aktif, total hadir hari ini, status jadwal presensi efektif, serta antrean verifikasi SDM.',
+      from: 'Presensi Harian, Izin & Tugas Dinas',
+      to: 'Waka/Staf Personalia, Admin & Kepala Sekolah',
+      usage: 'Pantau kehadiran pegawai dan jumlah pengajuan yang menunggu verifikasi; untuk mengubah jam kerja atau geofence buka menu Pengaturan Presensi.'
+    },
+    '#/personnel/settings': {
+      func: 'Pengaturan jam kerja mingguan GTK & Guru Ummi, kalender pengecualian per tanggal, titik koordinat/radius presensi (Geofence), dan tanggal cutoff gaji.',
+      from: 'Waka Humas Personalia & Administrator',
+      to: 'Mesin Presensi Harian & Rekap Penggajian',
+      usage: 'Atur jadwal standar mingguan, tambahkan pengecualian di Kalender Pengecualian untuk libur/pekan ujian, atau perbarui radius lokasi dan cutoff gaji.'
     },
     '#/prasd/dashboard': {
       func: 'Beranda calon siswa baru (Pra SD): pengumuman sekolah, jadwal observasi, dan panduan persiapan masuk kelas 1.',

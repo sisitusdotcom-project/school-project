@@ -11059,6 +11059,7 @@ td[colspan]>.text-muted {
 .card-accent-success {
     border-top: 4px solid var(--success, #10b981)
 }
+.dash-grid-2,
 .kepsek-grid-2 {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -11066,10 +11067,20 @@ td[colspan]>.text-muted {
     margin-bottom: var(--content-gap, 16px);
     align-items: stretch
 }
+.dash-grid-2>*,
 .kepsek-grid-2>* {
     min-width: 0;
     display: flex;
     flex-direction: column
+}
+.dash-row-link {
+    text-decoration: none;
+    color: inherit;
+    transition: var(--transition)
+}
+.dash-row-link:hover {
+    border-color: var(--primary);
+    background: #fff
 }
 .at-risk-empty {
     display: flex;
@@ -11112,6 +11123,7 @@ td[colspan]>.text-muted {
     overflow-wrap: break-word
 }
 @media(max-width:900px) {
+    .dash-grid-2,
     .kepsek-grid-2 {
         grid-template-columns: 1fr;
         gap: 12px

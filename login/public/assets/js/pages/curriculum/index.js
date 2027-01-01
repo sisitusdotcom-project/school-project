@@ -1,55 +1,114 @@
 const CurriculumPages = {
   async renderDashboard(container) {
-    Router.setTitle('Kurikulum', 'Pusat pengelolaan struktur akademik, kalender pembelajaran, dan supervisi mutu KBM.');
+    Router.setTitle('Dasbor Kurikulum', 'Ringkasan struktur akademik, progres kelengkapan rapor rombel, dan agenda kokurikuler.');
     const today = new Date();
     const dateStr = AppConfig.getLocalDateStr ? AppConfig.getLocalDateStr(today) : today.toISOString().slice(0, 10);
     const user = Auth.userData || Auth.currentUser || {};
     const uid = user.uid || Auth.currentUser?.uid;
-    const assignments = typeof App !== 'undefined' && App.getAssignments ? App.getAssignments() : (Auth.currentAssignments || []);
-    const canManageSettings = !AppConfig.isKepsekReadOnly() && (Auth.currentRole === AppConfig.ROLES.ADMIN ||
-      Auth.currentRole === AppConfig.ROLES.CURRICULUM ||
-      Auth.hasRole(AppConfig.ROLES.ADMIN) ||
-      Auth.hasRole(AppConfig.ROLES.CURRICULUM) ||
-      Auth.hasUnit('WAKA_KURIKULUM') ||
-      Auth.hasUnit('STAF_KURIKULUM') ||
-      assignments.includes('WAKA_KURIKULUM') ||
-      assignments.includes('STAF_KURIKULUM'));
-    const [settings, subjects, classes, myAtt] = await Promise.all([
-      DB.getSettings(),
+    const settings = await DB.getSettings().catch(() => ({}));
+    const activeYear = settings.currentAcademicYear || AppConfig.DEFAULT_SETTINGS.currentAcademicYear;
+    const activeSem = AppConfig.normalizeSemesterCode ? AppConfig.normalizeSemesterCode(settings.currentSemester || AppConfig.DEFAULT_SETTINGS.currentSemester) : String(settings.currentSemester || '1');
+    const [subjects, classes, p5Projects, finalizations, myAtt] = await Promise.all([
       DB.getSubjects(),
       DB.getClasses(),
+      DB.getCocurricularProjects ? DB.getCocurricularProjects().catch(() => ({})) : Promise.resolve({}),
+      DB.getRaporFinalizationsByPeriod ? DB.getRaporFinalizationsByPeriod(activeYear, activeSem).catch(() => ({})) : Promise.resolve({}),
       DB.getTeacherAttendance(dateStr, uid).catch(() => null)
     ]);
-    const subjectList = DB.toArray(subjects);
-    const classList = DB.toArray(classes);
-    const heroHtml = AppConfig.getDashboardHeroHtml({
+    const subjectList = DB.toArray(subjects).filter((s) => s && s.active !== false);
+    const classList = DB.toArray(classes).filter((c) => c && c.active !== false).sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'id'));
+    const finMap = finalizations || {};
+    const finalizedCount = classList.filter((c) => finMap[c.id]?.finalized).length;
+    const p5List = DB.toArray(p5Projects).filter((p) => (!p.academicYear || p.academicYear === activeYear) && (!p.semester || String(p.semester) === String(activeSem)));
+    const heroHtml = AppConfig.getUnitHeroHtml({
       user,
       attendanceRecord: myAtt,
       position: 'Waka / Staf Kurikulum',
       date: today
     });
-    const settingsBodyHtml = AppConfig.getAcademicSettingsFormHtml(settings, { idPrefix: 'set-', formId: 'form-academic-settings' });
+    const finRows = classList.slice(0, 16).map((c) => {
+      const isFin = Boolean(finMap[c.id]?.finalized);
+      const subCount = Object.keys(c.subjectTeachers || {}).length;
+      return `
+        <tr>
+          <td><strong>${AppConfig.escapeHtml(c.name)}</strong> <span class="badge badge-outline">Fase ${AppConfig.escapeHtml(AppConfig.getClassPhase ? AppConfig.getClassPhase(c) : '-')}</span></td>
+          <td>${subCount} Mapel</td>
+          <td><span class="badge ${isFin ? 'badge-success' : 'badge-warning'}">${isFin ? 'Terfinalisasi' : 'Proses Penilaian'}</span></td>
+        </tr>
+      `;
+    }).join('') || '<tr><td colspan="3" class="text-center text-muted">Belum ada rombel aktif.</td></tr>';
+    const p5Rows = p5List.slice(0, 8).map((p) => `
+      <tr>
+        <td><strong>${AppConfig.escapeHtml(p.title || '-')}</strong></td>
+        <td><span class="badge badge-primary">${AppConfig.escapeHtml(p.theme || 'P5')}</span></td>
+        <td>${AppConfig.escapeHtml(p.target || 'Semua')}</td>
+      </tr>
+    `).join('') || '<tr><td colspan="3" class="text-center text-muted">Belum ada proyek P5 terdaftar untuk semester berjalan.</td></tr>';
     container.innerHTML = `
       ${heroHtml}
       <section class="card-grid section-spacer">
         <div class="card stat-card">
           <div class="stat-icon stat-icon--primary"><i class="ph ph-books"></i></div>
-          <div><p class="stat-value">${settings.currentAcademicYear || AppConfig.DEFAULT_SETTINGS.currentAcademicYear}</p><p class="stat-label text-muted">Tahun Ajaran</p></div>
+          <div><p class="stat-value">${AppConfig.escapeHtml(activeYear)}</p><p class="stat-label text-muted">Tahun Ajaran Aktif</p></div>
         </div>
         <div class="card stat-card">
           <div class="stat-icon stat-icon--warning"><i class="ph ph-calendar"></i></div>
-          <div><p class="stat-value">Semester ${settings.currentSemester || AppConfig.DEFAULT_SETTINGS.currentSemester}</p><p class="stat-label text-muted">Semester Berjalan</p></div>
+          <div><p class="stat-value">Semester ${AppConfig.escapeHtml(activeSem)}</p><p class="stat-label text-muted">${activeSem === '2' ? 'Genap' : 'Ganjil'}</p></div>
         </div>
         <div class="card stat-card">
           <div class="stat-icon stat-icon--success"><i class="ph ph-list-checks"></i></div>
           <div><p class="stat-value">${subjectList.length}</p><p class="stat-label text-muted">Mata Pelajaran Aktif</p></div>
         </div>
         <div class="card stat-card">
-          <div class="stat-icon stat-icon--danger"><i class="ph ph-buildings"></i></div>
-          <div><p class="stat-value">${classList.length}</p><p class="stat-label text-muted">Rombongan Belajar</p></div>
+          <div class="stat-icon stat-icon--danger"><i class="ph ph-seal-check"></i></div>
+          <div><p class="stat-value">${finalizedCount} / ${classList.length}</p><p class="stat-label text-muted">Rapor Rombel Terfinalisasi</p></div>
         </div>
       </section>
-      ${canManageSettings ? `
+      <section class="dash-grid-2 section-spacer">
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title"><i class="ph ph-chalkboard-teacher"></i> Status Rapor Rombel (Semester ${AppConfig.escapeHtml(activeSem)})</h3>
+          </div>
+          <div class="table-responsive">
+            <table class="table">
+              <thead><tr><th>Rombel</th><th>Mapel Terpetakan</th><th>Status Rapor</th></tr></thead>
+              <tbody>${finRows}</tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title"><i class="ph ph-plant"></i> Proyek Kokurikuler (P5) Aktif</h3>
+          </div>
+          <div class="table-responsive">
+            <table class="table">
+              <thead><tr><th>Judul Proyek</th><th>Tema</th><th>Sasaran</th></tr></thead>
+              <tbody>${p5Rows}</tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    `;
+  },
+  async renderSettings(container) {
+    Router.setTitle('Pengaturan Kurikulum', 'Konfigurasi tahun ajaran, semester aktif, kalender rapor, dan identitas sampul resmi.');
+    const assignments = typeof App !== 'undefined' && App.getAssignments ? App.getAssignments() : (Auth.currentAssignments || []);
+    const canManageSettings = !AppConfig.isKepsekReadOnly() && (
+      Auth.currentRole === AppConfig.ROLES.ADMIN ||
+      Auth.currentRole === AppConfig.ROLES.CURRICULUM ||
+      Auth.hasRole(AppConfig.ROLES.ADMIN) ||
+      Auth.hasRole(AppConfig.ROLES.CURRICULUM) ||
+      Auth.hasUnit('WAKA_KURIKULUM') ||
+      assignments.includes('WAKA_KURIKULUM') ||
+      assignments.includes('TIM_IT')
+    );
+    if (!canManageSettings) {
+      container.innerHTML = '<div class="card"><div class="card-body"><h3 class="card-title"><i class="ph ph-lock"></i> Akses Terbatas</h3><p class="text-muted">Pengaturan Kurikulum &amp; Kalender Akademik hanya dapat diubah oleh Waka Kurikulum atau Administrator Sistem.</p></div></div>';
+      return;
+    }
+    const settings = await DB.getSettings();
+    const settingsBodyHtml = AppConfig.getAcademicSettingsFormHtml(settings, { idPrefix: 'set-', formId: 'form-academic-settings' });
+    container.innerHTML = `
       <section class="card section-spacer">
         <div class="card-header">
           <h3 class="card-title"><i class="ph ph-gear"></i> Konfigurasi Kalender Akademik &amp; Sampul Rapor (SSOT)</h3>
@@ -59,12 +118,11 @@ const CurriculumPages = {
           ${settingsBodyHtml}
         </div>
       </section>
-      ` : ''}
     `;
     const formAcademic = document.getElementById('form-academic-settings');
     AppConfig.bindAcademicSettingsForm(formAcademic, {
       idPrefix: 'set-',
-      onSaved: () => this.renderDashboard(container)
+      onSaved: () => this.renderSettings(container)
     });
   },
   async renderCocurricular(container) {

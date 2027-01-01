@@ -40,7 +40,6 @@ const summaryCards = [
 { label: 'Kelas', value: classArr.length, tone: 'warning', icon: 'ph-books' },
 { label: 'Siswa', value: studentArr.length, tone: 'danger', icon: 'ph-student' }
 ];
-const settingsFormHtml = AppConfig.getAcademicSettingsFormHtml(settings, { idPrefix: 'adm-set-', formId: 'form-admin-academic-settings' });
 container.innerHTML = `
 ${heroHtml}
 <section class="card-grid section-spacer">
@@ -54,31 +53,18 @@ ${summaryCards.map((item) => `
 <div id="admin-bulletin-container" class="section-spacer"></div>
 <section class="card section-spacer">
 <div class="card-header">
-<h3 class="card-title">Konfigurasi Sekolah (SSOT)</h3>
-<button type="button" class="btn btn-primary btn-sm" id="btn-toggle-admin-ssot"><i class="ph ph-gear"></i> Edit Konfigurasi Sekolah</button>
+<h3 class="card-title"><i class="ph ph-info"></i> Status Konfigurasi Sekolah (SSOT)</h3>
 </div>
+<div class="card-body">
 <ul class="list-plain">
-<li>Tahun ajaran: <strong>${settings.currentAcademicYear || AppConfig.DEFAULT_SETTINGS.currentAcademicYear}</strong></li>
-<li>Semester aktif: <strong>${settings.currentSemester || AppConfig.DEFAULT_SETTINGS.currentSemester}</strong></li>
-<li>Indikator karakter aktif: <strong>${charArr.filter(c => c.active !== false).length}</strong></li>
-<li>Orang tua terdaftar: <strong>${ortuCount}</strong></li>
+<li class="list-row"><span>Tahun Ajaran Aktif</span><strong>${settings.currentAcademicYear || AppConfig.DEFAULT_SETTINGS.currentAcademicYear}</strong></li>
+<li class="list-row"><span>Semester Berjalan</span><strong>Semester ${settings.currentSemester || AppConfig.DEFAULT_SETTINGS.currentSemester}</strong></li>
+<li class="list-row"><span>Indikator Karakter Aktif</span><strong>${charArr.filter(c => c.active !== false).length} aspek</strong></li>
+<li class="list-row"><span>Orang Tua Terdaftar</span><strong>${ortuCount} akun</strong></li>
 </ul>
-<div id="admin-ssot-settings-wrap" class="hidden">
-${settingsFormHtml}
 </div>
 </section>
 `;
-const toggleSsotBtn = document.getElementById('btn-toggle-admin-ssot');
-const ssotWrap = document.getElementById('admin-ssot-settings-wrap');
-if (toggleSsotBtn && ssotWrap) {
-toggleSsotBtn.addEventListener('click', () => {
-ssotWrap.classList.toggle('hidden');
-});
-AppConfig.bindAcademicSettingsForm(document.getElementById('form-admin-academic-settings'), {
-idPrefix: 'adm-set-',
-onSaved: () => this.renderDashboard(container)
-});
-}
 AppConfig.renderBulletinBoard(container.querySelector('#admin-bulletin-container'), { user });
 },
 async renderCharacters(container) {

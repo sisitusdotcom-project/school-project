@@ -25,10 +25,10 @@ const FinancePages = {
     ]);
     const cutoffCfg = AppConfig.getPayrollCutoffConfig ? AppConfig.getPayrollCutoffConfig(settings?.attendanceRules) : { startDay: 29, endDay: 28 };
     const classArr = DB.toArray(classesData).sort((a, b) => (Number(a.grade || 0) - Number(b.grade || 0)) || (a.name || '').localeCompare(b.name || ''));
-    const heroHtml = AppConfig.getDashboardHeroHtml({
+    const heroHtml = AppConfig.getUnitHeroHtml({
       user,
       attendanceRecord: myAtt,
-      position: 'Staf Keuangan',
+      position: 'Waka / Staf Keuangan',
       date: today
     });
     const bills = DB.toArray(billsData);
@@ -308,7 +308,7 @@ const FinancePages = {
           </div>
           <div class="fin-badge-balanced"><i class="ph ph-check-circle"></i> Terintegrasi SSOT</div>
         </div>
-        <div class="card-grid section-spacer">
+        <div class="dash-grid-2 section-spacer">
           <div class="card">
             <div class="card-header">
               <h3 class="card-title"><i class="ph ph-book-open"></i> Mutasi Kas Bulan ${selectedMonth}</h3>

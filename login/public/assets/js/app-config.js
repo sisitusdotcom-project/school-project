@@ -175,7 +175,8 @@
             { hash: '#/it-admin/sync', icon: 'ph-arrows-clockwise', text: 'Sinkronisasi & Dapodik', group: 'Sistem & Pengguna' },
             { hash: '#/it-admin/backup', icon: 'ph-database', text: 'Cadangkan Data', group: 'Sistem & Pengguna' },
             { hash: '#/it-admin/logs', icon: 'ph-list-dashes', text: 'Log Aktivitas Sistem', group: 'Sistem & Pengguna' },
-            { hash: '#/curriculum', icon: 'ph-books', text: 'Pengaturan Kurikulum', group: 'Kurikulum & Akademik' },
+            { hash: '#/curriculum', icon: 'ph-books', text: 'Dasbor Kurikulum', group: 'Kurikulum & Akademik' },
+            { hash: '#/curriculum/settings', icon: 'ph-gear', text: 'Pengaturan Kurikulum', group: 'Kurikulum & Akademik' },
             { hash: '#/curriculum/schedules', icon: 'ph-calendar', text: 'Jadwal & Kalender KBM', group: 'Kurikulum & Akademik' },
             { hash: '#/admin/classes', icon: 'ph-chalkboard', text: 'Pembagian Rombel', group: 'Kurikulum & Akademik' },
             { hash: '#/admin/subjects', icon: 'ph-book-open', text: 'Mata Pelajaran', group: 'Kurikulum & Akademik' },
@@ -183,7 +184,8 @@
             { hash: '#/leger', icon: 'ph-table', text: 'Buku Leger Rapor', group: 'Kurikulum & Akademik' },
             { hash: '#/kepsek/reports', icon: 'ph-clipboard-text', text: 'Pantau Nilai & Rapor', group: 'Kurikulum & Akademik' },
             { hash: '#/guru/ummi/koord/mapping', icon: 'ph-users-three', text: 'Plotting Rombel Ummi', group: 'Kurikulum & Akademik' },
-            { hash: '#/personnel', icon: 'ph-briefcase', text: 'Dasbor & Jadwal Presensi', group: 'Humas & Personalia' },
+            { hash: '#/personnel', icon: 'ph-briefcase', text: 'Dasbor Personalia', group: 'Humas & Personalia' },
+            { hash: '#/personnel/settings', icon: 'ph-gear', text: 'Pengaturan Presensi', group: 'Humas & Personalia' },
             { hash: '#/personnel/data', icon: 'ph-identification-card', text: 'Data GTK & Guru (SSOT)', group: 'Humas & Personalia' },
             { hash: '#/admin/attendance', icon: 'ph-clock-user', text: 'Rekap Presensi GTK', group: 'Humas & Personalia' },
             { hash: '#/personnel/leaves', icon: 'ph-calendar-check', text: 'Verifikasi Izin & Cuti', group: 'Humas & Personalia' },
@@ -278,6 +280,7 @@
         ],
         'WAKA_HUMAS_PERSONALIA': [
             { hash: '#/personnel', icon: 'ph-briefcase', text: 'Dasbor Personalia', group: 'Personalia' },
+            { hash: '#/personnel/settings', icon: 'ph-gear', text: 'Pengaturan Presensi', group: 'Personalia' },
             { hash: '#/admin/users', icon: 'ph-users', text: 'Akun & Penugasan GTK', group: 'Personalia' },
             { hash: '#/admin/extracurriculars', icon: 'ph-trophy', text: 'Ekstrakurikuler', group: 'Personalia' },
             { hash: '#/personnel/data', icon: 'ph-identification-card', text: 'Data GTK & Guru', group: 'Personalia' },
@@ -333,6 +336,7 @@
         ],
         'WAKA_KURIKULUM': [
             { hash: '#/curriculum', icon: 'ph-books', text: 'Dasbor Kurikulum', group: 'Kurikulum' },
+            { hash: '#/curriculum/settings', icon: 'ph-gear', text: 'Pengaturan Kurikulum', group: 'Kurikulum' },
             { hash: '#/curriculum/schedules', icon: 'ph-calendar', text: 'Jadwal & Kalender', group: 'Perencanaan' },
             { hash: '#/admin/classes', icon: 'ph-chalkboard-teacher', text: 'Rombel & Walas', group: 'Perencanaan' },
             { hash: '#/admin/subjects', icon: 'ph-book-open', text: 'Mata Pelajaran', group: 'Perencanaan' },
@@ -1160,7 +1164,17 @@
                 : PERSONAL_GTK_NAV.filter((i) => i.hash !== '#/attendance' && !(role === ROLES.KEPSEK && i.hash === '#/guru/kpi')))
             : [];
         const merged = [...baseNav, ...unitNav, ...personalGtkNav];
-        const unique = merged.filter((item, index, arr) => arr.findIndex((entry) => entry.hash === item.hash) === index);
+        const primaryDupHashMap = {
+            [ROLES.FINANCE]: '#/finance',
+            [ROLES.CURRICULUM]: '#/curriculum',
+            [ROLES.PERSONNEL]: '#/personnel',
+            [ROLES.STUDENT_AFFAIRS]: '#/student-affairs',
+            [ROLES.FACILITIES]: '#/facilities'
+        };
+        const dupDashHash = primaryDupHashMap[role] || '';
+        const unique = merged
+            .filter((item) => !dupDashHash || item.hash !== dupDashHash)
+            .filter((item, index, arr) => arr.findIndex((entry) => entry.hash === item.hash) === index);
         const ungrouped = unique.filter((item) => !item.group);
         const groupedBuckets = new Map();
         unique.filter((item) => item.group).forEach((item) => {
@@ -2168,6 +2182,12 @@
             }
         }
         return `<div class="card hero-panel"><div class="hero-panel__inner"><div><p class="hero-panel__meta">${dateStr}</p><h2 class="hero-panel__time">${timeStr}</h2><p class="hero-panel__meta hero-panel__profile"><strong class="hero-panel__name">${escapeHtml(name)}</strong> · NBM: ${escapeHtml(nbm)} · ${escapeHtml(position)}</p></div><div class="hero-panel__status"><p class="hero-panel__meta">${escapeHtml(statusTitle)}</p><span class="badge ${attClass}">${attStatus}</span></div></div></div>`;
+    }
+    function getUnitHeroHtml(options = {}) {
+        const activeRoute = (typeof Router !== 'undefined' && Router.getActiveRoute) ? Router.getActiveRoute() : '#/dashboard';
+        const activeRole = typeof Auth !== 'undefined' ? Auth.currentRole : '';
+        const isPrimaryHome = activeRoute === '#/dashboard' || (activeRole === ROLES.IT_ADMIN && activeRoute === '#/it-admin/dashboard');
+        return isPrimaryHome ? getDashboardHeroHtml(options) : '';
     }
     const APP_DEFAULTS = Object.freeze({
         googleDriveUploadUrl: 'https://script.google.com/macros/s/AKfycbxk4PM_VNZt__dwfXuk5v3pI366vHDFG31HZNx2t_4jpmomd-2aUXgKkEHimB8DfJQcrg/exec',
@@ -3670,6 +3690,7 @@
         renderAttendanceQuoteCardHtml,
         showAttendanceSuccessModal,
         getDashboardHeroHtml,
+        getUnitHeroHtml,
         canManageAnnouncements,
         isAnnouncementVisible,
         showAddAnnouncementModal,

@@ -1,34 +1,148 @@
 const PersonnelPages = {
   async renderDashboard(container) {
     const role = Auth.currentRole || AppConfig.ROLES.ADMIN;
-    const assignments = typeof App !== 'undefined' && App.getAssignments ? App.getAssignments() : (Auth.currentAssignments || []);
     const canViewAttendance = typeof App !== 'undefined' && App.isRouteAllowed('#/admin/attendance', role);
-    Router.setTitle('Humas & Personalia', 'Pusat komando administrasi kepegawaian, disiplin kerja, dan kemitraan sekolah.');
-    const isAdmin = role === AppConfig.ROLES.ADMIN;
-    const isWaka = isAdmin || assignments.includes('WAKA_HUMAS_PERSONALIA');
+    Router.setTitle('Dasbor Personalia', 'Ringkasan kepegawaian, status presensi hari ini, dan antrean verifikasi SDM.');
     const today = new Date();
     const todayStr = AppConfig.getLocalDateStr ? AppConfig.getLocalDateStr(today) : today.toISOString().split('T')[0];
-    const [usersData, settingsData, attendanceData] = await Promise.all([
+    const [usersData, settingsData, attendanceData, leavesData, travelData] = await Promise.all([
       DB.getAllUsers(),
       DB.getSettings(),
-      DB.getTeacherAttendanceByDate(todayStr).catch(() => ({}))
+      DB.getTeacherAttendanceByDate(todayStr).catch(() => ({})),
+      DB._readCollection ? DB._readCollection('personnel/leaves', {}) : Promise.resolve({}),
+      DB._readCollection ? DB._readCollection('personnel/official_travel', {}) : Promise.resolve({})
     ]);
     const allUsers = DB.toArray(usersData);
     const gtkList = allUsers.filter((u) => AppConfig.isGTK(u));
     const guruCount = gtkList.filter((u) => AppConfig.isTeacher(u)).length;
-    const tendikCount = gtkList.filter((u) => u.role === 'tendik').length;
+    const tendikCount = gtkList.filter((u) => !AppConfig.isTeacher(u)).length;
     const totalGtk = gtkList.length;
     const attList = DB.toArray(attendanceData);
     const hadirToday = attList.filter((a) => a && (a.time_in || a.status === 'Hadir')).length;
+    const pendingAppeals = attList.filter((a) => a && a.late_reason && (!a.appeal_status || a.appeal_status === 'pending')).length;
+    const pendingLeaves = DB.toArray(leavesData).filter((l) => l && l.status === 'Diajukan').length;
+    const pendingTravels = DB.toArray(travelData).filter((t) => t && t.status === 'Diajukan').length;
     const user = Auth.userData || Auth.currentUser || {};
     const uid = user.uid || Auth.currentUser?.uid;
     const myAtt = attList.find((a) => a && (a.id === uid || a.teacherId === uid)) || null;
-    const heroHtml = AppConfig.getDashboardHeroHtml({
+    const heroHtml = AppConfig.getUnitHeroHtml({
       user,
       attendanceRecord: myAtt,
       position: 'Waka / Staf Personalia',
       date: today
     });
+    const settings = settingsData || {};
+    const gtkSchedToday = AppConfig.getAttendanceSchedule ? AppConfig.getAttendanceSchedule(settings.attendanceRules, false, todayStr, null) : null;
+    const ummiSchedToday = AppConfig.getAttendanceSchedule ? AppConfig.getAttendanceSchedule(settings.attendanceRules, true, todayStr, null) : null;
+    const cutoffCfg = AppConfig.getPayrollCutoffConfig ? AppConfig.getPayrollCutoffConfig(settings.attendanceRules) : { startDay: 29, endDay: 28 };
+    const activeOverrides = AppConfig.toArray(settings.attendanceRules?.dateOverrides || {}).filter((ov) => ov && (ov.endDate || ov.startDate) >= todayStr).sort((a, b) => String(a.startDate || '').localeCompare(String(b.startDate || '')));
+    const formatSchedRow = (label, sched) => {
+      if (!sched) return `<li class="list-row"><span><strong>${label}</strong></span><span class="badge badge-outline">Jadwal standar</span></li>`;
+      if (sched.isOff) {
+        const note = sched.overrideTitle ? AppConfig.escapeHtml(sched.overrideTitle) : 'Hari Libur';
+        return `<li class="list-row"><div><strong>${label}</strong><div class="text-muted small">${note}</div></div><span class="badge badge-outline">Libur</span></li>`;
+      }
+      const badgeCls = sched.isCustom ? 'badge-info' : (sched.isOptional ? 'badge-warning' : 'badge-success');
+      const badgeText = sched.isCustom ? 'Custom' : (sched.isOptional ? 'Opsional' : 'Wajib');
+      return `<li class="list-row"><div><strong>${label}</strong><div class="text-muted small">Masuk ${AppConfig.escapeHtml(sched.inStart || '-')}-${AppConfig.escapeHtml(sched.inEnd || '-')} · Pulang ${AppConfig.escapeHtml(sched.outStart || '-')}${sched.overrideTitle ? ` · ${AppConfig.escapeHtml(sched.overrideTitle)}` : ''}</div></div><span class="badge ${badgeCls}">${badgeText}</span></li>`;
+    };
+    const overrideRows = activeOverrides.slice(0, 5).map((ov) => `
+      <tr>
+        <td><strong>${AppConfig.escapeHtml(ov.startDate || '-')}</strong>${ov.endDate && ov.endDate !== ov.startDate ? ` s/d ${AppConfig.escapeHtml(ov.endDate)}` : ''}</td>
+        <td>${AppConfig.escapeHtml(ov.title || '-')}</td>
+        <td><span class="badge ${ov.isOff || ov.status === 'off' ? 'badge-outline' : 'badge-primary'}">${AppConfig.escapeHtml(ov.isOff || ov.status === 'off' ? 'Libur' : (ov.status || 'Khusus'))}</span></td>
+      </tr>
+    `).join('') || '<tr><td colspan="3" class="text-center text-muted">Tidak ada pengecualian tanggal aktif mendatang.</td></tr>';
+    container.innerHTML = `
+      ${heroHtml}
+      <section class="card-grid section-spacer">
+        <div class="card stat-card">
+          <div class="stat-icon stat-icon--primary"><i class="ph ph-identification-card"></i></div>
+          <div><p class="stat-value">${totalGtk}</p><p class="stat-label text-muted">Total GTK Aktif</p></div>
+        </div>
+        <div class="card stat-card">
+          <div class="stat-icon stat-icon--success"><i class="ph ph-chalkboard-teacher"></i></div>
+          <div><p class="stat-value">${guruCount}</p><p class="stat-label text-muted">Guru / Pendidik</p></div>
+        </div>
+        <div class="card stat-card">
+          <div class="stat-icon stat-icon--warning"><i class="ph ph-briefcase"></i></div>
+          <div><p class="stat-value">${tendikCount}</p><p class="stat-label text-muted">Tendik &amp; Non-Guru</p></div>
+        </div>
+        ${canViewAttendance ? `
+        <a href="#/admin/attendance" class="card stat-card stat-card--interactive">
+          <div class="stat-icon stat-icon--danger"><i class="ph ph-calendar-check"></i></div>
+          <div><p class="stat-value">${hadirToday} / ${totalGtk}</p><p class="stat-label text-muted">Presensi Masuk Hari Ini</p></div>
+        </a>
+        ` : `
+        <div class="card stat-card">
+          <div class="stat-icon stat-icon--danger"><i class="ph ph-calendar-check"></i></div>
+          <div><p class="stat-value">${hadirToday} / ${totalGtk}</p><p class="stat-label text-muted">Presensi Masuk Hari Ini</p></div>
+        </div>
+        `}
+      </section>
+      <section class="dash-grid-2 section-spacer">
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title"><i class="ph ph-clock"></i> Status Operasional Hari Ini (${AppConfig.escapeHtml(todayStr)})</h3>
+          </div>
+          <div class="card-body">
+            <ul class="list-plain">
+              ${formatSchedRow('GTK / Tendik', gtkSchedToday)}
+              ${formatSchedRow('Guru Ummi', ummiSchedToday)}
+              <li class="list-row">
+                <div><strong>Cutoff Penggajian</strong><div class="text-muted small">Periode tarik rekap kehadiran</div></div>
+                <span class="badge badge-primary">Tgl ${cutoffCfg.startDay} s/d ${cutoffCfg.endDay}</span>
+              </li>
+            </ul>
+            <div class="table-responsive">
+              <table class="table">
+                <thead><tr><th>Rentang Tanggal</th><th>Pengecualian Aktif</th><th>Status</th></tr></thead>
+                <tbody>${overrideRows}</tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title"><i class="ph ph-clipboard-text"></i> Antrean Verifikasi SDM</h3>
+          </div>
+          <div class="card-body">
+            <div class="list-plain">
+              <a href="#/personnel/leaves" class="list-row dash-row-link">
+                <span><strong>Izin &amp; Cuti Menunggu Verifikasi</strong></span>
+                <span class="badge ${pendingLeaves ? 'badge-warning' : 'badge-success'}">${pendingLeaves} pengajuan</span>
+              </a>
+              <a href="#/humas/official-travel" class="list-row dash-row-link">
+                <span><strong>Laporan Tugas Dinas Menunggu ACC</strong></span>
+                <span class="badge ${pendingTravels ? 'badge-warning' : 'badge-success'}">${pendingTravels} pengajuan</span>
+              </a>
+              <a href="#/admin/attendance" class="list-row dash-row-link">
+                <span><strong>Banding Keterlambatan Hari Ini</strong></span>
+                <span class="badge ${pendingAppeals ? 'badge-warning' : 'badge-success'}">${pendingAppeals} pengajuan</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+    `;
+  },
+  async renderSettings(container) {
+    const role = Auth.currentRole || AppConfig.ROLES.ADMIN;
+    const assignments = typeof App !== 'undefined' && App.getAssignments ? App.getAssignments() : (Auth.currentAssignments || []);
+    Router.setTitle('Pengaturan Presensi', 'Konfigurasi jam kerja mingguan GTK & Guru Ummi, kalender pengecualian, geofence, dan cutoff penggajian.');
+    const isAllowed = !AppConfig.isKepsekReadOnly() && (
+      role === AppConfig.ROLES.ADMIN ||
+      role === AppConfig.ROLES.PERSONNEL ||
+      assignments.includes('WAKA_HUMAS_PERSONALIA') ||
+      assignments.includes('TIM_IT')
+    );
+    if (!isAllowed) {
+      container.innerHTML = '<div class="card"><div class="card-body"><h3 class="card-title"><i class="ph ph-lock"></i> Akses Terbatas</h3><p class="text-muted">Pengaturan jam kerja dan geofence presensi hanya dapat diubah oleh Waka Humas &amp; Personalia atau Administrator Sistem.</p></div></div>';
+      return;
+    }
+    const today = new Date();
+    const todayStr = AppConfig.getLocalDateStr ? AppConfig.getLocalDateStr(today) : today.toISOString().split('T')[0];
+    const settingsData = await DB.getSettings();
     const settings = settingsData || {};
     const scheduleDefs = AppConfig.SCHEDULE_DAY_DEFS;
     const geofenceCfg = AppConfig.getAttendanceGeofence ? AppConfig.getAttendanceGeofence(settings.attendanceRules) : { lat: -7.378448579234777, lng: 112.75929775962251, radiusMeters: 50, maxAccuracyMeters: 200 };
@@ -82,36 +196,9 @@ const PersonnelPages = {
       }).join('');
     };
     container.innerHTML = `
-      ${heroHtml}
-      <section class="card-grid section-spacer">
-        <div class="card stat-card">
-          <div class="stat-icon stat-icon--primary"><i class="ph ph-identification-card"></i></div>
-          <div><p class="stat-value">${totalGtk}</p><p class="stat-label text-muted">Total GTK Aktif</p></div>
-        </div>
-        <div class="card stat-card">
-          <div class="stat-icon stat-icon--success"><i class="ph ph-chalkboard-teacher"></i></div>
-          <div><p class="stat-value">${guruCount}</p><p class="stat-label text-muted">Guru / Pendidik</p></div>
-        </div>
-        <div class="card stat-card">
-          <div class="stat-icon stat-icon--warning"><i class="ph ph-briefcase"></i></div>
-          <div><p class="stat-value">${tendikCount}</p><p class="stat-label text-muted">Tenaga Kependidikan</p></div>
-        </div>
-        ${canViewAttendance ? `
-        <a href="#/admin/attendance" class="card stat-card stat-card--interactive">
-          <div class="stat-icon stat-icon--danger"><i class="ph ph-calendar-check"></i></div>
-          <div><p class="stat-value">${hadirToday} / ${totalGtk}</p><p class="stat-label text-muted">Presensi Masuk Hari Ini (Lihat Detail)</p></div>
-        </a>
-        ` : `
-        <div class="card stat-card">
-          <div class="stat-icon stat-icon--danger"><i class="ph ph-calendar-check"></i></div>
-          <div><p class="stat-value">${hadirToday} / ${totalGtk}</p><p class="stat-label text-muted">Presensi Masuk Hari Ini</p></div>
-        </div>
-        `}
-      </section>
-      ${isWaka ? `
       <section class="card section-spacer">
         <div class="card-header mk-header">
-          <h3 class="card-title"><i class="ph ph-clock"></i> Pengaturan Jam Operasional Mingguan GTK & Guru Ummi (Senin - Sabtu)</h3>
+          <h3 class="card-title"><i class="ph ph-clock"></i> Pengaturan Jam Operasional Mingguan GTK &amp; Guru Ummi (Senin - Sabtu)</h3>
           <div class="badge-group">
             <span class="badge badge-success"><i class="ph ph-repeat"></i> Otomatis Mingguan</span>
             <span class="badge badge-primary">Jadwal Resmi</span>
@@ -138,10 +225,10 @@ const PersonnelPages = {
               <div><i class="ph ph-sliders"></i> <strong>Mode Fleksibel:</strong> Biarkan tidak dicentang untuk hari kerja normal agar jam disiplin ditegakkan. Centang hanya jika ada agenda khusus (ujian, rapat luar, dsb) di mana pengajar hadir/pulang di jam bebas.</div>
             </div>
             <div id="pane-sched-gtk">
-              <h4 class="sched-pane-title">Jadwal Guru & Tenaga Kependidikan (GTK / Tendik)</h4>
+              <h4 class="sched-pane-title">Jadwal Guru &amp; Tenaga Kependidikan (GTK / Tendik)</h4>
               <div class="table-wrap">
                 <table class="table">
-                  <thead><tr><th>Hari & Catatan</th><th>Status Hari</th><th>Mulai Masuk</th><th>Batas Masuk</th><th>Mulai Pulang</th><th>Batas Pulang</th></tr></thead>
+                  <thead><tr><th>Hari &amp; Catatan</th><th>Status Hari</th><th>Mulai Masuk</th><th>Batas Masuk</th><th>Mulai Pulang</th><th>Batas Pulang</th></tr></thead>
                   <tbody>${renderScheduleRows('gtk')}</tbody>
                 </table>
               </div>
@@ -150,7 +237,7 @@ const PersonnelPages = {
               <h4 class="sched-pane-title">Jadwal Khusus Guru Ummi / Qur'an</h4>
               <div class="table-wrap">
                 <table class="table">
-                  <thead><tr><th>Hari & Catatan</th><th>Status Hari</th><th>Mulai Masuk</th><th>Batas Masuk</th><th>Mulai Pulang</th><th>Batas Pulang</th></tr></thead>
+                  <thead><tr><th>Hari &amp; Catatan</th><th>Status Hari</th><th>Mulai Masuk</th><th>Batas Masuk</th><th>Mulai Pulang</th><th>Batas Pulang</th></tr></thead>
                   <tbody>${renderScheduleRows('ummi')}</tbody>
                 </table>
               </div>
@@ -296,9 +383,7 @@ const PersonnelPages = {
           </form>
         </div>
       </section>
-      ` : ''}
     `;
-    if (!isWaka) return;
     const bindSettingsForm = (formId, buildPayload) => {
       const form = document.getElementById(formId);
       if (!form) return;

@@ -110,6 +110,7 @@ const App = {
       return true;
     }
     if (role === AppConfig.ROLES.KEPSEK) {
+      if (path === '#/curriculum/settings' || path === '#/personnel/settings') return false;
       const kepsekPrefixes = [
         '#/dashboard',
         '#/attendance',
@@ -138,6 +139,9 @@ const App = {
       if (kepsekPrefixes.some(p => path === p || path.startsWith(p.endsWith('/') ? p : p + '/'))) return true;
     }
     if (role === AppConfig.ROLES.CURRICULUM || assignments.includes('WAKA_KURIKULUM') || assignments.includes('STAF_KURIKULUM')) {
+      if (path === '#/curriculum/settings') {
+        return role === AppConfig.ROLES.CURRICULUM || assignments.includes('WAKA_KURIKULUM') || assignments.includes('TIM_IT');
+      }
       if (path === '#/curriculum' || path.startsWith('#/curriculum/') || path === '#/guru/ummi/rapor' || path === '#/leger') return true;
     }
     if (role === AppConfig.ROLES.STUDENT_AFFAIRS || assignments.includes('WAKA_KESISWAAN') || assignments.includes('STAF_KESISWAAN')) {
@@ -145,6 +149,9 @@ const App = {
       if (path === '#/student-affairs' || path.startsWith('#/student-affairs/')) return true;
     }
     if (role === AppConfig.ROLES.PERSONNEL || assignments.includes('WAKA_HUMAS_PERSONALIA') || assignments.includes('STAF_HUMAS_PERSONALIA')) {
+      if (path === '#/personnel/settings') {
+        return role === AppConfig.ROLES.PERSONNEL || assignments.includes('WAKA_HUMAS_PERSONALIA') || assignments.includes('TIM_IT');
+      }
       const persAllowed = ['#/admin/extracurriculars', '#/guru/kpi', '#/guru/portfolio', '#/tendik/portfolio', '#/gtk/official-travel', '#/humas/official-travel'];
       if (persAllowed.includes(path)) return true;
       if (path === '#/personnel' || path.startsWith('#/personnel/') || path.startsWith('#/humas/')) return true;
@@ -463,6 +470,7 @@ const App = {
           },
           '#/finance/salaries': typeof FinancePayrollModule !== 'undefined' ? (c) => FinancePayrollModule.render(c) : null,
           '#/curriculum': typeof CurriculumPages !== 'undefined' ? CurriculumPages.renderDashboard : null,
+          '#/curriculum/settings': typeof CurriculumPages !== 'undefined' ? CurriculumPages.renderSettings : null,
           '#/curriculum/cocurricular': typeof CurriculumPages !== 'undefined' ? CurriculumPages.renderCocurricular : null,
           '#/curriculum/schedules': (c, p) => window.ScheduleManager?.render ? window.ScheduleManager.render(c, p || {}) : null,
           '#/guru/schedules': (c, p) => window.ScheduleManager?.render ? window.ScheduleManager.render(c, { ...(p || {}), viewMode: 'teacher' }) : null,
@@ -470,6 +478,7 @@ const App = {
           '#/student-affairs': typeof StudentAffairsPages !== 'undefined' ? StudentAffairsPages.renderDashboard : null,
           '#/student-affairs/attendance': typeof StudentAffairsPages !== 'undefined' ? StudentAffairsPages.renderAttendanceMonitoring : null,
           '#/personnel': typeof PersonnelPages !== 'undefined' ? PersonnelPages.renderDashboard : null,
+          '#/personnel/settings': typeof PersonnelPages !== 'undefined' ? PersonnelPages.renderSettings : null,
           '#/facilities': typeof FacilitiesPages !== 'undefined' ? FacilitiesPages.renderDashboard : null,
           '#/it-admin/dashboard': typeof ITAdminPages !== 'undefined' ? (c) => ITAdminPages.renderDashboard(c) : null,
           '#/it-admin/sync': typeof ITAdminPages !== 'undefined' ? (c) => ITAdminPages.renderSyncCenter(c) : null

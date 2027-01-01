@@ -78,7 +78,7 @@ const indenCount = indenList.length;
 const acceptedCount = spmbList.filter((r) => r.status === 'Diterima').length;
 const regulerPercent = totalSpmb > 0 ? Math.round((regulerCount / totalSpmb) * 100) : 0;
 const indenPercent = totalSpmb > 0 ? (100 - regulerPercent) : 0;
-const heroHtml = AppConfig.getDashboardHeroHtml({
+const heroHtml = AppConfig.getUnitHeroHtml({
 user,
 attendanceRecord: teacherAtt,
 position: 'Waka / Staf Kesiswaan',
@@ -190,7 +190,7 @@ return `
 </div>
 </div>
 </section>
-<div class="card-grid section-spacer">
+<div class="dash-grid-2 section-spacer">
 <section class="card">
 <div class="card-header prest-card-header">
 <div class="prest-header-title">
