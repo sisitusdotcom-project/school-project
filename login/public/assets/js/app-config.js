@@ -180,7 +180,6 @@
             { hash: '#/admin/classes', icon: 'ph-chalkboard', text: 'Pembagian Rombel', group: 'Kurikulum & Akademik' },
             { hash: '#/admin/subjects', icon: 'ph-book-open', text: 'Mata Pelajaran', group: 'Kurikulum & Akademik' },
             { hash: '#/curriculum/cocurricular', icon: 'ph-plant', text: 'Kokurikuler (P5)', group: 'Kurikulum & Akademik' },
-            { hash: '#/curriculum/evaluations', icon: 'ph-sliders-horizontal', text: 'Bobot Penilaian', group: 'Kurikulum & Akademik' },
             { hash: '#/leger', icon: 'ph-table', text: 'Buku Leger Rapor', group: 'Kurikulum & Akademik' },
             { hash: '#/kepsek/reports', icon: 'ph-clipboard-text', text: 'Pantau Nilai & Rapor', group: 'Kurikulum & Akademik' },
             { hash: '#/guru/ummi/koord/mapping', icon: 'ph-users-three', text: 'Plotting Rombel Ummi', group: 'Kurikulum & Akademik' },
@@ -344,7 +343,6 @@
             { hash: '#/curriculum/journals', icon: 'ph-notebook', text: 'Jurnal Mengajar', group: 'Pembelajaran' },
             { hash: '#/admin/attendance', icon: 'ph-clock', text: 'Rekap Presensi GTK', group: 'Pembelajaran' },
             { hash: '#/leger', icon: 'ph-table', text: 'Buku Leger Rapor', group: 'Evaluasi' },
-            { hash: '#/curriculum/evaluations', icon: 'ph-sliders-horizontal', text: 'Bobot Penilaian', group: 'Evaluasi' },
             { hash: '#/curriculum/supervision', icon: 'ph-check-circle', text: 'Supervisi Guru', group: 'Evaluasi' }
         ],
         'STAF_KURIKULUM': [

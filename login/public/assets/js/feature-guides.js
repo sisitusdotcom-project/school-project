@@ -174,12 +174,6 @@ const FeatureGuides = {
       to: 'Wali Kelas, Kurikulum & Kepala Sekolah',
       usage: 'Pilih kelas dan semester untuk mengecek kelengkapan nilai seluruh anak, ekspor Excel, atau cetak buku leger resmi.'
     },
-    '#/curriculum/evaluations': {
-      func: 'Pengaturan kebijakan penilaian sekolah, tahun ajaran aktif, semester aktif, dan bobot hitung rapor.',
-      from: 'Waka Kurikulum & Kepala Sekolah',
-      to: 'Seluruh Guru & Perhitungan Rapor',
-      usage: 'Tetapkan tahun ajaran, semester berjalan, serta bobot nilai harian, STS, dan SAS/SAT.'
-    },
     '#/student-affairs/ppdb': {
       func: 'Pendaftaran siswa baru (SPMB): memeriksa formulir pendaftar masuk, kelengkapan berkas, dan status penerimaan.',
       from: 'Calon Wali Murid (Formulir Pendaftaran)',
@@ -653,6 +647,8 @@ const FeatureGuides = {
     '#/admin/assignments': '#/admin/users',
     '#/finance/cashbook': '#/finance/transactions',
     '#/curriculum/grades': '#/leger',
+    '#/curriculum/evaluations': '#/curriculum',
+    '#/curriculum/grading-system': '#/curriculum',
     '#/admin/leger': '#/leger',
     '#/guru/leger': '#/leger',
     '#/curriculum/leger': '#/leger',

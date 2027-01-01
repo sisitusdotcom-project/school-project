@@ -994,20 +994,6 @@
         area('observation', 'Temuan')
       ]
     },
-    '#/curriculum/evaluations': { wakaOnly: true,
-      node: 'curriculum/assessment_policies', noun: 'Sistem Penilaian', writeRoles: CU,
-      subtitle: 'Kebijakan penilaian: KKM, bobot, dan jadwal asesmen.',
-      summary: [
-        { label: 'Total Kebijakan', icon: 'ph-exam', tone: 'primary' }
-      ],
-      fields: [
-        t('title', 'Kebijakan', { required: true }),
-        sel('policyType', 'Jenis', ['KKM', 'Bobot Nilai', 'Jadwal Asesmen', 'Kriteria Kenaikan Kelas', 'Lainnya'], { required: true }),
-        t('academicYear', 'Tahun Ajaran'),
-        t('value', 'Nilai / Ketentuan'),
-        area('description', 'Penjelasan')
-      ]
-    },
     '#/curriculum/supervision': { wakaOnly: true,
       node: 'curriculum/supervision', noun: 'Supervisi Guru', writeRoles: CU, dateField: 'date', statusField: 'status', badges: { ...badges, Terjadwal: 'warning' },
       subtitle: 'Jadwal dan hasil supervisi akademik.',
@@ -1264,8 +1250,7 @@
     '#/facilities/needs': '#/facilities/planning',
     '#/facilities/procurement': '#/facilities/rkas',
     '#/curriculum/question-bank': '#/curriculum/questions',
-    '#/curriculum/grades-summary': '#/curriculum/grades',
-    '#/curriculum/grading-system': '#/curriculum/evaluations'
+    '#/curriculum/grades-summary': '#/curriculum/grades'
   };
   const aliasDefs = {};
   Object.entries(ALIASES).forEach(([alias, target]) => {

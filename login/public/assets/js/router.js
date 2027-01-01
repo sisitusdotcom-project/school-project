@@ -31,6 +31,8 @@ const Router = {
       '#/admin/assignments': '#/admin/users?tab=assignments',
       '#/finance/cashbook': '#/finance/transactions?tab=cashbook',
       '#/curriculum/grades': '#/leger',
+      '#/curriculum/evaluations': '#/curriculum',
+      '#/curriculum/grading-system': '#/curriculum',
       '#/admin/leger': '#/leger',
       '#/guru/leger': '#/leger',
       '#/curriculum/leger': '#/leger',
