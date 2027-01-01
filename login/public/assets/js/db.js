@@ -38,7 +38,19 @@ const DB = {
     if (Object.keys(updates).length) await db.ref().update(updates);
   },
   _currentUserIsAdmin() {
-    return !!(typeof Auth !== 'undefined' && (Auth.currentRole === AppConfig.ROLES.ADMIN || (Auth.currentAssignments || []).some((a) => a.startsWith('WAKA_') || a === 'TIM_IT')));
+    return !!(typeof Auth !== 'undefined' && (Auth.currentRole === AppConfig.ROLES.ADMIN || (Auth.currentAssignments || []).includes('TIM_IT')));
+  },
+  _currentUserIsAcademicAuthority() {
+    if (this._currentUserIsAdmin()) return true;
+    if (typeof Auth === 'undefined') return false;
+    const assigns = Auth.currentAssignments || [];
+    return Auth.hasRole(AppConfig.ROLES.CURRICULUM) || Auth.hasUnit('WAKA_KURIKULUM') || Auth.hasUnit('STAF_KURIKULUM') || assigns.includes('WAKA_KURIKULUM') || assigns.includes('STAF_KURIKULUM');
+  },
+  _currentUserCanWriteTeacherAttendance() {
+    if (this._currentUserIsAdmin()) return true;
+    if (typeof Auth === 'undefined') return false;
+    const assigns = Auth.currentAssignments || [];
+    return Auth.hasRole(AppConfig.ROLES.PERSONNEL) || Auth.hasUnit('WAKA_HUMAS_PERSONALIA') || Auth.hasUnit('STAF_HUMAS_PERSONALIA') || assigns.includes('WAKA_HUMAS_PERSONALIA') || assigns.includes('STAF_HUMAS_PERSONALIA');
   },
   _currentUserCanWriteAssignments() {
     if (typeof Auth === 'undefined') return false;
@@ -106,7 +118,7 @@ const DB = {
   },
   async _canManageClass(classId) {
     if (!classId || typeof Auth === 'undefined' || !Auth.currentUser) return true;
-    if (this._currentUserIsAdmin()) return true;
+    if (this._currentUserIsAcademicAuthority()) return true;
     const isKesiswaan = (Auth.currentAssignments || []).some((a) => a === 'WAKA_KESISWAAN' || a === 'STAF_KESISWAAN') || Auth.currentRole === AppConfig.ROLES.STUDENT_AFFAIRS;
     if (isKesiswaan) return true;
     const classes = await this.getClasses();
@@ -375,8 +387,8 @@ const DB = {
   },
   async saveTeacherAttendance(dateStr, teacherId, data) {
     if (!isDBReady()) return;
-    const isAdmin = this._currentUserIsAdmin();
-    if (typeof Auth !== 'undefined' && Auth.currentUser && teacherId !== Auth.currentUser.uid && !isAdmin) {
+    const canManageAny = this._currentUserCanWriteTeacherAttendance();
+    if (typeof Auth !== 'undefined' && Auth.currentUser && teacherId !== Auth.currentUser.uid && !canManageAny) {
       throw new Error('Anda tidak berwenang mengubah presensi guru lain.');
     }
     const payload = this._buildAttendancePayload(data || {});
@@ -815,7 +827,7 @@ const DB = {
     const uid = typeof Auth !== 'undefined' && Auth.currentUser ? Auth.currentUser.uid : '';
     const cls = await this._read(`ummi_classes/${classId}`, null);
     if (!cls) throw new Error('Rombel UMMI tidak ditemukan.');
-    const isAdminOrKoord = this._currentUserIsAdmin() || (typeof Auth !== 'undefined' && (Auth.hasRole(AppConfig.ROLES.CURRICULUM) || Auth.hasRole(AppConfig.ROLES.KEPSEK) || Auth.hasUnit('KOORD_UMMI')));
+    const isAdminOrKoord = this._currentUserIsAcademicAuthority() || (typeof Auth !== 'undefined' && (Auth.hasRole(AppConfig.ROLES.KEPSEK) || Auth.hasUnit('KOORD_UMMI')));
     if (cls.teacherId !== uid && !isAdminOrKoord) {
       throw new Error('Anda hanya dapat memperbarui tempat belajar pada rombel yang Anda ampu.');
     }
@@ -1149,7 +1161,7 @@ const DB = {
   async correctStudentUmmiLevel(studentId, newLevel, { classId = '', reason = '' } = {}) {
     if (!isDBReady() || !studentId || !newLevel) return null;
     const uid = typeof Auth !== 'undefined' && Auth.currentUser ? Auth.currentUser.uid : '';
-    const isAdminOrKoord = this._currentUserIsAdmin() || (typeof Auth !== 'undefined' && (Auth.hasRole(AppConfig.ROLES.CURRICULUM) || Auth.hasRole(AppConfig.ROLES.KEPSEK) || Auth.hasUnit('KOORD_UMMI')));
+    const isAdminOrKoord = this._currentUserIsAcademicAuthority() || (typeof Auth !== 'undefined' && (Auth.hasRole(AppConfig.ROLES.KEPSEK) || Auth.hasUnit('KOORD_UMMI')));
     const stu = await this._read(`students/${studentId}`, null);
     if (!stu) throw new Error('Data santri tidak ditemukan.');
     const targetClsId = classId || stu.ummiClassId || '';

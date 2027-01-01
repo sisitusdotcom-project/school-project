@@ -381,7 +381,8 @@
     top: 50%;
     transform: translateY(-50%);
     color: var(--text-muted);
-    font-size: 18px
+    font-size: 18px;
+    pointer-events: none
 }
 .search-box input,
 .toolbar-select,
@@ -394,7 +395,8 @@
     background: var(--bg-card);
     color: var(--text-main)
 }
-.search-box input {
+.search-box input,
+.form-group .search-box input:not([type="checkbox"]):not([type="radio"]) {
     padding-left: 36px
 }
 .compact-field {
@@ -2661,6 +2663,17 @@ td[colspan]>.text-muted {
 .card-actions-row>* {
     min-width: 0
 }
+.card-actions-row--pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%
+}
+.card-actions-row--pair>* {
+    min-width: 0;
+    width: 100%;
+    justify-content: center
+}
 .class-teaching-note {
     font-size: 12px;
     color: var(--text-muted);
@@ -3537,6 +3550,18 @@ td[colspan]>.text-muted {
     }
     .btn-sm i {
         font-size: 15px
+    }
+    .card-actions-row--pair {
+        gap: 6px
+    }
+    .card-actions-row--pair>.btn-sm {
+        padding: 6px 8px;
+        font-size: 11.5px;
+        gap: 4px;
+        white-space: nowrap
+    }
+    .card-actions-row--pair>.btn-sm i {
+        font-size: 13.5px
     }
 }
 .attendance-status-card {
@@ -11134,16 +11159,17 @@ td[colspan]>.text-muted {
 }
 .leger-search-input-wrap i {
     position: absolute;
-    left: 10px;
+    left: 12px;
     top: 50%;
     transform: translateY(-50%);
     color: var(--text-muted, #64748b);
     font-size: 16px;
     pointer-events: none
 }
-.leger-search-input-wrap input {
+.leger-search-input-wrap input,
+.form-group .leger-search-input-wrap input:not([type="checkbox"]):not([type="radio"]) {
     width: 100%;
-    padding-left: 32px;
+    padding-left: 36px;
     box-sizing: border-box
 }
 .leger-actions-row {
@@ -11510,12 +11536,13 @@ td[colspan]>.text-muted {
         height: 32px;
         padding: 0 8px
     }
-    .leger-search-input-wrap input {
-        padding-left: 28px
+    .leger-search-input-wrap input,
+    .leger-controls-grid .form-group .leger-search-input-wrap input:not([type="checkbox"]):not([type="radio"]) {
+        padding-left: 30px
     }
     .leger-search-input-wrap i {
         font-size: 14px;
-        left: 8px
+        left: 9px
     }
     .leger-actions-row {
         display: grid;

@@ -188,8 +188,41 @@ document.getElementById('char-order').value = existing ? existing.order : (nextO
 document.getElementById('char-active').value = existing ? String(existing.active !== false) : 'true';
 App.openModal('modal-char');
 },
-async renderUsers(container) {
-Router.setTitle('Kelola Pengguna', 'Tambah, edit, dan atur peran pengguna sistem.');
+async renderUsers(container, opts = {}) {
+if (!opts?.embedded) {
+Router.setTitle('Kelola Pengguna & Penugasan', 'Kelola akun pengguna sistem serta distribusi penugasan struktural dan tim kerja GTK.');
+const canSeeAssignments = AdminPages._canManage([AppConfig.ROLES.PERSONNEL, AppConfig.ROLES.IT_ADMIN], ['WAKA_HUMAS_PERSONALIA', 'TIM_IT']) || Auth.currentRole === AppConfig.ROLES.KEPSEK;
+const qs = window.location.hash.includes('?') ? window.location.hash.split('?')[1] : '';
+const params = new URLSearchParams(qs);
+let activeTab = (canSeeAssignments && params.get('tab') === 'assignments') ? 'assignments' : 'users';
+if (canSeeAssignments && window.AdminAssignmentsModule?.render) {
+container.innerHTML = `
+<div class="fin-tabs">
+<button type="button" class="fin-tab-btn ${activeTab === 'users' ? 'active' : ''}" data-usr-tab="users"><i class="ph ph-users"></i> Daftar Akun Pengguna</button>
+<button type="button" class="fin-tab-btn ${activeTab === 'assignments' ? 'active' : ''}" data-usr-tab="assignments"><i class="ph ph-sliders"></i> Distribusi Penugasan GTK</button>
+</div>
+<div id="usr-tab-body"></div>
+`;
+const tabBody = container.querySelector('#usr-tab-body');
+const switchUsrTab = async (nextTab) => {
+activeTab = nextTab === 'assignments' ? 'assignments' : 'users';
+container.querySelectorAll('[data-usr-tab]').forEach(b => b.classList.toggle('active', b.dataset.usrTab === activeTab));
+if (window.history && window.history.replaceState) {
+window.history.replaceState(null, '', activeTab === 'assignments' ? '#/admin/users?tab=assignments' : '#/admin/users');
+}
+if (activeTab === 'assignments') {
+await window.AdminAssignmentsModule.render(tabBody, { embedded: true });
+} else {
+await AdminPages.renderUsers(tabBody, { embedded: true });
+}
+};
+container.querySelectorAll('[data-usr-tab]').forEach(btn => {
+btn.onclick = () => switchUsrTab(btn.dataset.usrTab);
+});
+await switchUsrTab(activeTab);
+return;
+}
+}
 const canManageUsers = AdminPages._canManage([AppConfig.ROLES.PERSONNEL, AppConfig.ROLES.IT_ADMIN], ['WAKA_HUMAS_PERSONALIA', 'TIM_IT']);
 const [users, classes, subjects, ekskuls] = await Promise.all([
 DB.getAllUsers(),
@@ -303,7 +336,7 @@ container.querySelectorAll('[data-del-usr]').forEach(btn => {
 btn.onclick = async () => {
 if (!confirm('Yakin menghapus pengguna ini?')) return;
 await DB.deleteUser(btn.dataset.delUsr);
-AdminPages.renderUsers(container);
+AdminPages.renderUsers(container, { embedded: Boolean(opts?.embedded) });
 };
 });
 };
@@ -487,7 +520,7 @@ await DB.saveGtkProfile(id, { ...data, userId: id });
 }
 }
 App.closeModal('modal-usr');
-AdminPages.renderUsers(container);
+AdminPages.renderUsers(container, { embedded: Boolean(opts?.embedded) });
 } catch (err) {
 alert(err.message || 'Gagal menyimpan');
 btn.disabled = false;

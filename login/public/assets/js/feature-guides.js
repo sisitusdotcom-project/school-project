@@ -25,16 +25,10 @@ const FeatureGuides = {
       usage: 'Aktifkan lokasi HP, ambil foto kamera, lalu tekan Presensi Datang saat tiba atau Presensi Pulang saat usai bertugas. Bila terlambat, isi alasan banding.'
     },
     '#/admin/users': {
-      func: 'Mengelola akun login warga sekolah: mendaftarkan akun baru, memperbaiki nama/email, dan reset kata sandi.',
-      from: 'Waka Personalia / Tim IT',
-      to: 'Seluruh GTK & Orang Tua Siswa',
-      usage: 'Cari nama lewat kotak pencarian atau filter peran, klik ikon pensil untuk ubah data atau reset kata sandi.'
-    },
-    '#/admin/assignments': {
-      func: 'Mengatur tugas tambahan guru dan staf (Waka, Wali Kelas, Tim Khusus, Koordinator, Pembina Ekskul) tanpa membuat akun ganda.',
-      from: 'Kepala Sekolah & Waka Personalia',
-      to: 'Menu Kerja Tiap Pegawai',
-      usage: 'Pilih kategori unit, klik Atur Penugasan pada nama pegawai, centang amanahnya, lalu simpan agar menu kerjanya langsung aktif.'
+      func: 'Mengelola akun login warga sekolah sekaligus memetakan penugasan tambahan GTK (Waka, Wali Kelas, Tim Khusus, Koordinator).',
+      from: 'Kepala Sekolah, Waka Personalia / Tim IT',
+      to: 'Menu Kerja Seluruh GTK & Orang Tua Siswa',
+      usage: 'Buka tab Daftar Akun Pengguna untuk tambah/edit akun atau reset kata sandi, dan tab Distribusi Penugasan GTK untuk memetakan amanah unit kerja dan wali kelas.'
     },
     '#/personnel/data': {
       func: 'Buku induk kepegawaian satu pintu (SSOT): NBM, NUPTK, status pegawai, skala pangkat/golongan, amanah struktural, beban mengajar (JP), dan status keluarga.',
@@ -174,12 +168,6 @@ const FeatureGuides = {
       to: 'Guru yang Disupervisi',
       usage: 'Isi catatan hasil kunjungan kelas dan berikan saran perbaikan agar guru bisa menindaklanjutinya.'
     },
-    '#/curriculum/grades': {
-      func: 'Rekap nilai mata pelajaran seluruh kelas untuk memantau ketuntasan belajar siswa sebelum rapor dicetak.',
-      from: 'Input Nilai Guru Mapel & Wali Kelas',
-      to: 'Waka Kurikulum & Kepala Sekolah',
-      usage: 'Pilih kelas dan mata pelajaran untuk melihat nilai harian, STS, SAS/SAT, dan ketuntasan tiap siswa.'
-    },
     '#/leger': {
       func: 'Buku Leger Rapor: tabel rekap lengkap seluruh nilai mata pelajaran, BTQ, ekskul, karakter, dan absensi per kelas.',
       from: 'Nilai Mapel, BTQ Ummi, Ekskul & Wali Kelas',
@@ -265,16 +253,10 @@ const FeatureGuides = {
       usage: 'Masukkan pagu anggaran per program kerja; sisa anggaran otomatis berkurang setiap ada transaksi pengeluaran.'
     },
     '#/finance/transactions': {
-      func: 'Pencatatan uang masuk dan uang keluar harian sekolah lengkap dengan pos anggaran dan nota bukti.',
+      func: 'Pusat pembukuan kas harian sekolah: mencatat uang masuk/keluar sekaligus memantau Buku Kas Umum (BKU) dan saldo berjalan per bulan.',
       from: 'Bendahara Sekolah',
       to: 'Buku Kas Umum & Laporan Keuangan',
-      usage: 'Klik Tambah Transaksi, pilih Pemasukan atau Pengeluaran, isi nominal serta keterangan, lalu simpan.'
-    },
-    '#/finance/cashbook': {
-      func: 'Buku Kas Umum (BKU) bulanan yang menghitung saldo awal, pemasukan, pengeluaran, dan saldo akhir otomatis.',
-      from: 'Catatan Transaksi Harian',
-      to: 'Kepala Sekolah, Bendahara & Pengawas',
-      usage: 'Pilih bulan yang ingin diperiksa untuk mencocokkan saldo kas tunai dan rekening bank, lalu cetak bila diperlukan.'
+      usage: 'Di tab Jurnal Transaksi klik Tambah untuk mencatat pemasukan atau pengeluaran beserta bukti nota; buka tab Buku Kas Umum (BKU) untuk memeriksa saldo berjalan dan cetak LPJ.'
     },
     '#/finance/bos': {
       func: 'Pembukuan khusus penerimaan dan belanja dana BOS beserta kelengkapan nota pertanggungjawabannya.',
@@ -331,22 +313,16 @@ const FeatureGuides = {
       usage: 'Pilih tanggal dan kelas Anda, ubah status siswa yang tidak masuk menjadi S/I/A, lalu klik Simpan Absensi.'
     },
     '#/guru/classes': {
-      func: 'Pusat kerja kelas untuk mengisi nilai mata pelajaran, menilai sikap karakter, catatan wali kelas, dan mencetak rapor.',
-      from: 'Guru Mapel & Wali Kelas',
+      func: 'Pusat kerja Wali Kelas untuk menilai sikap karakter (P3), mengisi kokurikuler & catatan rapor, serta mencetak rapor F4 murid.',
+      from: 'Wali Kelas & Data Nilai Mapel/BTQ/Ekskul',
       to: 'Orang Tua Siswa & Kepala Sekolah',
-      usage: 'Pada kartu kelas Anda, pilih tombol Nilai Mapel, Karakter, Catatan Rapor, atau Cetak Rapor sesuai tugas Anda.'
+      usage: 'Di tab Rombel & Cetak Rapor gunakan tombol Nilai Karakter (P3) atau Cetak Rapor Murid; buka tab Catatan & Kelengkapan Rapor untuk mengisi kokurikuler, absensi, dan catatan wali kelas.'
     },
     '#/guru/academic': {
       func: 'Pengisian nilai harian, STS, SAS/SAT, dan deskripsi capaian mata pelajaran siswa.',
       from: 'Guru Pengampu Mata Pelajaran',
       to: 'Wali Kelas, Leger & E-Rapor',
       usage: 'Pilih kelas dan mata pelajaran yang Anda ajar, isi nilai siswa lalu simpan. Wali kelas dapat meninjau hasilnya.'
-    },
-    '#/guru/additional': {
-      func: 'Pengisian catatan perkembangan siswa oleh wali kelas dan penyisipan data prestasi untuk lembar rapor.',
-      from: 'Wali Kelas & Data Prestasi Kesiswaan',
-      to: 'Cetakan Rapor Resmi Siswa',
-      usage: 'Pilih siswa binaan Anda, tulis catatan motivasi rapor, lalu klik Sisipkan Prestasi bila anak memiliki piagam lomba.'
     },
     '#/guru/assess/:id': {
       func: 'Lembar penilaian sikap dan karakter siswa di kelas binaan.',
@@ -673,6 +649,10 @@ const FeatureGuides = {
     '#/student-affairs/characters': '#/admin/characters',
     '#/personnel/welfare': '#/finance/welfare',
     '#/personnel/training': '#/personnel/portfolio',
+    '#/guru/additional': '#/guru/classes',
+    '#/admin/assignments': '#/admin/users',
+    '#/finance/cashbook': '#/finance/transactions',
+    '#/curriculum/grades': '#/leger',
     '#/admin/leger': '#/leger',
     '#/guru/leger': '#/leger',
     '#/curriculum/leger': '#/leger',
@@ -908,9 +888,9 @@ const FeatureGuides = {
       'Tekan Simpan Absensi agar rekapnya otomatis masuk ke lembar rapor siswa.'
     ],
     '#/guru/classes': [
-      'Guru Mapel dapat langsung menekan Input Nilai Mapel pada kartu kelas yang diajar.',
-      'Wali Kelas memiliki tombol lengkap pada kelas binaannya: Input Nilai Mapel, Nilai Karakter, Catatan Rapor, dan Cetak Rapor Murid.',
-      'Saat seluruh nilai lengkap, buka Cetak Rapor Murid untuk mencetak lembar rapor resmi kertas F4.'
+      'Di tab Rombel & Cetak Rapor, buka Nilai Karakter (P3) untuk menilai sikap dan karakter seluruh siswa binaan.',
+      'Buka tab Catatan & Kelengkapan Rapor di sebelah atas untuk mengisi kokurikuler (P5), rekap ketidakhadiran, dan catatan wali kelas.',
+      'Saat seluruh nilai lengkap (Nilai Mapel, BTQ, Ekskul, Karakter, dan Catatan), klik Cetak Rapor Murid untuk mencetak lembar rapor resmi kertas F4.'
     ],
     '#/guru/ummi/classes': [
       'Kartu menampilkan kelompok mengaji Ummi yang Anda bimbing lengkap dengan jilid dan tempat belajarnya.',
@@ -934,14 +914,9 @@ const FeatureGuides = {
       'Setelah ujian selesai, masukkan skor dan hasil kelulusan; santri yang lolos otomatis diperbarui tingkat jilidnya.'
     ],
     '#/admin/users': [
-      'Gunakan kotak pencarian atau filter peran untuk mencari akun guru, staf, atau orang tua.',
-      'Klik ikon pensil pada baris nama untuk mengganti email, nama akun, atau membuat kata sandi baru jika pengguna lupa password.',
-      'Klik Tambah Pengguna jika ada guru, karyawan, atau orang tua baru yang perlu dibuatkan akun masuk.'
-    ],
-    '#/admin/assignments': [
-      'Pilih tab kategori unit (Pimpinan, Kurikulum, Kesiswaan, Sarpras, Keuangan, Personalia, Tim Khusus, Ekskul).',
-      'Klik Atur Penugasan pada nama pegawai lalu centang amanah tugas yang diemban.',
-      'Tekan Simpan; menu kerja yang sesuai akan langsung muncul di akun pegawai tersebut.'
+      'Pada tab Daftar Akun Pengguna, gunakan pencarian/filter peran untuk mencari akun, klik pensil untuk ubah nama atau reset password, atau Tambah Pengguna baru.',
+      'Pada tab Distribusi Penugasan GTK, pilih filter unit kerja lalu klik Atur Penugasan untuk mencentang amanah tugas tambahan (Waka, Wali Kelas, Tim Khusus, Koordinator).',
+      'Tekan Simpan; menu kerja yang sesuai akan langsung aktif di akun pegawai terkait.'
     ],
     '#/personnel/leaves': [
       'Klik Tambah untuk mengajukan izin tidak masuk, izin sakit, atau cuti resmi.',
@@ -959,15 +934,10 @@ const FeatureGuides = {
       'Pilih nama ananda, tentukan tanggal mulai hingga selesai, lalu pilih jenis izin (Sakit / Izin Keluarga / Dispensasi).',
       'Lampirkan foto surat dokter atau keterangan bila ada, tulis alasannya, lalu tekan Simpan.'
     ],
-    '#/finance/cashbook': [
-      'Pilih bulan yang ingin diperiksa untuk melihat daftar kas masuk dan kas keluar secara urut.',
-      'Cocokkan kolom Saldo Berjalan dengan saldo kas tunai dan rekening bank sekolah.',
-      'Gunakan tombol Cetak BKU atau Ekspor Excel saat membuat laporan pertanggungjawaban kas.'
-    ],
     '#/finance/transactions': [
-      'Klik Tambah Transaksi untuk mencatat pemasukan atau pengeluaran baru.',
-      'Pilih jenis transaksi, masukkan nominal rupiah, pos anggaran terkait, serta keterangan yang jelas.',
-      'Sertakan foto atau tautan bukti nota belanja lalu klik Simpan agar saldo Buku Kas Umum langsung terbarui.'
+      'Di tab Jurnal Transaksi (In/Out), klik Tambah untuk mencatat pemasukan atau pengeluaran baru beserta bukti nota.',
+      'Buka tab Buku Kas Umum (BKU) dan pilih bulan untuk memeriksa saldo awal, mutasi berjalan, dan saldo akhir.',
+      'Gunakan tombol Cetak PDF atau Ekspor Excel saat menyusun laporan pertanggungjawaban kas.'
     ],
     '#/student-affairs/alumni': [
       'Pilih kelas 6 atau daftar alumni yang sudah tercatat, lalu klik edit untuk melengkapi sekolah lanjutannya.',

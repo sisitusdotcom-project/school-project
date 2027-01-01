@@ -4221,7 +4221,7 @@ async renderUmmiClasses(container) {
     Router.setTitle('Nilai Rapor BTQ (UMMI)', 'Input PH, STS, SAS/SAT, Nilai Akhir, dan Capaian Kompetensi BTQ per rombel UMMI.');
     const uid = Auth.currentUser?.uid || '';
     const assigns = AppConfig.getRoleAssignments(Auth.userData || {});
-    const isAdminOrCurr = DB._currentUserIsAdmin() || Auth.hasRole(AppConfig.ROLES.CURRICULUM) || Auth.hasUnit('WAKA_KURIKULUM') || Auth.hasUnit('STAF_KURIKULUM');
+    const isAdminOrCurr = DB._currentUserIsAcademicAuthority();
     const isAdminOrKoord = isAdminOrCurr || Auth.hasRole(AppConfig.ROLES.KEPSEK) || Auth.hasUnit('KOORD_UMMI') || assigns.includes('KOORD_UMMI');
     const [ummiClasses, formalClasses, allStudents, settings] = await Promise.all([
       DB.getUmmiClasses(),

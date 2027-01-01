@@ -1,6 +1,8 @@
 window.AdminAssignmentsModule = {
-  async render(container) {
-    Router.setTitle('Distribusi Penugasan GTK', 'Peta pembagian tugas struktural dan amanah tambahan seluruh pendidik & tenaga kependidikan.');
+  async render(container, opts = {}) {
+    if (!opts?.embedded) {
+      Router.setTitle('Distribusi Penugasan GTK', 'Peta pembagian tugas struktural dan amanah tambahan seluruh pendidik & tenaga kependidikan.');
+    }
     const assignsSelf = typeof App !== 'undefined' && App.getAssignments ? App.getAssignments() : (Auth.currentAssignments || []);
     const canManageAssign = !(AppConfig.isKepsekReadOnly && AppConfig.isKepsekReadOnly()) && (Auth.currentRole === AppConfig.ROLES.ADMIN || Auth.currentRole === AppConfig.ROLES.PERSONNEL || assignsSelf.includes('WAKA_HUMAS_PERSONALIA') || assignsSelf.includes('TIM_IT'));
     const [usersData, classesData, ekskulsData] = await Promise.all([

@@ -26,15 +26,22 @@ const Router = {
       '#/student-affairs/characters': '#/admin/characters',
       '#/schedules': '#/curriculum/schedules',
       '#/tendik/portfolio': '#/guru/portfolio',
+      '#/personnel/welfare': '#/finance/welfare',
+      '#/guru/additional': '#/guru/classes?tab=additional',
+      '#/admin/assignments': '#/admin/users?tab=assignments',
+      '#/finance/cashbook': '#/finance/transactions?tab=cashbook',
+      '#/curriculum/grades': '#/leger',
       '#/admin/leger': '#/leger',
       '#/guru/leger': '#/leger',
       '#/curriculum/leger': '#/leger',
       '#/kepsek/leger': '#/leger'
     };
     if (canonicalRedirects[hash]) {
+      const targetBase = canonicalRedirects[hash];
       const qIdx = window.location.hash.indexOf('?');
-      const qs = qIdx >= 0 ? window.location.hash.slice(qIdx) : '';
-      window.location.replace(`${canonicalRedirects[hash]}${qs}`);
+      const qs = qIdx >= 0 ? window.location.hash.slice(qIdx + 1) : '';
+      const sep = targetBase.includes('?') ? '&' : '?';
+      window.location.replace(qs ? `${targetBase}${sep}${qs}` : targetBase);
       return;
     }
     const container = document.getElementById('views-container');

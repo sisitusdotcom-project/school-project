@@ -200,64 +200,59 @@ btnToggle.innerHTML = '<i class="ph ph-calendar"></i> Jadwal 1 Pekan';
 }
 },
 async renderClasses(container) {
-Router.setTitle('E-Rapor Rombel', 'Pusat penilaian karakter, nilai rombel, dan pencetakan rapor murid.');
+Router.setTitle('E-Rapor Rombel', 'Pusat penilaian karakter, catatan rapor wali kelas, dan pencetakan rapor murid.');
 const uid = Auth.currentUser.uid;
-const [classArr, students, subjects, settings] = await Promise.all([
-DB.getClassesForTeacher(uid),
+const isAdmin = DB._currentUserIsAdmin();
+const [allClassArr, students, subjects, settings] = await Promise.all([
+isAdmin ? DB.getClasses().then(c => DB.toArray(c)) : DB.getClassesForTeacher(uid),
 DB.getAllStudents(),
 DB.getSubjects(),
 DB.getSettings()
 ]);
+const classArr = (isAdmin ? allClassArr : allClassArr.filter(c => c.teacherId === uid))
+.filter(c => c && c.active !== false)
+.sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'id'));
 const studentArr = DB.toArray(students);
 if (!classArr.length) {
-container.innerHTML = `<div class="card"><p class="text-muted">Anda belum ditugaskan mengajar di kelas manapun. Hubungi waka kurikulum untuk pemetaan rombel.</p></div>`;
+container.innerHTML = `<div class="card"><p class="text-muted">Menu ini khusus untuk Wali Kelas. Untuk mengisi nilai mata pelajaran yang Anda ampu, buka menu <a href="#/guru/academic">Akademik &rarr; Nilai Mapel</a>.</p></div>`;
 return;
 }
+const hash = window.location.hash || '';
+const qs = hash.includes('?') ? hash.split('?')[1] : '';
+const params = new URLSearchParams(qs);
+let activeTab = params.get('tab') === 'additional' ? 'additional' : 'summary';
+let activeAddClassId = params.get('classId') || (classArr.length === 1 ? classArr[0].id : '');
 const cards = classArr.map(c => {
-const isWali = c.teacherId === uid;
 const count = studentArr.filter(s => AppConfig.isActiveStudent(s) && s.classId === c.id).length;
 const mySubjectIds = Object.keys(c.subjectTeachers || {}).filter(subId => c.subjectTeachers[subId] === uid);
 const mySubjectNames = mySubjectIds.map(sid => (subjects[sid] && subjects[sid].name) || sid);
-const firstSubId = mySubjectIds[0] || '';
-let roleBadge = '';
-let teachingNote = '';
-let actionButtons = '';
-if (isWali) {
-roleBadge = '<span class="badge badge-primary"><i class="ph ph-star"></i> Wali Kelas</span>';
-teachingNote = mySubjectNames.length ? `Wali Kelas · Mengampu: ${AppConfig.escapeHtml(mySubjectNames.join(', '))}` : 'Wali Kelas & Penanggung Jawab Rapor Rombel';
-actionButtons = `
-<div class="card-actions-wrapper">
-<div class="card-actions-row">
-<a href="#/guru/academic?classId=${c.id}" class="btn btn-primary btn-sm"><i class="ph ph-check-square"></i> Input Nilai Mapel</a>
-<a href="#/guru/assess/${c.id}" class="btn btn-outline btn-sm"><i class="ph ph-star"></i> Nilai Karakter (P3)</a>
-<button type="button" class="btn btn-outline btn-sm btn-print-modal-cls" data-print-cls="${c.id}"><i class="ph ph-printer"></i> Cetak Rapor Murid</button>
-</div>
-</div>
-`;
-} else {
-roleBadge = '<span class="badge badge-success"><i class="ph ph-chalkboard-teacher"></i> Guru Mapel</span>';
-teachingNote = mySubjectNames.length ? `Mengampu: <strong>${AppConfig.escapeHtml(mySubjectNames.join(', '))}</strong>` : 'Guru Pengampu Mata Pelajaran';
-actionButtons = `
-<div class="card-actions-wrapper">
-<div class="card-actions-row">
-<a href="#/guru/academic?classId=${c.id}${firstSubId ? `&subjectId=${firstSubId}` : ''}" class="btn btn-primary btn-sm"><i class="ph ph-check-square"></i> Input Nilai ${AppConfig.escapeHtml(mySubjectNames[0] || 'Mapel')}</a>
-</div>
-</div>
-`;
-}
+const teachingNote = mySubjectNames.length ? `Wali Kelas · Mengampu: ${AppConfig.escapeHtml(mySubjectNames.join(', '))}` : 'Wali Kelas &amp; Penanggung Jawab Rapor Rombel';
 return `
 <div class="card class-card">
 <div class="card-header">
 <h3 class="card-title">${AppConfig.escapeHtml(c.name)}</h3>
-${roleBadge}
+<span class="badge badge-primary"><i class="ph ph-star"></i> Wali Kelas</span>
 </div>
 <div class="class-teaching-note">${teachingNote}</div>
 <p class="text-muted">${count} murid terdaftar</p>
-${actionButtons}
+<div class="card-actions-wrapper">
+<div class="card-actions-row card-actions-row--pair">
+<a href="#/guru/assess/${c.id}" class="btn btn-primary btn-sm"><i class="ph ph-star"></i> Nilai Karakter (P3)</a>
+<button type="button" class="btn btn-outline btn-sm btn-print-modal-cls" data-print-cls="${c.id}"><i class="ph ph-printer"></i> Cetak Rapor Murid</button>
+</div>
+</div>
 </div>`;
 }).join('');
 container.innerHTML = `
+<div class="fin-tabs">
+<button type="button" class="fin-tab-btn ${activeTab === 'summary' ? 'active' : ''}" data-erapor-tab="summary"><i class="ph ph-squares-four"></i> Rombel &amp; Cetak Rapor</button>
+<button type="button" class="fin-tab-btn ${activeTab === 'additional' ? 'active' : ''}" data-erapor-tab="additional"><i class="ph ph-note-pencil"></i> Catatan &amp; Kelengkapan Rapor</button>
+</div>
+<div id="erapor-tab-summary" class="${activeTab === 'summary' ? '' : 'hidden'}">
+<p class="text-muted small"><i class="ph ph-info"></i> Nilai setiap mata pelajaran diisi melalui menu <a href="#/guru/academic">Akademik &rarr; Nilai Mapel</a>.</p>
 <div class="card-grid">${cards}</div>
+</div>
+<div id="erapor-tab-additional" class="${activeTab === 'additional' ? '' : 'hidden'}"></div>
 <div class="modal-overlay" id="modal-rapor-print">
 <div class="modal modal-lg">
 <div class="modal-header">
@@ -414,6 +409,31 @@ return;
 document.getElementById('modal-rapor-print').classList.add('active');
 };
 });
+const summaryWrap = document.getElementById('erapor-tab-summary');
+const additionalWrap = document.getElementById('erapor-tab-additional');
+let additionalLoadedForCls = null;
+const switchERaporTab = async (nextTab, preferredClassId = activeAddClassId) => {
+activeTab = nextTab === 'additional' ? 'additional' : 'summary';
+container.querySelectorAll('[data-erapor-tab]').forEach(b => b.classList.toggle('active', b.dataset.eraporTab === activeTab));
+if (summaryWrap) summaryWrap.classList.toggle('hidden', activeTab !== 'summary');
+if (additionalWrap) additionalWrap.classList.toggle('hidden', activeTab !== 'additional');
+const targetHash = activeTab === 'additional'
+? `#/guru/classes?tab=additional${preferredClassId ? `&classId=${encodeURIComponent(preferredClassId)}` : ''}`
+: '#/guru/classes';
+if (window.history && window.history.replaceState) {
+window.history.replaceState(null, '', targetHash);
+}
+if (activeTab === 'additional' && additionalWrap && (additionalLoadedForCls === null || (preferredClassId && preferredClassId !== additionalLoadedForCls))) {
+additionalLoadedForCls = preferredClassId || '';
+await GuruPages.renderAdditionalData(additionalWrap, { embedded: true, preClassId: preferredClassId });
+}
+};
+container.querySelectorAll('[data-erapor-tab]').forEach(btn => {
+btn.onclick = () => switchERaporTab(btn.dataset.eraporTab);
+});
+if (activeTab === 'additional') {
+await switchERaporTab('additional', activeAddClassId);
+}
 },
 async renderAssessment(container, classId) {
 const [classes, charData, settings] = await Promise.all([
@@ -443,7 +463,7 @@ const assessParams = new URLSearchParams(hashQuery);
 const year = settings.currentAcademicYear;
 const sem = AppConfig.normalizeSemesterCode ? AppConfig.normalizeSemesterCode(assessParams.get('sem') || settings.currentSemester || '1') : (assessParams.get('sem') || settings.currentSemester || '1');
 const finalization = await DB.getRaporFinalization(year, sem, classId);
-const isAdminOrCurrAssess = DB._currentUserIsAdmin() || Auth.hasRole(AppConfig.ROLES.CURRICULUM) || Auth.hasUnit('WAKA_KURIKULUM') || Auth.hasUnit('STAF_KURIKULUM');
+const isAdminOrCurrAssess = DB._currentUserIsAcademicAuthority();
 const isAssessLocked = Boolean(finalization?.finalized) && !isAdminOrCurrAssess;
 Router.setTitle(`Penilaian ${cls.name}`, `${year} — Semester ${sem}`);
 const allScores = {};
@@ -501,6 +521,7 @@ ${ratingRows}
 container.innerHTML = `
 <div class="card assess-guide-card">
 <div class="inline-form">
+<a href="#/guru/classes" class="btn btn-outline btn-sm"><i class="ph ph-arrow-left"></i> Kembali ke E-Rapor Rombel</a>
 <div class="form-group filter-group-compact">
 <label>Semester Penilaian</label>
 <select id="assess-sem-select">
@@ -626,6 +647,23 @@ ${classOpts}
 </div>
 <div id="academic-container"></div>
 `;
+const getSubjectEditAccess = (cls, subjectId) => {
+const isWali = Boolean(cls && cls.teacherId === uid);
+const subjectTeacherUid = cls?.subjectTeachers?.[subjectId];
+const isSubjectTeacher = Boolean(subjectTeacherUid === uid || (!subjectTeacherUid && isWali));
+const isAcademicAdmin = DB._currentUserIsAcademicAuthority();
+const isBtqManagedByUmmi = subjectId === 'SUB_BTQ';
+const isReadOnly = isBtqManagedByUmmi || (!isAcademicAdmin && !isSubjectTeacher);
+return {
+isWali,
+subjectTeacherUid,
+isSubjectTeacher,
+isAcademicAdmin,
+isBtqManagedByUmmi,
+canEdit: !isReadOnly,
+isReadOnly
+};
+};
 const populateSubjectsForClass = (classId, preferredSubjectId = '') => {
 const subSelect = document.getElementById('ac-subject');
 if (!subSelect) return [];
@@ -645,10 +683,8 @@ availableSubjects = classSubjects;
 const mine = [];
 const others = [];
 classSubjects.forEach(s => {
-const tUid = cls.subjectTeachers?.[s.id];
-if (s.id === 'SUB_BTQ') {
-others.push(s);
-} else if (tUid === uid || (!tUid && isWali)) {
+const access = getSubjectEditAccess(cls, s.id);
+if (access.isSubjectTeacher && !access.isBtqManagedByUmmi) {
 mine.push(s);
 } else {
 others.push(s);
@@ -665,9 +701,11 @@ optHtml += '</optgroup>';
 if (others.length) {
 optHtml += '<optgroup label="Mata Pelajaran Guru Lain (Peninjauan / Read-Only)">';
 others.forEach(s => {
-const tUid = cls.subjectTeachers?.[s.id];
-const tName = s.id === 'SUB_BTQ' ? 'Tim UMMI (Nilai Rapor BTQ)' : (allUsers[tUid]?.name || 'Guru Pengampu');
-optHtml += `<option value="${s.id}">${AppConfig.escapeHtml(s.name)} — Pengampu: ${AppConfig.escapeHtml(tName)} (Read-Only)</option>`;
+const access = getSubjectEditAccess(cls, s.id);
+const tUid = access.subjectTeacherUid;
+const tName = access.isBtqManagedByUmmi ? 'Tim UMMI (Nilai Rapor BTQ)' : (allUsers[tUid]?.name || 'Guru Pengampu');
+const statusLabel = access.isReadOnly ? 'Read-Only' : 'Akses Kurikulum';
+optHtml += `<option value="${s.id}">${AppConfig.escapeHtml(s.name)} — Pengampu: ${AppConfig.escapeHtml(tName)} (${statusLabel})</option>`;
 });
 optHtml += '</optgroup>';
 }
@@ -755,12 +793,12 @@ const myToken = ++activeLoadToken;
 acContainer.innerHTML = '<div class="loader academic-loader-center"></div>';
 try {
 const cls = classArr.find(c => c.id === classId);
-const isWali = cls && cls.teacherId === uid;
-const subjectTeacherUid = cls?.subjectTeachers?.[subjectId];
-const isSubjectTeacher = subjectTeacherUid === uid || (!subjectTeacherUid && isWali);
-const isAdminOrCurr = DB._currentUserIsAdmin() || Auth.hasRole(AppConfig.ROLES.CURRICULUM) || Auth.hasUnit('WAKA_KURIKULUM') || Auth.hasUnit('STAF_KURIKULUM');
-const isBtqManagedByUmmi = subjectId === 'SUB_BTQ';
-const isReadOnly = !isAdminOrCurr && (isBtqManagedByUmmi || (isWali && !isSubjectTeacher && Boolean(subjectTeacherUid)));
+const access = getSubjectEditAccess(cls, subjectId);
+const isWali = access.isWali;
+const subjectTeacherUid = access.subjectTeacherUid;
+const isAdminOrCurr = access.isAcademicAdmin;
+const isBtqManagedByUmmi = access.isBtqManagedByUmmi;
+const isReadOnly = access.isReadOnly;
 const subjectTeacherName = isBtqManagedByUmmi ? 'Tim Guru UMMI (Menu Nilai Rapor BTQ)' : (subjectTeacherUid && allUsers[subjectTeacherUid] ? allUsers[subjectTeacherUid].name : 'Guru Pengampu');
 const subObj = subArr.find(s => s.id === subjectId);
 const year = settings.currentAcademicYear;
@@ -1218,6 +1256,10 @@ if (compText) compText.oninput = () => markDirty(true);
 const btnSave = document.getElementById('btn-save-academic');
 if (btnSave) {
 btnSave.onclick = async () => {
+if (isInputLocked) {
+alert('Mode peninjauan terkunci. Anda tidak berwenang mengubah nilai mata pelajaran ini.');
+return;
+}
 const curFilter = getFilterValues();
 if (curFilter.classId !== classId || curFilter.subjectId !== subjectId || curFilter.sem !== sem || !loadedContext || loadedContext.subjectId !== subjectId) {
 alert('Konteks kelas atau mata pelajaran telah berubah. Muat ulang tampilan sebelum menyimpan.');
@@ -1588,8 +1630,10 @@ loadAcademicContext();
 renderEmptyState('Belum ada mata pelajaran aktif yang tersedia untuk kelas ini.');
 }
 },
-async renderAdditionalData(container) {
+async renderAdditionalData(container, opts = {}) {
+if (!opts?.embedded) {
 Router.setTitle('Catatan Rapor', 'Input Kokurikuler, Ketidakhadiran, Catatan Wali Kelas, serta pantau Ekstrakurikuler & Prestasi.');
+}
 const uid = Auth.currentUser.uid;
 const isAdmin = DB._currentUserIsAdmin();
 const [classes, ekskuls, settings] = await Promise.all([
@@ -1607,7 +1651,7 @@ return;
 const classOpts = classArr.map(c => `<option value="${c.id}">${AppConfig.escapeHtml(c.name)}</option>`).join('');
 const addHashQuery = window.location.hash.includes('?') ? window.location.hash.split('?')[1] : '';
 const addParams = new URLSearchParams(addHashQuery);
-const preAddCls = addParams.get('classId') || '';
+const preAddCls = opts?.preClassId || addParams.get('classId') || '';
 let activeAddSem = AppConfig.normalizeSemesterCode ? AppConfig.normalizeSemesterCode(settings?.currentSemester || '1') : (String(settings?.currentSemester || '1') === '2' ? '2' : '1');
 container.innerHTML = `
 <div class="card add-section-card">
@@ -1677,7 +1721,7 @@ return;
 formContainer.innerHTML = '<div class="loader"></div>';
 const year = settings.currentAcademicYear;
 const sem = activeAddSem;
-const isAdminOrCurrAdd = DB._currentUserIsAdmin() || Auth.hasRole(AppConfig.ROLES.CURRICULUM) || Auth.hasUnit('WAKA_KURIKULUM') || Auth.hasUnit('STAF_KURIKULUM');
+const isAdminOrCurrAdd = DB._currentUserIsAcademicAuthority();
 const [cocu, stuEks, att, dailyAttRekap, note, snapAch, p5Projects, finStatus] = await Promise.all([
 DB.getCocurricular(year, sem, studentId),
 DB.getStudentExtracurriculars(year, sem, studentId),
@@ -3794,7 +3838,7 @@ return;
 }
 const year = settings.currentAcademicYear || AppConfig.DEFAULT_SETTINGS.currentAcademicYear;
 let currentSem = AppConfig.normalizeSemesterCode ? AppConfig.normalizeSemesterCode(settings.currentSemester || '1') : String(settings.currentSemester || '1');
-const isAdminOrCurrEks = DB._currentUserIsAdmin() || Auth.hasRole(AppConfig.ROLES.CURRICULUM) || Auth.hasUnit('WAKA_KURIKULUM') || Auth.hasUnit('STAF_KURIKULUM');
+const isAdminOrCurrEks = DB._currentUserIsAcademicAuthority();
 let activeEks = myEks[0];
 const studentMap = DB.toArray(allStudents).reduce((acc, s) => { acc[s.id] = s; return acc; }, {});
 let viewContainer = container.querySelector('#ekskul-grades-view');

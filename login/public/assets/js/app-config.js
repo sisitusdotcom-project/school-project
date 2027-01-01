@@ -171,8 +171,7 @@
         [ROLES.ADMIN]: [
             { hash: '#/dashboard', icon: 'ph-squares-four', text: 'Dasbor Admin' },
             { hash: '#/attendance', icon: 'ph-map-pin', text: 'Presensi Mandiri' },
-            { hash: '#/admin/users', icon: 'ph-users-three', text: 'Kelola Pengguna', group: 'Sistem & Pengguna' },
-            { hash: '#/admin/assignments', icon: 'ph-tree-structure', text: 'Distribusi Tugas', group: 'Sistem & Pengguna' },
+            { hash: '#/admin/users', icon: 'ph-users-three', text: 'Kelola Pengguna & Penugasan', group: 'Sistem & Pengguna' },
             { hash: '#/it-admin/sync', icon: 'ph-arrows-clockwise', text: 'Sinkronisasi & Dapodik', group: 'Sistem & Pengguna' },
             { hash: '#/it-admin/backup', icon: 'ph-database', text: 'Cadangkan Data', group: 'Sistem & Pengguna' },
             { hash: '#/it-admin/logs', icon: 'ph-list-dashes', text: 'Log Aktivitas Sistem', group: 'Sistem & Pengguna' },
@@ -218,7 +217,6 @@
             { hash: '#/guru/student-attendance', icon: 'ph-users-three', text: 'Presensi Siswa', group: 'Wali Kelas' },
             { hash: '#/student-affairs/leaves', icon: 'ph-calendar-x', text: 'Perizinan Siswa', group: 'Wali Kelas' },
             { hash: '#/guru/classes', icon: 'ph-chalkboard-teacher', text: 'E-Rapor Rombel', group: 'Wali Kelas' },
-            { hash: '#/guru/additional', icon: 'ph-folder-plus', text: 'Catatan Rapor', group: 'Wali Kelas' },
             { hash: '#/leger', icon: 'ph-table', text: 'Buku Leger Rapor', group: 'Wali Kelas' }
         ],
         [ROLES.KEPSEK]: [
@@ -281,8 +279,7 @@
         ],
         'WAKA_HUMAS_PERSONALIA': [
             { hash: '#/personnel', icon: 'ph-briefcase', text: 'Dasbor Personalia', group: 'Personalia' },
-            { hash: '#/admin/users', icon: 'ph-users', text: 'Akun Pengguna', group: 'Personalia' },
-            { hash: '#/admin/assignments', icon: 'ph-sliders', text: 'Atur Penugasan', group: 'Personalia' },
+            { hash: '#/admin/users', icon: 'ph-users', text: 'Akun & Penugasan GTK', group: 'Personalia' },
             { hash: '#/admin/extracurriculars', icon: 'ph-trophy', text: 'Ekstrakurikuler', group: 'Personalia' },
             { hash: '#/personnel/data', icon: 'ph-identification-card', text: 'Data GTK & Guru', group: 'Personalia' },
             { hash: '#/personnel/leaves', icon: 'ph-calendar-check', text: 'Verifikasi Izin & Cuti', group: 'Personalia' },
@@ -346,7 +343,6 @@
             { hash: '#/curriculum/questions', icon: 'ph-file-text', text: 'Bank Soal', group: 'Pembelajaran' },
             { hash: '#/curriculum/journals', icon: 'ph-notebook', text: 'Jurnal Mengajar', group: 'Pembelajaran' },
             { hash: '#/admin/attendance', icon: 'ph-clock', text: 'Rekap Presensi GTK', group: 'Pembelajaran' },
-            { hash: '#/curriculum/grades', icon: 'ph-chart-bar', text: 'Rekap Nilai', group: 'Evaluasi' },
             { hash: '#/leger', icon: 'ph-table', text: 'Buku Leger Rapor', group: 'Evaluasi' },
             { hash: '#/curriculum/evaluations', icon: 'ph-sliders-horizontal', text: 'Bobot Penilaian', group: 'Evaluasi' },
             { hash: '#/curriculum/supervision', icon: 'ph-check-circle', text: 'Supervisi Guru', group: 'Evaluasi' }
@@ -361,14 +357,12 @@
             { hash: '#/curriculum/monitoring', icon: 'ph-desktop', text: 'Pantau KBM', group: 'Pembelajaran' },
             { hash: '#/curriculum/questions', icon: 'ph-file-text', text: 'Bank Soal', group: 'Pembelajaran' },
             { hash: '#/curriculum/journals', icon: 'ph-notebook', text: 'Jurnal Mengajar', group: 'Pembelajaran' },
-            { hash: '#/curriculum/grades', icon: 'ph-chart-bar', text: 'Rekap Nilai', group: 'Evaluasi' },
             { hash: '#/leger', icon: 'ph-table', text: 'Buku Leger Rapor', group: 'Evaluasi' }
         ],
         'WAKA_KEUANGAN': [
             { hash: '#/finance', icon: 'ph-wallet', text: 'Dasbor Keuangan', group: 'Keuangan' },
             { hash: '#/finance/rkas', icon: 'ph-chart-pie-slice', text: 'Rencana RKAS', group: 'Anggaran' },
-            { hash: '#/finance/transactions', icon: 'ph-arrows-left-right', text: 'Arus Kas (In/Out)', group: 'Pembukuan' },
-            { hash: '#/finance/cashbook', icon: 'ph-book-bookmark', text: 'Buku Kas (BKU)', group: 'Pembukuan' },
+            { hash: '#/finance/transactions', icon: 'ph-arrows-left-right', text: 'Buku Kas & Arus Kas', group: 'Pembukuan' },
             { hash: '#/finance/bos', icon: 'ph-bank', text: 'Laporan Dana BOS', group: 'SPP & Bantuan' },
             { hash: '#/finance/scholarships', icon: 'ph-hand-heart', text: 'Beasiswa & Subsidi', group: 'SPP & Bantuan' },
             { hash: '#/finance/student-bills', icon: 'ph-receipt', text: 'Tagihan SPP Siswa', group: 'SPP & Bantuan' },
@@ -383,8 +377,7 @@
         ],
         'STAF_KEUANGAN': [
             { hash: '#/finance', icon: 'ph-wallet', text: 'Dasbor Keuangan', group: 'Keuangan' },
-            { hash: '#/finance/transactions', icon: 'ph-arrows-left-right', text: 'Arus Kas (In/Out)', group: 'Pembukuan' },
-            { hash: '#/finance/cashbook', icon: 'ph-book-bookmark', text: 'Buku Kas (BKU)', group: 'Pembukuan' },
+            { hash: '#/finance/transactions', icon: 'ph-arrows-left-right', text: 'Buku Kas & Arus Kas', group: 'Pembukuan' },
             { hash: '#/finance/bos', icon: 'ph-bank', text: 'Laporan Dana BOS', group: 'SPP & Bantuan' },
             { hash: '#/finance/scholarships', icon: 'ph-hand-heart', text: 'Beasiswa & Subsidi', group: 'SPP & Bantuan' },
             { hash: '#/finance/student-bills', icon: 'ph-receipt', text: 'Tagihan SPP Siswa', group: 'SPP & Bantuan' },
@@ -459,7 +452,6 @@
         { hash: '#/gtk/salary-slip', icon: 'ph-receipt', text: 'Slip Gaji', group: 'Layanan Pribadi GTK' }
     ]);
     const PURE_EKSTRA_PERSONAL_NAV = Object.freeze([
-        { hash: '#/curriculum/syllabus', icon: 'ph-upload-simple', text: 'Perangkat Ajar', group: 'Pembina Ekstrakurikuler' },
         { hash: '#/guru/portfolio', icon: 'ph-folder', text: 'Portofolio Ekskul', group: 'Pembina Ekstrakurikuler' },
         { hash: '#/gtk/official-travel', icon: 'ph-airplane-takeoff', text: 'Tugas Dinas', group: 'Layanan Pribadi GTK' },
         { hash: '#/gtk/salary-slip', icon: 'ph-receipt', text: 'Slip Honorarium', group: 'Layanan Pribadi GTK' }

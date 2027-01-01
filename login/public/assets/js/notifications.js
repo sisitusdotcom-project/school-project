@@ -282,7 +282,7 @@ const NotificationService = {
           unit: ['WAKA_HUMAS_PERSONALIA', 'STAF_HUMAS_PERSONALIA'],
           title: 'Pengajuan Santunan Sosial GTK',
           message: `Pengajuan santunan${typeStr} untuk ${payload.recipientName || 'GTK'}${amountStr}.`,
-          link: '#/personnel/welfare',
+          link: '#/finance/welfare',
           type: 'info',
           action: 'Perlu Verifikasi',
           excludeUid: uid
@@ -293,7 +293,7 @@ const NotificationService = {
             recipientUid: payload.recipientId,
             title: `Santunan Sosial GTK: ${payload.status}`,
             message: `Santunan${typeStr}${amountStr} telah ${payload.status}.`,
-            link: '#/personnel/welfare',
+            link: '#/finance/welfare',
             type: payload.status.includes('Disetujui') ? 'success' : 'info'
           });
         }
@@ -612,7 +612,7 @@ const NotificationService = {
         setBadge('#/personnel/complaints', s.numChildren());
       }));
       tasks.push(db.ref('personnel/welfare').orderByChild('status').equalTo('Diajukan').once('value').then((s) => {
-        setBadge('#/personnel/welfare', s.numChildren());
+        setBadge('#/finance/welfare', s.numChildren());
       }));
       tasks.push(db.ref('guru/portfolio').orderByChild('status').equalTo('Diajukan').once('value').then((s) => {
         setBadge('#/personnel/portfolio', s.numChildren());

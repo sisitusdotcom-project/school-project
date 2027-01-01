@@ -335,6 +335,37 @@ const ModuleKit = {
   },
   async render(container, path, title, icon) {
     const def = this.defs[path];
+    if (path === '#/finance/transactions') {
+      Router.setTitle('Buku Kas & Arus Kas', 'Kelola jurnal penerimaan/pengeluaran dan pantau Buku Kas Umum (BKU) bulanan.');
+      const qs = window.location.hash.includes('?') ? window.location.hash.split('?')[1] : '';
+      const params = new URLSearchParams(qs);
+      let activeTab = params.get('tab') === 'cashbook' ? 'cashbook' : 'ledger';
+      container.innerHTML = `
+        <div class="fin-tabs">
+          <button type="button" class="fin-tab-btn ${activeTab === 'ledger' ? 'active' : ''}" data-fin-mk-tab="ledger"><i class="ph ph-arrows-left-right"></i> Jurnal Transaksi (In/Out)</button>
+          <button type="button" class="fin-tab-btn ${activeTab === 'cashbook' ? 'active' : ''}" data-fin-mk-tab="cashbook"><i class="ph ph-book-bookmark"></i> Buku Kas Umum (BKU)</button>
+        </div>
+        <div id="fin-mk-tab-body"></div>
+      `;
+      const tabBody = container.querySelector('#fin-mk-tab-body');
+      const renderFinTab = async (tab) => {
+        activeTab = tab === 'cashbook' ? 'cashbook' : 'ledger';
+        container.querySelectorAll('[data-fin-mk-tab]').forEach((b) => b.classList.toggle('active', b.dataset.finMkTab === activeTab));
+        if (window.history && window.history.replaceState) {
+          window.history.replaceState(null, '', activeTab === 'cashbook' ? '#/finance/transactions?tab=cashbook' : '#/finance/transactions');
+        }
+        if (activeTab === 'cashbook') {
+          await this.renderCashbook(tabBody, this.defs['#/finance/cashbook'], 'Buku Kas Umum (BKU)', true);
+        } else {
+          await this.renderModuleView(tabBody, path, title, icon, true);
+        }
+      };
+      container.querySelectorAll('[data-fin-mk-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => renderFinTab(btn.dataset.finMkTab));
+      });
+      await renderFinTab(activeTab);
+      return;
+    }
     if (def.view === 'cashbook') {
       await this.renderCashbook(container, def, title);
       return;
@@ -347,7 +378,13 @@ const ModuleKit = {
       await this.renderBackup(container, def, title);
       return;
     }
-    Router.setTitle(title, def.subtitle || '');
+    await this.renderModuleView(container, path, title, icon, false);
+  },
+  async renderModuleView(container, path, title, icon, embedded = false) {
+    const def = this.defs[path];
+    if (!embedded) {
+      Router.setTitle(title, def.subtitle || '');
+    }
     container.innerHTML = this.renderLoading('Memuat data...');
     const writable = !def.readOnly && this.canWrite(def);
     const canAdd = writable && !def.noAdd;
@@ -1890,8 +1927,10 @@ const ModuleKit = {
     const last = new Date(y, m, 0).getDate();
     return { start: `${month}-01`, end: `${month}-${String(last).padStart(2, '0')}` };
   },
-  async renderCashbook(container, def, title) {
-    Router.setTitle(title, def.subtitle || '');
+  async renderCashbook(container, def, title, embedded = false) {
+    if (!embedded) {
+      Router.setTitle(title, def.subtitle || '');
+    }
     const state = { month: this.today().slice(0, 7), rows: [], opening: 0 };
     container.innerHTML = `
       <div class="mk-screen-view">
