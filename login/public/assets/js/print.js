@@ -835,7 +835,7 @@ async function generateInvoice(billId, container, authUser) {
     const formatRp = (val) => 'Rp ' + Number(val || 0).toLocaleString('id-ID');
     const bal = AppConfig.getBillBalance ? AppConfig.getBillBalance(bill) : { total: Number(bill.amount || 0), paid: Number(bill.paidAmount || 0), remaining: Math.max(0, Number(bill.amount || 0) - Number(bill.paidAmount || 0)), isPaid: bill.status === 'Lunas', isFree: bill.status === 'Bebas Beasiswa', statusLabel: bill.status || 'Belum Lunas' };
     const cls = student && student.classId && classesObj[student.classId] ? classesObj[student.classId] : null;
-    const clsLabel = cls ? cls.name : (student && (student.isPraSd || student.status === 'Calon Siswa') ? 'Calon Siswa / SPMB' : '-');
+    const clsLabel = cls ? cls.name : (student && (student.isPraSd || student.status === 'Calon Siswa') ? 'Calon Siswa / SPMB' : (student && (student.status === 'Lulus' || student.status === 'Alumni' || student.classId === 'ALUMNI') ? 'Alumni Lulus' : '-'));
     const stuName = (student && student.name) || bill.studentIdName || bill.studentId || '-';
     const stuNis = (student && (AppConfig.getStudentNis ? AppConfig.getStudentNis(student) : student.nis)) || bill.studentNis || '-';
     const invNo = `INV/${String(bill.categoryCode || '02').padStart(2, '0')}/${String(billId).replace(/[^a-zA-Z0-9]/g, '').slice(-6).toUpperCase()}`;

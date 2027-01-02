@@ -1107,6 +1107,7 @@
     }
     function getRoleNav(role, assignments = [], user = null) {
         const isPraSd = Boolean(user && (user.isPraSd || user.status === 'Calon Siswa')) || (typeof Auth !== 'undefined' && Auth.userData && (Auth.userData.isPraSd || Auth.userData.status === 'Calon Siswa'));
+        const isAlumni = !isPraSd && (Boolean(user && (user.status === 'Lulus' || user.status === 'Alumni')) || (typeof Auth !== 'undefined' && Auth.userData && (Auth.userData.status === 'Lulus' || Auth.userData.status === 'Alumni')));
         let baseNav = [];
         if (role === ROLES.ORTU && isPraSd) {
             baseNav = [
@@ -1114,6 +1115,12 @@
                 { hash: '#/parent/report-card', icon: 'ph-file-pdf', text: 'Rapor Digital' },
                 { hash: '#/student-affairs/leaves', icon: 'ph-calendar-x', text: 'Izin & Sakit' },
                 { hash: '#/finance/student-bills', icon: 'ph-receipt', text: 'Biaya & SPP' }
+            ];
+        } else if (role === ROLES.ORTU && isAlumni) {
+            baseNav = [
+                { hash: '#/dashboard', icon: 'ph-graduation-cap', text: 'Dasbor Alumni' },
+                { hash: '#/parent/report-card', icon: 'ph-file-pdf', text: 'Arsip E-Rapor' },
+                { hash: '#/finance/student-bills', icon: 'ph-receipt', text: 'Riwayat Tagihan' }
             ];
         } else {
             baseNav = [...(NAV_ITEMS[role] || [])];

@@ -535,7 +535,7 @@ window.ProfilePages = {
         { label: 'NISN', value: AppConfig.getStudentNisn(st) || '-' },
         { label: 'Rombel / Kelas Saat Ini', value: classLabel },
         { label: 'Jalur Pendaftaran', value: st.registrationTrack || (st.isPraSd ? 'Inden / Pra-SD' : 'Reguler') },
-        { label: 'Status Siswa', value: st.isActive === false ? 'Nonaktif' : (st.status || 'Aktif') }
+        { label: 'Status Siswa', value: st.status || (st.isActive === false ? 'Nonaktif' : 'Aktif') }
       ];
       const childTabsHtml = studentsList.length > 1
         ? `<div class="profile-child-tabs">${studentsList.map((item) => `<button type="button" class="profile-child-tab${item.id === st.id ? ' active' : ''}" data-student-tab="${esc(item.id)}">${esc(item.name || item.nis || item.id)}</button>`).join('')}</div>`

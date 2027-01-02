@@ -1446,9 +1446,10 @@ const DB = {
     const shouldWriteUser = Boolean(studentPayload.name) && (Boolean(existingStudent) || (isActive && options.skipUserNode !== true));
     if (shouldWriteUser) {
       const targetUserId = parentId || studentId;
+      const keepUserAccess = isActive || nextStatus === 'Lulus' || nextStatus === 'Alumni' || nextClassId === 'ALUMNI';
       updates[`users/${targetUserId}/name`] = studentPayload.name;
       updates[`users/${targetUserId}/role`] = 'ortu';
-      updates[`users/${targetUserId}/isActive`] = isActive;
+      updates[`users/${targetUserId}/isActive`] = keepUserAccess;
       updates[`users/${targetUserId}/nis`] = cleanNis;
       updates[`users/${targetUserId}/studentId`] = studentId;
       updates[`users/${targetUserId}/isPraSd`] = null;
@@ -1504,6 +1505,18 @@ const DB = {
     if (AppConfig.validateNumericRecord) AppConfig.validateNumericRecord(payload);
     const updates = this._buildStudentMultiPathUpdates(studentId, payload, existingStudent, classesMap);
     await db.ref().update(updates);
+    if (payload.status === 'Lulus' || payload.classId === 'ALUMNI') {
+      const settings = await this.getSettings().catch(() => ({}));
+      await this.saveAlumni(studentId, {
+        nis: cleanNis,
+        nisn: payload.nisn || existingStudent?.nisn || '',
+        name: payload.name || existingStudent?.name || '',
+        gender: payload.gender || existingStudent?.gender || 'L',
+        graduationYear: payload.graduationYear || existingStudent?.graduationYear || settings?.currentAcademicYear || AppConfig.DEFAULT_SETTINGS.currentAcademicYear,
+        status: 'Lulus',
+        phone: payload.parentPhone || payload.phone || existingStudent?.parentPhone || ''
+      }).catch(() => {});
+    }
     await this._syncLastNisToActual().catch(() => {});
     return studentId;
   },
@@ -1670,11 +1683,15 @@ const DB = {
         updates[`students/${id}/isActive`] = false;
         updates[`students/${id}/graduationYear`] = batchInfo.academicYear || currentYear;
         updates[`students/${id}/graduationBatch`] = batchInfo.batch || 0;
+        if (stu.ummiClassId) {
+          updates[`ummi_classes/${stu.ummiClassId}/students/${id}`] = null;
+        }
         const targetUserId = stu.parentId || id;
         const hasOtherActiveChild = Object.entries(studentsMap || {}).some(([sid, other]) => sid !== id && !studentIds.includes(sid) && other && (other.parentId === targetUserId || sid === targetUserId) && AppConfig.isActiveStudent(other));
         if (!hasOtherActiveChild) {
-          updates[`users/${targetUserId}/isActive`] = false;
+          updates[`users/${targetUserId}/isActive`] = true;
           updates[`users/${targetUserId}/status`] = 'Lulus';
+          updates[`users/${targetUserId}/graduationYear`] = batchInfo.academicYear || currentYear;
         }
         const prev = existingAlumni[id] || {};
         const alumniRecord = {
@@ -2096,7 +2113,7 @@ const DB = {
     Object.entries(students || {}).forEach(([sid, s]) => {
       if (!s) return;
       const cleanNis = AppConfig.getStudentNis(s);
-      const isActive = s.isActive !== false && s.status !== 'Nonaktif' && s.status !== 'Lulus' && s.classId !== 'ALUMNI';
+      const isActive = AppConfig.isActiveStudent(s);
       if (isActive && s.classId && classes[s.classId]) {
         if (!classes[s.classId].students || classes[s.classId].students[sid] !== true) {
           issues.missingClassLinks++;
@@ -2110,11 +2127,11 @@ const DB = {
         }
       }
       const pUid = s.parentId || sid;
-      if (s.name && (!users[pUid] || users[pUid].role !== 'ortu')) {
+      if (isActive && s.name && (!users[pUid] || users[pUid].role !== 'ortu')) {
         issues.missingOrtuUsers++;
         updates[`users/${pUid}/name`] = s.name;
         updates[`users/${pUid}/role`] = 'ortu';
-        updates[`users/${pUid}/isActive`] = s.isActive !== false;
+        updates[`users/${pUid}/isActive`] = true;
         updates[`users/${pUid}/nis`] = cleanNis;
         updates[`users/${pUid}/studentId`] = sid;
       }
@@ -2990,7 +3007,7 @@ const DB = {
     ]);
     return { allAcademic, allCocu, allEks, allAtt, allNotes, allParentResp, allAssess, rankMap };
   },
-  async getStudentLearningHistory(studentId) {
+  async getStudentLearningHistory(studentId, options = {}) {
     if (!studentId) return [];
     try {
       const settings = await this.getSettings();
@@ -3015,7 +3032,7 @@ const DB = {
         ]);
         const gradeList = Object.values(grades || {});
         const hasGrades = gradeList.length > 0;
-        const isCurrent = (year === currYear && sem === currSem);
+        const isCurrent = !options.skipCurrentEmpty && (year === currYear && sem === currSem);
         if (!hasGrades && !att && !note && !isCurrent) {
           return null;
         }

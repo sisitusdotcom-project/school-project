@@ -368,7 +368,10 @@
           "graduationBatch",
           "graduationYear",
           "nisn"
-        ]
+        ],
+        "$studentId": {
+          ".write": "auth != null && (root.child('students').child($studentId).child('parentId').val() === auth.uid || auth.uid === $studentId)"
+        }
       }
     },
     "personnel": {
@@ -578,7 +581,10 @@
       },
       "alumni": {
         ".read": "true",
-        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'it_admin' || root.child('users').child(auth.uid).child('role').val() === 'studentAffairs' || root.child('users').child(auth.uid).child('role').val() === 'curriculum' || root.child('users').child(auth.uid).child('unitFlags').child('TIM_IT').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('WAKA_KESISWAAN').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('STAF_KESISWAAN').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('WAKA_KURIKULUM').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('STAF_KURIKULUM').val() === true)"
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'it_admin' || root.child('users').child(auth.uid).child('role').val() === 'studentAffairs' || root.child('users').child(auth.uid).child('role').val() === 'curriculum' || root.child('users').child(auth.uid).child('unitFlags').child('TIM_IT').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('WAKA_KESISWAAN').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('STAF_KESISWAAN').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('WAKA_KURIKULUM').val() === true || root.child('users').child(auth.uid).child('unitFlags').child('STAF_KURIKULUM').val() === true)",
+        "$alumniId": {
+          ".write": "auth != null && root.child('students').child($alumniId).child('status').val() === 'Lulus' && (root.child('students').child($alumniId).child('parentId').val() === auth.uid || auth.uid === $alumniId)"
+        }
       }
     },
     "mart": {

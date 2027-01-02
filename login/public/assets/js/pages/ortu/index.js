@@ -323,8 +323,12 @@ const year = (settings && settings.currentAcademicYear) || AppConfig.DEFAULT_SET
 const sem = (settings && settings.currentSemester) || AppConfig.DEFAULT_SETTINGS.currentSemester;
 const scoresByStudent = {};
 const stuAchievementsMap = {};
+const alumniMap = {};
 await Promise.all(studentArr.map(async (s) => {
 stuAchievementsMap[s.id] = await DB.getStudentAchievements(s.id).catch(() => ({}));
+if (s.status === 'Alumni' || s.status === 'Lulus' || s.isAlumni || s.classId === 'ALUMNI') {
+alumniMap[s.id] = await DB._read(`student_affairs/alumni/${s.id}`, null).catch(() => null);
+}
 }));
 let switcherHtml = '';
 if (studentArr.length > 1) {
@@ -473,8 +477,25 @@ ${stuBills.length ? OrtuPages.renderStudentBillsSection(stuBills, { qrisConfig, 
 continue;
 }
 if (isAlumni) {
-const tracer = (Auth.userData && Auth.userData.alumniTracer) || {};
-const gradYear = student.graduationYear || student.tahunLulus || year;
+const alumniRec = alumniMap[student.id] || {};
+const legacyTracer = (Auth.userData && Auth.userData.alumniTracer) || {};
+const tracer = {
+phone: (alumniRec.phone && alumniRec.phone !== '-') ? alumniRec.phone : (legacyTracer.phone || student.parentPhone || student.phone || ''),
+email: alumniRec.email || legacyTracer.email || student.email || '',
+schoolType: alumniRec.schoolType || legacyTracer.schoolType || 'SMP Negeri / Swasta',
+destinationSchool: (alumniRec.destinationSchool && alumniRec.destinationSchool !== '-' && alumniRec.destinationSchool.toLowerCase() !== 'belum terdata') ? alumniRec.destinationSchool : (legacyTracer.destinationSchool || ''),
+entryTrack: alumniRec.entryTrack || 'Zonasi',
+currentActivity: alumniRec.currentActivity || legacyTracer.currentActivity || '',
+achievements: (alumniRec.achievements && alumniRec.achievements !== '-') ? alumniRec.achievements : ''
+};
+const gradYear = alumniRec.graduationYear || student.graduationYear || student.tahunLulus || year;
+const batchInfo = AppConfig.resolveAlumniBatchYear ? AppConfig.resolveAlumniBatchYear(gradYear, alumniRec.graduationBatch || student.graduationBatch || 0) : { batch: 0, academicYear: gradYear };
+const schoolOptsHtml = (AppConfig.ALUMNI_SCHOOL_TYPES || ['SMP Negeri / Swasta', 'MTs Negeri / Swasta', 'Pesantren / Islamic Boarding', 'SMA / SMK / MA', 'Perguruan Tinggi / Unggulan / Luar Negeri'])
+.map(t => `<option value="${AppConfig.escapeHtml(t)}" ${tracer.schoolType === t ? 'selected' : ''}>${AppConfig.escapeHtml(t)}</option>`)
+.join('');
+const trackOptsHtml = (AppConfig.ALUMNI_ENTRY_TRACKS || ['Zonasi', 'Prestasi Akademik / Non-Akademik', 'Afirmasi / KETM', 'Tes Masuk Mandiri'])
+.map(t => `<option value="${AppConfig.escapeHtml(t)}" ${tracer.entryTrack === t ? 'selected' : ''}>${AppConfig.escapeHtml(t)}</option>`)
+.join('');
 html += `
 <section class="student-report" data-student-card="${student.id}">
 <div class="prasd-hero" style="border-left:5px solid var(--primary,#3b82f6);">
@@ -486,49 +507,52 @@ html += `
 <span>·</span>
 <span><strong>NISN:</strong> ${AppConfig.escapeHtml(student.nisn || '-')}</span>
 <span>·</span>
-<span><strong>Status:</strong> Alumni Lulus</span>
+<span><strong>Status:</strong> Alumni Lulus${batchInfo.batch ? ` (Angkatan ${batchInfo.batch})` : ''}</span>
 <span>·</span>
-<span><strong>Tahun Lulus:</strong> ${AppConfig.escapeHtml(gradYear)}</span>
+<span><strong>Tahun Lulus:</strong> ${AppConfig.escapeHtml(batchInfo.academicYear || gradYear)}</span>
 </div>
 </div>
-<div>
-<a href="print.html?id=${student.id}&sem=2&year=${encodeURIComponent(gradYear)}" target="_blank" class="btn btn-outline"><i class="ph ph-printer"></i> Cetak E-Rapor Kelulusan</a>
+<div class="button-group">
+<a href="print.html?id=${student.id}&sem=2&year=${encodeURIComponent(batchInfo.academicYear || gradYear)}" target="_blank" class="btn btn-outline"><i class="ph ph-printer"></i> E-Rapor Kelulusan</a>
+<a href="#/parent/report-card" class="btn btn-primary"><i class="ph ph-clock-counter-clockwise"></i> Arsip Rapor Kelas 1–6</a>
 </div>
 </div>
 <div class="prasd-grid">
 <div class="prasd-card" style="grid-column: 1 / -1;">
 <div class="prasd-card-header">
 <h4 class="prasd-card-title"><i class="ph ph-address-book"></i> Pembaruan Kontak Alumni &amp; Tracer Study Mandiri</h4>
-<span class="badge badge-success"><i class="ph ph-shield-check"></i> Terhubung Berkelanjutan</span>
+<span class="badge badge-success"><i class="ph ph-shield-check"></i> Sinkron Kesiswaan (SSOT)</span>
 </div>
 <div class="prasd-card-body">
-<p class="text-muted small" style="margin-top:0;">Sebagai bagian dari keluarga besar alumni Musada, mohon perbarui data nomor kontak aktif dan kelanjutan studi ananda agar sekolah dapat selalu mengundang dalam kegiatan alumni, silaturahmi akbar, dan penyaluran program beasiswa lanjutan.</p>
-<form id="form-tracer-${student.id}" class="form-grid" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px;">
+<p class="text-muted small" style="margin-top:0;">Sebagai bagian dari keluarga besar alumni Musada, silakan perbarui kontak aktif dan data sekolah lanjutan ananda. Sekolah lanjutan dan prestasi umum otomatis tersinkron ke direktori alumni resmi sekolah tanpa menampilkan NISN, nomor HP, email, ataupun alamat pribadi.</p>
+<form id="form-tracer-${student.id}" class="form-grid" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px;">
 <div>
-<label class="form-label small font-bold">No. WhatsApp Aktif</label>
-<input type="text" class="input input-sm tracer-phone" value="${AppConfig.escapeHtml(tracer.phone || student.phone || '')}" placeholder="Contoh: 08123456789" required>
+<label class="form-label small font-bold">No. WhatsApp Aktif (Privat)</label>
+<input type="text" class="input input-sm tracer-phone" value="${AppConfig.escapeHtml(tracer.phone)}" placeholder="Contoh: 08123456789" required>
 </div>
 <div>
-<label class="form-label small font-bold">Email Aktif</label>
-<input type="email" class="input input-sm tracer-email" value="${AppConfig.escapeHtml(tracer.email || student.email || '')}" placeholder="Email aktif alumni / wali">
+<label class="form-label small font-bold">Email Aktif (Privat)</label>
+<input type="email" class="input input-sm tracer-email" value="${AppConfig.escapeHtml(tracer.email)}" placeholder="Email aktif alumni / wali">
 </div>
 <div>
 <label class="form-label small font-bold">Jenjang Sekolah Lanjutan</label>
-<select class="input input-sm tracer-type">
-<option value="Pesantren / Islamic Boarding" ${tracer.schoolType === 'Pesantren / Islamic Boarding' ? 'selected' : ''}>Pesantren / Islamic Boarding</option>
-<option value="SMP Negeri / Swasta" ${(tracer.schoolType || 'SMP Negeri / Swasta') === 'SMP Negeri / Swasta' ? 'selected' : ''}>SMP Negeri / Swasta</option>
-<option value="MTs Negeri / Swasta" ${tracer.schoolType === 'MTs Negeri / Swasta' ? 'selected' : ''}>MTs Negeri / Swasta</option>
-<option value="SMA / SMK / MA" ${tracer.schoolType === 'SMA / SMK / MA' ? 'selected' : ''}>SMA / SMK / MA</option>
-<option value="Perguruan Tinggi / Unggulan / Luar Negeri" ${tracer.schoolType === 'Perguruan Tinggi / Unggulan / Luar Negeri' ? 'selected' : ''}>Perguruan Tinggi / Unggulan</option>
-</select>
+<select class="input input-sm tracer-type">${schoolOptsHtml}</select>
 </div>
 <div>
 <label class="form-label small font-bold">Nama Sekolah / Pesantren Lanjutan</label>
-<input type="text" class="input input-sm tracer-school" value="${AppConfig.escapeHtml(tracer.destinationSchool || '')}" placeholder="Contoh: SMP Muhammadiyah 2 Taman">
+<input type="text" class="input input-sm tracer-school" value="${AppConfig.escapeHtml(tracer.destinationSchool)}" placeholder="Contoh: SMP Muhammadiyah 2 Taman">
+</div>
+<div>
+<label class="form-label small font-bold">Jalur Masuk</label>
+<select class="input input-sm tracer-track">${trackOptsHtml}</select>
+</div>
+<div>
+<label class="form-label small font-bold">Aktivitas / Studi / Karier Terkini</label>
+<input type="text" class="input input-sm tracer-activity" value="${AppConfig.escapeHtml(tracer.currentActivity)}" placeholder="Contoh: Pengurus IPM / Santri Tahfidz">
 </div>
 <div style="grid-column: 1 / -1;">
-<label class="form-label small font-bold">Aktivitas &amp; Prestasi Terkini di Sekolah Lanjutan</label>
-<input type="text" class="input input-sm tracer-activity" value="${AppConfig.escapeHtml(tracer.currentActivity || '')}" placeholder="Contoh: Pengurus IPM / Santri Tahfidz 5 Juz">
+<label class="form-label small font-bold">Prestasi di Sekolah Lanjutan</label>
+<input type="text" class="input input-sm tracer-achievements" value="${AppConfig.escapeHtml(tracer.achievements)}" placeholder="Contoh: Juara 1 Olimpiade Matematika Kabupaten">
 </div>
 <div style="grid-column: 1 / -1; display:flex; justify-content:flex-end;">
 <button type="button" class="btn btn-primary btn-save-tracer" data-student="${student.id}"><i class="ph ph-floppy-disk"></i> Simpan Pembaruan Data Alumni</button>
@@ -536,6 +560,18 @@ html += `
 </form>
 </div>
 </div>
+${stuAchievements.length ? `
+<div class="prasd-card" style="grid-column: 1 / -1;">
+<div class="prasd-card-header">
+<h4 class="prasd-card-title"><i class="ph ph-trophy"></i> Arsip Prestasi &amp; Penghargaan di SD</h4>
+<span class="badge badge-primary">${stuAchievements.length} Catatan</span>
+</div>
+<div class="prasd-card-body">
+<div class="history-list">
+${stuAchievements.map(a => `<div class="history-card-item"><strong>${AppConfig.escapeHtml(a.title || '-')}</strong><div class="text-muted small">${AppConfig.escapeHtml(a.rank || '')}${a.level ? ` · Tingkat ${AppConfig.escapeHtml(a.level)}` : ''}${a.year ? ` (${AppConfig.escapeHtml(a.year)})` : ''}</div></div>`).join('')}
+</div>
+</div>
+</div>` : ''}
 </div>
 </section>
 `;
@@ -916,20 +952,25 @@ const phone = form.querySelector('.tracer-phone').value.trim();
 const email = form.querySelector('.tracer-email').value.trim();
 const schoolType = form.querySelector('.tracer-type').value;
 const destinationSchool = form.querySelector('.tracer-school').value.trim();
+const entryTrack = form.querySelector('.tracer-track')?.value || 'Zonasi';
 const currentActivity = form.querySelector('.tracer-activity').value.trim();
+const achievements = form.querySelector('.tracer-achievements')?.value.trim() || '';
 targetBtn.disabled = true;
 targetBtn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Menyimpan...';
 try {
-const tracerData = {
+await DB.saveAlumni(studentId, {
 phone,
 email,
 schoolType,
 destinationSchool,
+entryTrack,
 currentActivity,
-updatedAt: Date.now()
-};
-await db.ref(`users/${Auth.currentUser.uid}/alumniTracer`).set(tracerData);
-if (Auth.userData) Auth.userData.alumniTracer = tracerData;
+achievements
+});
+if (Auth.userData && Auth.userData.alumniTracer) {
+await db.ref(`users/${Auth.currentUser.uid}/alumniTracer`).remove().catch(() => {});
+delete Auth.userData.alumniTracer;
+}
 targetBtn.innerHTML = '<i class="ph ph-check"></i> Data Alumni Tersimpan';
 setTimeout(() => {
 targetBtn.disabled = false;
@@ -1064,6 +1105,53 @@ cardsHtml += `
 `;
 continue;
 }
+if (isAlumni) {
+const gradYear = student.graduationYear || student.tahunLulus || year;
+const history = await DB.getStudentLearningHistory(student.id, { skipCurrentEmpty: true });
+cardsHtml += `
+<div class="card section-block ortu-rapor-card">
+<div class="ortu-rapor-header">
+<div>
+<h3 class="ortu-rapor-title">${AppConfig.escapeHtml(student.name)}</h3>
+<p class="ortu-rapor-meta text-muted">Alumni Lulus · NIS: ${AppConfig.escapeHtml(student.nis || '-')} · NISN: ${AppConfig.escapeHtml(student.nisn || '-')} · Tahun Lulus ${AppConfig.escapeHtml(gradYear)}</p>
+</div>
+<div class="ortu-rapor-badges">
+<span class="badge badge-success ortu-rapor-badge"><i class="ph ph-graduation-cap"></i> Arsip Alumni Lulus</span>
+</div>
+</div>
+<div class="ortu-rapor-footer">
+<p class="ortu-rapor-note text-muted">Akun alumni tetap aktif untuk mengakses arsip E-Rapor kelulusan serta seluruh riwayat hasil belajar selama di SD Muhammadiyah 1 Sedati.</p>
+<div class="ortu-rapor-actions">
+<a href="print.html?id=${student.id}&sem=2&year=${encodeURIComponent(gradYear)}" target="_blank" class="btn btn-primary ortu-rapor-btn"><i class="ph ph-printer"></i> Cetak E-Rapor Kelulusan</a>
+</div>
+</div>
+</div>
+${history.length ? `
+<div class="card section-block ortu-history-block">
+<h4 class="card-title"><i class="ph ph-clock-counter-clockwise"></i> Arsip Laporan Pembelajaran &amp; Rapor (${AppConfig.escapeHtml(student.name)})</h4>
+<p class="text-muted small">Seluruh riwayat capaian belajar dan E-Rapor dari jenjang SD terdahulu:</p>
+<div class="history-list">
+${history.map(h => `
+<div class="history-card-item">
+<div class="history-card-header">
+<div>
+<strong>T.A ${AppConfig.escapeHtml(h.year)} — Semester ${h.sem}</strong>
+<div class="history-card-meta">
+Rata-rata Nilai: <strong>${h.avgScore}</strong> (${h.gradeCount} Mapel) · Sakit: ${h.attendance.sakit || 0}, Izin: ${h.attendance.izin || 0}, Alpa: ${h.attendance.alpa || 0}
+</div>
+</div>
+<a href="print.html?id=${student.id}&sem=${h.sem}&year=${encodeURIComponent(h.year)}" target="_blank" class="btn btn-outline btn-sm">
+<i class="ph ph-printer"></i> Cetak Rapor Sem ${h.sem}
+</a>
+</div>
+${h.note && h.note !== '-' ? `<p class="small text-muted mb-0"><strong>Catatan Wali Kelas:</strong> ${AppConfig.escapeHtml(h.note)}</p>` : ''}
+</div>
+`).join('')}
+</div>
+</div>` : '<div class="card section-block"><div class="card-body text-muted">Belum ada arsip semester digital terdahulu yang tercatat pada sistem.</div></div>'}
+`;
+continue;
+}
 const cls = classes[student.classId] || {};
 const [finalization, rankResult, history] = await Promise.all([
 DB.getRaporFinalization(year, sem, student.classId),
@@ -1175,7 +1263,9 @@ const cls = classes[student.classId] || {};
 const stuBills = billsByStudent[student.id] || [];
 const metaText = student.isPraSd || student.status === 'Calon Siswa'
 ? `Calon Siswa (Pra SD) · NIS: ${AppConfig.escapeHtml(student.nis || '-')}`
-: `${AppConfig.escapeHtml(cls.name || '-')} · NIS: ${AppConfig.escapeHtml(student.nis || '-')}`;
+: (student.status === 'Lulus' || student.status === 'Alumni' || student.classId === 'ALUMNI'
+? `Alumni Lulus · NIS: ${AppConfig.escapeHtml(student.nis || '-')}`
+: `${AppConfig.escapeHtml(cls.name || '-')} · NIS: ${AppConfig.escapeHtml(student.nis || '-')}`);
 return `<section class="card section-block">
 <div class="card-header">
 <div>
