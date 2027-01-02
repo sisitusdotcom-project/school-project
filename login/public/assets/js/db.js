@@ -1408,13 +1408,14 @@ const DB = {
       await secApp.delete().catch(() => {});
     }
   },
-  _buildStudentMultiPathUpdates(studentId, data = {}, existingStudent = null, classesMap = null) {
+  _buildStudentMultiPathUpdates(studentId, data = {}, existingStudent = null, classesMap = null, options = {}) {
     const updates = {};
     const cleanNis = AppConfig.normalizeNis(data.nis || existingStudent?.nis || String(studentId).replace(/^SISWA_/, ''));
     const nextClassId = data.classId !== undefined ? data.classId : (existingStudent?.classId || '');
     const nextUmmiClassId = data.ummiClassId !== undefined ? data.ummiClassId : (existingStudent?.ummiClassId || '');
     const nextStatus = data.status || existingStudent?.status || (nextClassId === 'ALUMNI' ? 'Lulus' : 'Aktif');
-    const isActive = data.isActive !== undefined ? data.isActive !== false : (nextStatus !== 'Nonaktif' && nextStatus !== 'Keluar');
+    const isInactiveStatus = ['Nonaktif', 'Keluar', 'Lulus', 'Alumni', 'Mutasi'].includes(nextStatus) || nextClassId === 'ALUMNI';
+    const isActive = data.isActive !== undefined ? data.isActive !== false : !isInactiveStatus;
     const parentId = data.parentId || existingStudent?.parentId || studentId;
     const studentPayload = {
       ...(existingStudent || {}),
@@ -1426,7 +1427,7 @@ const DB = {
       isActive,
       updatedAt: new Date().toISOString()
     };
-    if (nextUmmiClassId) studentPayload.ummiClassId = nextUmmiClassId;
+    if (nextUmmiClassId && isActive) studentPayload.ummiClassId = nextUmmiClassId;
     updates[`students/${studentId}`] = studentPayload;
     if (existingStudent?.classId && existingStudent.classId !== nextClassId && existingStudent.classId !== 'ALUMNI') {
       updates[`classes/${existingStudent.classId}/students/${studentId}`] = null;
@@ -1436,13 +1437,14 @@ const DB = {
     } else if (nextClassId && nextClassId !== 'ALUMNI' && !isActive) {
       updates[`classes/${nextClassId}/students/${studentId}`] = null;
     }
-    if (existingStudent?.ummiClassId && existingStudent.ummiClassId !== nextUmmiClassId) {
+    if (existingStudent?.ummiClassId && (existingStudent.ummiClassId !== nextUmmiClassId || !isActive)) {
       updates[`ummi_classes/${existingStudent.ummiClassId}/students/${studentId}`] = null;
     }
     if (nextUmmiClassId && isActive && nextClassId !== 'ALUMNI') {
       updates[`ummi_classes/${nextUmmiClassId}/students/${studentId}`] = true;
     }
-    if (studentPayload.name) {
+    const shouldWriteUser = Boolean(studentPayload.name) && (Boolean(existingStudent) || (isActive && options.skipUserNode !== true));
+    if (shouldWriteUser) {
       const targetUserId = parentId || studentId;
       updates[`users/${targetUserId}/name`] = studentPayload.name;
       updates[`users/${targetUserId}/role`] = 'ortu';
@@ -1516,6 +1518,28 @@ const DB = {
       if (!isNaN(n) && n > max) max = n;
     }
     return max;
+  },
+  resolveLastNisInfo({ students = {}, spmb = {}, lastNis = 0 } = {}) {
+    const actualMax = this._computeActualMaxNis(students, spmb);
+    const maxNum = Math.max(actualMax, parseInt(lastNis, 10) || 0, 996);
+    return {
+      lastNisNum: maxNum,
+      lastNis: String(maxNum).padStart(4, '0'),
+      nextNis: String(maxNum + 1).padStart(4, '0')
+    };
+  },
+  async getLastNisInfo() {
+    if (!isDBReady()) return { lastNisNum: 996, lastNis: '0996', nextNis: '0997' };
+    const [studentsSnap, spmbSnap, lastNisSnap] = await Promise.all([
+      db.ref('students').once('value'),
+      db.ref('spmb_registrations').once('value'),
+      db.ref('settings/lastNis').once('value')
+    ]);
+    return this.resolveLastNisInfo({
+      students: studentsSnap.val() || {},
+      spmb: spmbSnap.val() || {},
+      lastNis: lastNisSnap.val() || 0
+    });
   },
   async _syncLastNisToActual() {
     if (!isDBReady()) return 0;
@@ -1640,22 +1664,44 @@ const DB = {
       const cleanNis = AppConfig.getStudentNis(stu);
       updates[`classes/${fromClassId}/students/${id}`] = null;
       if (toClassId === 'LULUS_ALUMNI') {
+        const batchInfo = AppConfig.resolveAlumniBatchYear ? AppConfig.resolveAlumniBatchYear(currentYear) : { batch: 0, academicYear: currentYear };
         updates[`students/${id}/classId`] = 'ALUMNI';
         updates[`students/${id}/status`] = 'Lulus';
-        updates[`students/${id}/graduationYear`] = currentYear;
+        updates[`students/${id}/isActive`] = false;
+        updates[`students/${id}/graduationYear`] = batchInfo.academicYear || currentYear;
+        updates[`students/${id}/graduationBatch`] = batchInfo.batch || 0;
+        const targetUserId = stu.parentId || id;
+        const hasOtherActiveChild = Object.entries(studentsMap || {}).some(([sid, other]) => sid !== id && !studentIds.includes(sid) && other && (other.parentId === targetUserId || sid === targetUserId) && AppConfig.isActiveStudent(other));
+        if (!hasOtherActiveChild) {
+          updates[`users/${targetUserId}/isActive`] = false;
+          updates[`users/${targetUserId}/status`] = 'Lulus';
+        }
         const prev = existingAlumni[id] || {};
-        updates[`student_affairs/alumni/${id}`] = {
+        const alumniRecord = {
           ...prev,
           id,
           studentId: id,
-          name: stu.name || prev.name || '',
-          gender: stu.gender || prev.gender || 'Laki-laki',
+          nis: cleanNis || prev.nis || '',
           nisn: stu.nisn || prev.nisn || '',
-          graduationYear: currentYear,
-          destinationSchool: prev.destinationSchool || 'Belum terdata',
-          schoolType: prev.schoolType || 'SMP',
+          name: stu.name || prev.name || '',
+          gender: (stu.gender === 'P' || String(stu.gender || '').startsWith('Perempuan')) ? 'Perempuan' : 'Laki-laki',
+          graduationYear: batchInfo.academicYear || currentYear,
+          graduationBatch: batchInfo.batch || prev.graduationBatch || 0,
+          status: 'Lulus',
+          isGraduated: true,
+          destinationSchool: (prev.destinationSchool && prev.destinationSchool !== '-') ? prev.destinationSchool : 'Belum terdata',
+          schoolType: prev.schoolType || 'SMP Negeri / Swasta',
+          entryTrack: prev.entryTrack || 'Zonasi',
+          phone: (prev.phone && prev.phone !== '-') ? prev.phone : (stu.parentPhone || ''),
+          email: prev.email || '',
+          currentActivity: prev.currentActivity || '',
+          achievements: prev.achievements || '',
+          note: (prev.note && prev.note !== 'Kelas 6 (Tingkat Akhir)') ? prev.note : '',
           updatedAt: timestamp
         };
+        delete alumniRecord.lastClassName;
+        updates[`student_affairs/alumni/${id}`] = alumniRecord;
+        updates[`public/alumni/${id}`] = AppConfig.buildPublicAlumniPayload(id, alumniRecord);
       } else {
         updates[`students/${id}/classId`] = toClassId;
         updates[`students/${id}/status`] = 'Aktif';
@@ -2699,6 +2745,83 @@ const DB = {
     if (!isDBReady() || !id) return false;
     await db.ref(`personnel/announcements/${id}`).remove();
     return true;
+  },
+  async getAlumni() {
+    return this._readCollection('student_affairs/alumni', {});
+  },
+  async saveAlumni(id, data = {}) {
+    if (!isDBReady()) return null;
+    const timestamp = new Date().toISOString();
+    const cleanNis = AppConfig.normalizeNis(data.nis || '');
+    let recordId = String(id || '').trim();
+    if (!recordId) {
+      recordId = cleanNis ? AppConfig.getStudentUid(cleanNis) : db.ref('student_affairs/alumni').push().key;
+    }
+    const [existingAlumniSnap, existingStuSnap] = await Promise.all([
+      db.ref(`student_affairs/alumni/${recordId}`).once('value'),
+      db.ref(`students/${recordId}`).once('value')
+    ]);
+    const existingAlumni = existingAlumniSnap.val() || {};
+    const existingStu = existingStuSnap.val() || null;
+    const batchInfo = AppConfig.resolveAlumniBatchYear(data.graduationYear || existingAlumni.graduationYear || '', data.graduationBatch || existingAlumni.graduationBatch || 0);
+    const statusVal = String(data.status || existingAlumni.status || 'Lulus').trim();
+    const isGraduated = statusVal === 'Lulus';
+    const genderRaw = String(data.gender || existingAlumni.gender || 'Laki-laki').trim();
+    const genderFull = (genderRaw === 'P' || genderRaw.toLowerCase().startsWith('perempuan')) ? 'Perempuan' : 'Laki-laki';
+    const formattedName = (data.name && AppConfig.formatPersonTitleCase) ? AppConfig.formatPersonTitleCase(data.name) : (data.name || existingAlumni.name || '');
+    const record = {
+      ...existingAlumni,
+      ...data,
+      id: recordId,
+      studentId: existingAlumni.studentId || recordId,
+      nis: cleanNis || existingAlumni.nis || '',
+      nisn: String(data.nisn !== undefined ? data.nisn : (existingAlumni.nisn || '')).trim(),
+      name: formattedName,
+      gender: genderFull,
+      graduationBatch: batchInfo.batch || 0,
+      graduationYear: batchInfo.academicYear || String(data.graduationYear || existingAlumni.graduationYear || '').trim(),
+      status: statusVal,
+      isGraduated,
+      destinationSchool: String(data.destinationSchool !== undefined ? data.destinationSchool : (existingAlumni.destinationSchool || '')).trim(),
+      schoolType: String(data.schoolType !== undefined ? data.schoolType : (existingAlumni.schoolType || '')).trim(),
+      entryTrack: String(data.entryTrack !== undefined ? data.entryTrack : (existingAlumni.entryTrack || '')).trim(),
+      phone: String(data.phone !== undefined ? data.phone : (existingAlumni.phone || '')).trim(),
+      email: String(data.email !== undefined ? data.email : (existingAlumni.email || '')).trim(),
+      currentActivity: String(data.currentActivity !== undefined ? data.currentActivity : (existingAlumni.currentActivity || '')).trim(),
+      achievements: String(data.achievements !== undefined ? data.achievements : (existingAlumni.achievements || '')).trim(),
+      note: String(data.note !== undefined ? data.note : (existingAlumni.note || '')).trim(),
+      updatedAt: timestamp
+    };
+    delete record.lastClassName;
+    const updates = {};
+    updates[`student_affairs/alumni/${recordId}`] = record;
+    updates[`public/alumni/${recordId}`] = isGraduated ? AppConfig.buildPublicAlumniPayload(recordId, record) : null;
+    if (isGraduated || statusVal === 'Mutasi') {
+      const canSyncStudentNode = !existingStu || !AppConfig.isActiveStudent(existingStu) || existingStu.nisn === record.nisn;
+      if (canSyncStudentNode) {
+        updates[`students/${recordId}/id`] = recordId;
+        updates[`students/${recordId}/nis`] = record.nis;
+        if (record.nisn) updates[`students/${recordId}/nisn`] = record.nisn;
+        updates[`students/${recordId}/name`] = record.name;
+        updates[`students/${recordId}/gender`] = genderFull === 'Perempuan' ? 'P' : 'L';
+        updates[`students/${recordId}/classId`] = existingStu?.classId && AppConfig.isActiveStudent(existingStu) && !isGraduated ? existingStu.classId : 'ALUMNI';
+        updates[`students/${recordId}/status`] = statusVal;
+        updates[`students/${recordId}/isActive`] = false;
+        updates[`students/${recordId}/graduationYear`] = record.graduationYear;
+        updates[`students/${recordId}/graduationBatch`] = record.graduationBatch;
+        updates[`students/${recordId}/lastClassName`] = null;
+        updates[`students/${recordId}/updatedAt`] = timestamp;
+      }
+    }
+    await db.ref().update(updates);
+    return recordId;
+  },
+  async deleteAlumni(id) {
+    if (!isDBReady() || !id) return;
+    const updates = {};
+    updates[`student_affairs/alumni/${id}`] = null;
+    updates[`public/alumni/${id}`] = null;
+    await db.ref().update(updates);
   },
   async getStudentAchievements(studentId = null) {
     if (typeof Auth !== 'undefined' && Auth.currentUser && (Auth.currentRole === 'ortu' || Auth.userData?.role === 'ortu')) {

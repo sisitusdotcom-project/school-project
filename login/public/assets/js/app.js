@@ -50,7 +50,7 @@ const App = {
     if (role === AppConfig.ROLES.ADMIN) return true;
     if (path === '#/attendance' && role !== AppConfig.ROLES.ORTU && role !== AppConfig.ROLES.KOMITE) return true;
     if ((path === '#/personnel/leaves' || path === '#/guru/leaves' || path === '#/gtk/leaves' || path === '#/attendance/leaves' || path === '#/personnel/leaves-approval') && role !== AppConfig.ROLES.ORTU && role !== AppConfig.ROLES.KOMITE) return true;
-    if (path.startsWith('#/admin/students/')) path = '#/admin/classes';
+    if (path.startsWith('#/admin/students/')) path = '#/admin/students';
     if (path.startsWith('#/guru/assess/')) path = '#/guru/classes';
     if (path.startsWith('#/guru/student-attendance/')) path = '#/guru/student-attendance';
     if (path.startsWith('#/guru/classes/')) path = '#/guru/classes';
@@ -142,10 +142,10 @@ const App = {
       if (path === '#/curriculum/settings') {
         return role === AppConfig.ROLES.CURRICULUM || assignments.includes('WAKA_KURIKULUM') || assignments.includes('TIM_IT');
       }
-      if (path === '#/curriculum' || path.startsWith('#/curriculum/') || path === '#/guru/ummi/rapor' || path === '#/leger') return true;
+      if (path === '#/curriculum' || path.startsWith('#/curriculum/') || path === '#/admin/students' || path === '#/guru/ummi/rapor' || path === '#/leger') return true;
     }
     if (role === AppConfig.ROLES.STUDENT_AFFAIRS || assignments.includes('WAKA_KESISWAAN') || assignments.includes('STAF_KESISWAAN')) {
-      if (path === '#/guru/student-attendance' || path === '#/admin/extracurriculars') return true;
+      if (path === '#/guru/student-attendance' || path === '#/admin/extracurriculars' || path === '#/admin/students') return true;
       if (path === '#/student-affairs' || path.startsWith('#/student-affairs/')) return true;
     }
     if (role === AppConfig.ROLES.PERSONNEL || assignments.includes('WAKA_HUMAS_PERSONALIA') || assignments.includes('STAF_HUMAS_PERSONALIA')) {
@@ -394,7 +394,7 @@ const App = {
     if (typeof ModuleKit !== 'undefined' && ModuleKit.defs) {
       Object.keys(ModuleKit.defs).forEach(r => allRoutes.add(r));
     }
-    ['#/profile', '#/leger', '#/admin/students/:id', '#/guru/assess/:id', '#/guru/student-attendance/:id', '#/panduan', '#/help/report-issue', '#/kepsek/class/:id'].forEach(r => allRoutes.add(r));
+    ['#/profile', '#/leger', '#/admin/students', '#/admin/students/:id', '#/guru/assess/:id', '#/guru/student-attendance/:id', '#/panduan', '#/help/report-issue', '#/kepsek/class/:id'].forEach(r => allRoutes.add(r));
     allRoutes.forEach(path => {
       if (path === '#/dashboard') return;
       Router.add(path, async (container, routeParams) => {
@@ -418,6 +418,7 @@ const App = {
           '#/admin/assignments': (c) => window.AdminAssignmentsModule?.render ? window.AdminAssignmentsModule.render(c) : null,
           '#/admin/users': typeof AdminPages !== 'undefined' ? AdminPages.renderUsers : null,
           '#/admin/classes': typeof AdminPages !== 'undefined' ? AdminPages.renderClasses : null,
+          '#/admin/students': typeof AdminPages !== 'undefined' ? (c) => AdminPages.renderStudents(c, 'all') : null,
           '#/admin/students/:id': typeof AdminPages !== 'undefined' ? AdminPages.renderStudents : null,
           '#/admin/subjects': typeof AdminPages !== 'undefined' ? AdminPages.renderSubjects : null,
           '#/admin/characters': typeof AdminPages !== 'undefined' ? AdminPages.renderCharacters : null,
@@ -477,6 +478,7 @@ const App = {
           '#/leger': (c, p) => window.LegerModule?.render ? window.LegerModule.render(c, p || {}) : null,
           '#/student-affairs': typeof StudentAffairsPages !== 'undefined' ? StudentAffairsPages.renderDashboard : null,
           '#/student-affairs/attendance': typeof StudentAffairsPages !== 'undefined' ? StudentAffairsPages.renderAttendanceMonitoring : null,
+          '#/student-affairs/alumni': typeof StudentAffairsPages !== 'undefined' ? StudentAffairsPages.renderAlumni : null,
           '#/personnel': typeof PersonnelPages !== 'undefined' ? PersonnelPages.renderDashboard : null,
           '#/personnel/settings': typeof PersonnelPages !== 'undefined' ? PersonnelPages.renderSettings : null,
           '#/facilities': typeof FacilitiesPages !== 'undefined' ? FacilitiesPages.renderDashboard : null,

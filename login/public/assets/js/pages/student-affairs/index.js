@@ -13,9 +13,8 @@ DB.getTeacherAttendance(today, user.id || user.uid).catch(() => null),
 DB.getPPDBRegistrations().catch(() => ({})),
 DB.getStudentAchievements().catch(() => ({}))
 ]);
-const studentList = DB.toArray(studentsData);
-const classList = DB.toArray(classesData);
 const userList = DB.toArray(usersData);
+const studentList = DB.toArray(studentsData).filter((s) => AppConfig.isActiveStudent(s));
 const spmbList = DB.toArray(ppdbData);
 const achieveList = DB.toArray(achieveData).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
 const activeStudents = studentList.length;
@@ -78,6 +77,7 @@ const indenCount = indenList.length;
 const acceptedCount = spmbList.filter((r) => r.status === 'Diterima').length;
 const regulerPercent = totalSpmb > 0 ? Math.round((regulerCount / totalSpmb) * 100) : 0;
 const indenPercent = totalSpmb > 0 ? (100 - regulerPercent) : 0;
+const nisInfo = DB.resolveLastNisInfo ? DB.resolveLastNisInfo({ students: studentsData || {}, spmb: ppdbData || {}, lastNis: settings?.lastNis || 0 }) : { lastNis: '-', nextNis: '-' };
 const heroHtml = AppConfig.getUnitHeroHtml({
 user,
 attendanceRecord: teacherAtt,
@@ -89,7 +89,7 @@ ${heroHtml}
 <section class="card-grid section-spacer">
 <div class="card stat-card">
 <div class="stat-icon stat-icon--primary"><i class="ph ph-student"></i></div>
-<div><p class="stat-value">${activeStudents}</p><p class="stat-label text-muted">Murid Aktif (${maleTotal}L / ${femaleTotal}P)</p></div>
+<div><p class="stat-value">${activeStudents}</p><p class="stat-label text-muted">Murid Aktif (${maleTotal}L / ${femaleTotal}P · NIS Terakhir: ${AppConfig.escapeHtml(nisInfo.lastNis)})</p></div>
 </div>
 <div class="card stat-card">
 <div class="stat-icon stat-icon--success"><i class="ph ph-chalkboard"></i></div>
@@ -470,7 +470,7 @@ doc.save(`Laporan_Rombel_Detail_Musada_${todayStr.replace(/\s+/g, '_')}.pdf`);
     ]);
     const classList = DB.toArray(classesData);
     const userList = DB.toArray(usersData);
-    const studentList = DB.toArray(studentsData);
+    const studentList = DB.toArray(studentsData).filter((s) => AppConfig.isActiveStudent(s));
     const now = new Date();
     const pad = (n) => String(n).padStart(2, '0');
     const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
@@ -1063,5 +1063,336 @@ ${filteredMonthlyRombel.length === 0 ? '<tr><td colspan="12" class="text-center 
       });
     };
     await renderView();
+  },
+  async renderAlumni(container) {
+    Router.setTitle('Tracer Alumni & Lulusan', 'Pendataan alumni Angkatan ke-1 s/d terbaru serta pelacakan studi lanjut (sinkron otomatis ke halaman publik non-PII).');
+    const canManage = [AppConfig.ROLES.ADMIN, AppConfig.ROLES.IT_ADMIN, AppConfig.ROLES.STUDENT_AFFAIRS].includes(Auth.currentRole)
+      || AppConfig.hasAnyUnit(Auth.userData || {}, ['WAKA_KESISWAAN', 'STAF_KESISWAAN', 'TIM_IT']);
+    container.innerHTML = '<div class="card section-block"><div class="card-body"><div class="loading-state"><div class="loader loading-state__loader"></div><span>Memuat data alumni...</span></div></div></div>';
+    const rawAlumni = await DB.getAlumni().catch(() => ({}));
+    const normalizeStatus = (a) => {
+      if (a.status) return a.status;
+      if (String(a.note || '').includes('Tingkat Akhir')) return 'Kandidat Lulus';
+      return 'Lulus';
+    };
+    const normalizeRow = (a) => {
+      const status = normalizeStatus(a);
+      const batchInfo = AppConfig.resolveAlumniBatchYear(a.graduationYear || '', a.graduationBatch || 0);
+      const dest = String(a.destinationSchool || '').trim();
+      const hasDest = Boolean(dest && dest !== '-' && dest.toLowerCase() !== 'belum terdata');
+      return {
+        ...a,
+        status,
+        graduationBatch: batchInfo.batch || Number(a.graduationBatch || 0) || 0,
+        graduationYear: batchInfo.academicYear || String(a.graduationYear || '').trim(),
+        hasDest,
+        destinationSchool: hasDest ? dest : 'Belum terdata',
+        schoolType: hasDest ? (a.schoolType || '') : '',
+        entryTrack: a.entryTrack || ''
+      };
+    };
+    const items = DB.toArray(rawAlumni).map(normalizeRow).sort((a, b) => {
+      if ((b.graduationBatch || 0) !== (a.graduationBatch || 0)) return (b.graduationBatch || 0) - (a.graduationBatch || 0);
+      return String(a.name || '').localeCompare(String(b.name || ''), 'id');
+    });
+    const graduatedItems = items.filter((a) => a.status === 'Lulus');
+    const candidateCount = items.filter((a) => a.status === 'Kandidat Lulus').length;
+    const trackedCount = graduatedItems.filter((a) => a.hasDest).length;
+    const smpMtsCount = graduatedItems.filter((a) => a.hasDest && (/smp|mts/i.test(a.schoolType))).length;
+    const pesantrenCount = graduatedItems.filter((a) => a.hasDest && /pesantren|sma|perguruan/i.test(a.schoolType)).length;
+    const batchMap = new Map();
+    items.forEach((a) => {
+      if (a.graduationBatch > 0) batchMap.set(a.graduationBatch, a.graduationYear || AppConfig.resolveAlumniBatchYear('', a.graduationBatch).academicYear);
+    });
+    const batchOptions = Array.from(batchMap.entries())
+      .sort((a, b) => b[0] - a[0])
+      .map(([b, yr]) => `<option value="${b}">Angkatan ${b}${yr ? ` (${AppConfig.escapeHtml(yr)})` : ''}</option>`)
+      .join('');
+    const schoolTypeOpts = (AppConfig.ALUMNI_SCHOOL_TYPES || []).map((t) => `<option value="${AppConfig.escapeHtml(t)}">${AppConfig.escapeHtml(t)}</option>`).join('');
+    const trackOpts = (AppConfig.ALUMNI_ENTRY_TRACKS || []).map((t) => `<option value="${AppConfig.escapeHtml(t)}">${AppConfig.escapeHtml(t)}</option>`).join('');
+    const getFiltered = () => {
+      const q = (document.getElementById('search-alumni')?.value || '').trim().toLowerCase();
+      const statusF = document.getElementById('filter-alm-status')?.value || 'Lulus';
+      const batchF = document.getElementById('filter-alm-batch')?.value || '';
+      const genderF = document.getElementById('filter-alm-gender')?.value || '';
+      const typeF = document.getElementById('filter-alm-type')?.value || '';
+      return items.filter((a) => {
+        if (statusF !== 'ALL' && a.status !== statusF) return false;
+        if (batchF && String(a.graduationBatch) !== batchF) return false;
+        if (genderF && a.gender !== genderF) return false;
+        if (typeF === '__UNTRACKED__' && a.hasDest) return false;
+        if (typeF && typeF !== '__UNTRACKED__' && a.schoolType !== typeF) return false;
+        if (!q) return true;
+        return (a.name || '').toLowerCase().includes(q)
+          || (a.nis || '').toLowerCase().includes(q)
+          || (a.nisn || '').toLowerCase().includes(q)
+          || (a.destinationSchool || '').toLowerCase().includes(q);
+      });
+    };
+    const statusBadgeClass = (s) => {
+      if (s === 'Lulus') return 'badge-success';
+      if (s === 'Kandidat Lulus') return 'badge-info';
+      return 'badge-warning';
+    };
+    const openAlumniModal = (item = null) => {
+      const nextBatch = items.reduce((m, x) => Math.max(m, x.graduationBatch || 0), 8);
+      const defBatch = item ? (item.graduationBatch || 0) : nextBatch;
+      const defYear = item ? (item.graduationYear || '') : AppConfig.resolveAlumniBatchYear('', defBatch).academicYear;
+      document.getElementById('alm-modal-title').textContent = item ? `Edit Tracer Alumni — ${item.name}` : 'Tambah Data Alumni';
+      document.getElementById('alm-id').value = item ? item.id : '';
+      document.getElementById('alm-status').value = item ? item.status : 'Lulus';
+      document.getElementById('alm-batch').value = defBatch || '';
+      document.getElementById('alm-year').value = defYear;
+      document.getElementById('alm-nis').value = item ? (item.nis || '') : '';
+      document.getElementById('alm-nisn').value = item ? (item.nisn || '') : '';
+      document.getElementById('alm-name').value = item ? (item.name || '') : '';
+      document.getElementById('alm-gender').value = item && String(item.gender || '').startsWith('P') ? 'Perempuan' : 'Laki-laki';
+      document.getElementById('alm-dest').value = item && item.hasDest ? item.destinationSchool : '';
+      document.getElementById('alm-type').value = item && item.schoolType ? item.schoolType : 'SMP Negeri / Swasta';
+      document.getElementById('alm-track').value = item && item.entryTrack ? item.entryTrack : 'Zonasi';
+      document.getElementById('alm-phone').value = item && item.phone !== '-' ? (item.phone || '') : '';
+      document.getElementById('alm-email').value = item ? (item.email || '') : '';
+      document.getElementById('alm-activity').value = item ? (item.currentActivity || '') : '';
+      document.getElementById('alm-ach').value = item && item.achievements !== '-' ? (item.achievements || '') : '';
+      document.getElementById('alm-note').value = item ? (item.note || '') : '';
+      App.openModal('modal-alumni');
+    };
+    const renderTable = () => {
+      const filtered = getFiltered();
+      const desktopRows = filtered.length ? filtered.map((a, idx) => `
+        <tr>
+          <td>${idx + 1}</td>
+          <td><strong>${AppConfig.escapeHtml(a.nis || '-')}</strong><br><small class="text-muted">${AppConfig.escapeHtml(a.nisn || '-')}</small></td>
+          <td><strong>${AppConfig.escapeHtml(a.name)}</strong><br><small class="text-muted">${AppConfig.escapeHtml(a.gender || '-')}</small></td>
+          <td><span class="badge badge-primary">${a.graduationBatch ? `Angkatan ${a.graduationBatch}` : '-'}</span> <span class="badge ${statusBadgeClass(a.status)}">${AppConfig.escapeHtml(a.status)}</span><br><small class="text-muted">${AppConfig.escapeHtml(a.graduationYear || '-')}</small></td>
+          <td><strong>${AppConfig.escapeHtml(a.destinationSchool)}</strong>${a.schoolType ? `<br><small class="text-muted">${AppConfig.escapeHtml(a.schoolType)}${a.entryTrack ? ` · ${AppConfig.escapeHtml(a.entryTrack)}` : ''}</small>` : ''}</td>
+          <td>${AppConfig.escapeHtml(a.phone && a.phone !== '-' ? a.phone : '-')}${a.currentActivity ? `<br><small class="text-muted">${AppConfig.escapeHtml(a.currentActivity)}</small>` : ''}</td>
+          ${canManage ? `<td class="action-cell"><button type="button" class="btn btn-outline btn-sm" data-edit-alm="${a.id}" title="Edit Alumni"><i class="ph ph-pencil-simple"></i></button><button type="button" class="btn btn-danger btn-sm" data-del-alm="${a.id}" title="Hapus Alumni"><i class="ph ph-trash"></i></button></td>` : ''}
+        </tr>
+      `).join('') : `<tr><td colspan="${canManage ? 7 : 6}" class="text-center text-muted">Tidak ada data alumni sesuai filter.</td></tr>`;
+      const mobileCards = filtered.length ? filtered.map((a, idx) => `
+        <div class="ummi-student-item">
+          <div class="ummi-student-item-top">
+            <div class="ummi-student-item-title"><span class="ummi-student-num">${idx + 1}.</span><strong>${AppConfig.escapeHtml(a.name)}</strong></div>
+            <span class="badge ${statusBadgeClass(a.status)}">${AppConfig.escapeHtml(a.status)}</span>
+          </div>
+          <div class="ummi-student-item-sub">
+            <span>Angkatan ${a.graduationBatch || '-'} (${AppConfig.escapeHtml(a.graduationYear || '-')}) · NIS ${AppConfig.escapeHtml(a.nis || '-')} · ${AppConfig.escapeHtml(a.gender || '-')}</span>
+          </div>
+          <div class="ummi-student-item-sub">
+            <span>Lanjutan: <strong>${AppConfig.escapeHtml(a.destinationSchool)}</strong>${a.schoolType ? ` (${AppConfig.escapeHtml(a.schoolType)})` : ''}</span>
+          </div>
+          ${canManage ? `<div class="ummi-student-item-actions"><button type="button" class="btn btn-outline btn-xs" data-edit-alm="${a.id}"><i class="ph ph-pencil-simple"></i> Edit</button><button type="button" class="btn btn-danger btn-xs" data-del-alm="${a.id}"><i class="ph ph-trash"></i> Hapus</button></div>` : ''}
+        </div>
+      `).join('') : '<p class="text-muted text-center empty-state-text">Tidak ada data alumni sesuai filter.</p>';
+      const tbody = document.getElementById('tbody-alumni');
+      if (tbody) tbody.innerHTML = desktopRows;
+      const mobileEl = document.getElementById('mobile-alumni-list');
+      if (mobileEl) mobileEl.innerHTML = mobileCards;
+      const countEl = document.getElementById('alumni-total-count');
+      if (countEl) countEl.textContent = `${filtered.length} data alumni ditampilkan`;
+      container.querySelectorAll('[data-edit-alm]').forEach((btn) => {
+        btn.onclick = () => {
+          const target = items.find((x) => x.id === btn.dataset.editAlm);
+          if (target) openAlumniModal(target);
+        };
+      });
+      container.querySelectorAll('[data-del-alm]').forEach((btn) => {
+        btn.onclick = async () => {
+          const target = items.find((x) => x.id === btn.dataset.delAlm);
+          if (!target || !confirm(`Hapus data tracer alumni "${target.name}"?`)) return;
+          await DB.deleteAlumni(target.id);
+          await StudentAffairsPages.renderAlumni(container);
+        };
+      });
+    };
+    container.innerHTML = `
+      <section class="card-grid section-spacer">
+        <div class="card stat-card"><div class="stat-icon stat-icon--primary"><i class="ph ph-graduation-cap"></i></div><div><p class="stat-value">${graduatedItems.length}</p><p class="stat-label text-muted">Total Alumni Lulus${candidateCount ? ` (+${candidateCount} Kandidat Kelas 6)` : ''}</p></div></div>
+        <div class="card stat-card"><div class="stat-icon stat-icon--success"><i class="ph ph-check-circle"></i></div><div><p class="stat-value">${trackedCount}</p><p class="stat-label text-muted">Terlacak Sekolah Lanjutan</p></div></div>
+        <div class="card stat-card"><div class="stat-icon stat-icon--info"><i class="ph ph-buildings"></i></div><div><p class="stat-value">${smpMtsCount}</p><p class="stat-label text-muted">SMP / MTs</p></div></div>
+        <div class="card stat-card"><div class="stat-icon stat-icon--warning"><i class="ph ph-mosque"></i></div><div><p class="stat-value">${pesantrenCount}</p><p class="stat-label text-muted">Pesantren / SMA / PT</p></div></div>
+      </section>
+      <div class="panel-callout section-spacer">
+        <i class="ph ph-shield-check"></i> Data alumni berstatus <strong>Lulus</strong> otomatis dipublikasikan di <a href="/informasi/alumni.html" target="_blank" rel="noopener"><strong>halaman publik</strong></a> tanpa menampilkan data sensitif (NISN, No. HP/WA, email, maupun alamat pribadi).
+      </div>
+      <div class="card toolbar-panel">
+        <div class="toolbar-row stu-toolbar-row">
+          <div class="toolbar-controls stu-toolbar-controls">
+            <div class="search-box">
+              <i class="ph ph-magnifying-glass"></i>
+              <input type="text" id="search-alumni" placeholder="Cari nama, NIS, NISN, atau sekolah...">
+            </div>
+            <select id="filter-alm-status" class="toolbar-select">
+              <option value="Lulus" selected>Alumni Lulus</option>
+              <option value="Kandidat Lulus">Kandidat Kelas 6 (Belum Lulus)</option>
+              <option value="Mutasi">Mutasi Keluar</option>
+              <option value="ALL">Semua Status</option>
+            </select>
+            <select id="filter-alm-batch" class="toolbar-select">
+              <option value="">Semua Angkatan</option>
+              ${batchOptions}
+            </select>
+            <select id="filter-alm-gender" class="toolbar-select">
+              <option value="">Semua L/P</option>
+              <option value="Laki-laki">Laki-laki</option>
+              <option value="Perempuan">Perempuan</option>
+            </select>
+            <select id="filter-alm-type" class="toolbar-select">
+              <option value="">Semua Jenjang Lanjutan</option>
+              <option value="__UNTRACKED__">Belum Terdata Sekolah</option>
+              ${schoolTypeOpts}
+            </select>
+          </div>
+          <div class="button-group stu-toolbar-actions">
+            <button type="button" class="btn btn-outline btn-sm" id="btn-export-alumni-xls"><i class="ph ph-file-xls"></i> Unduh Excel</button>
+            ${canManage ? '<button type="button" class="btn btn-primary btn-sm" id="btn-add-alumni"><i class="ph ph-plus"></i> Tambah Alumni</button>' : ''}
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title"><i class="ph ph-graduation-cap"></i> Buku Induk & Tracer Alumni</h3>
+          <a href="/informasi/alumni.html" target="_blank" class="btn btn-outline btn-sm"><i class="ph ph-arrow-square-out"></i> Lihat Halaman Publik</a>
+        </div>
+        <div class="ummi-students-desktop table-responsive">
+          <table class="table">
+            <thead><tr><th>No</th><th>NIS / NISN</th><th>Nama Alumni</th><th>Angkatan & Tahun Lulus</th><th>Sekolah Lanjutan</th><th>Kontak / Aktivitas</th>${canManage ? '<th class="table-col-md">Aksi</th>' : ''}</tr></thead>
+            <tbody id="tbody-alumni"></tbody>
+          </table>
+        </div>
+        <div class="ummi-students-mobile" id="mobile-alumni-list"></div>
+        <div class="card-body text-muted small" id="alumni-total-count"></div>
+      </div>
+      <div class="modal-overlay" id="modal-alumni">
+        <div class="modal modal-lg">
+          <div class="modal-header">
+            <h3 class="modal-title" id="alm-modal-title">Data Alumni</h3>
+            <button type="button" class="btn-icon" data-close-modal="modal-alumni"><i class="ph ph-x"></i></button>
+          </div>
+          <form id="form-alumni">
+            <div class="modal-body">
+              <input type="hidden" id="alm-id">
+              <div class="form-split">
+                <div class="form-group"><label>Status</label><select id="alm-status"><option value="Lulus">Lulus</option><option value="Kandidat Lulus">Kandidat Kelas 6 (Belum Lulus)</option><option value="Mutasi">Mutasi</option></select></div>
+                <div class="form-group"><label>Angkatan Lulus Ke-</label><input type="number" id="alm-batch" min="1" placeholder="Contoh: 8" required></div>
+              </div>
+              <div class="form-split">
+                <div class="form-group"><label>Tahun Lulus (Tahun Ajaran)</label><input type="text" id="alm-year" placeholder="2025/2026" required></div>
+                <div class="form-group"><label>NIS (No. Induk SD)</label><input type="text" id="alm-nis" placeholder="0481"></div>
+              </div>
+              <div class="form-split">
+                <div class="form-group"><label>Nama Lengkap Alumni</label><input type="text" id="alm-name" required></div>
+                <div class="form-group"><label>Jenis Kelamin</label><select id="alm-gender"><option value="Laki-laki">Laki-laki</option><option value="Perempuan">Perempuan</option></select></div>
+              </div>
+              <div class="form-split">
+                <div class="form-group"><label>NISN (10 Digit — Privat)</label><input type="text" id="alm-nisn" inputmode="numeric" maxlength="10"></div>
+                <div class="form-group"><label>Sekolah / Lembaga Lanjutan</label><input type="text" id="alm-dest" placeholder="Kosongkan atau isi jika sudah terlacak"></div>
+              </div>
+              <div class="form-split">
+                <div class="form-group"><label>Jenjang / Jenis Lanjutan</label><select id="alm-type">${schoolTypeOpts}</select></div>
+                <div class="form-group"><label>Jalur Masuk</label><select id="alm-track">${trackOpts}</select></div>
+              </div>
+              <div class="form-split">
+                <div class="form-group"><label>No. WhatsApp / HP (Privat)</label><input type="text" id="alm-phone" placeholder="08xxxxxxxxxx"></div>
+                <div class="form-group"><label>Email Alumni / Orang Tua (Privat)</label><input type="email" id="alm-email"></div>
+              </div>
+              <div class="form-group"><label>Aktivitas / Karier / Studi Terkini</label><input type="text" id="alm-activity"></div>
+              <div class="form-group"><label>Prestasi Alumni</label><textarea id="alm-ach" rows="2"></textarea></div>
+              <div class="form-group"><label>Catatan Internal Kesiswaan</label><textarea id="alm-note" rows="2"></textarea></div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-outline" data-close-modal="modal-alumni">Batal</button>
+              <button type="submit" class="btn btn-primary"><i class="ph ph-floppy-disk"></i> Simpan Data Alumni</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    `;
+    renderTable();
+    document.getElementById('search-alumni').oninput = renderTable;
+    document.getElementById('filter-alm-status').onchange = renderTable;
+    document.getElementById('filter-alm-batch').onchange = renderTable;
+    document.getElementById('filter-alm-gender').onchange = renderTable;
+    document.getElementById('filter-alm-type').onchange = renderTable;
+    const btnAdd = document.getElementById('btn-add-alumni');
+    if (btnAdd) btnAdd.onclick = () => openAlumniModal(null);
+    const btnExport = document.getElementById('btn-export-alumni-xls');
+    if (btnExport) {
+      btnExport.onclick = () => {
+        if (typeof XLSX === 'undefined') {
+          alert('Library Excel belum dimuat.');
+          return;
+        }
+        const list = getFiltered();
+        if (!list.length) {
+          alert('Tidak ada data alumni untuk diekspor.');
+          return;
+        }
+        const rowsData = list.map((a, idx) => ({
+          No: idx + 1,
+          Angkatan: a.graduationBatch || '',
+          'Tahun Lulus': a.graduationYear || '',
+          Status: a.status,
+          NIS: a.nis || '',
+          NISN: a.nisn || '',
+          'Nama Lengkap': a.name || '',
+          'Jenis Kelamin': a.gender || '',
+          'Sekolah Lanjutan': a.destinationSchool || '',
+          'Jenjang Lanjutan': a.schoolType || '',
+          'Jalur Masuk': a.entryTrack || '',
+          'No HP/WA': a.phone || '',
+          Email: a.email || '',
+          Aktivitas: a.currentActivity || '',
+          Prestasi: a.achievements || '',
+          Catatan: a.note || ''
+        }));
+        const ws = XLSX.utils.json_to_sheet(rowsData);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Tracer_Alumni');
+        XLSX.writeFile(wb, `Data_Alumni_SD_Musada_${new Date().toISOString().slice(0, 10)}.xlsx`);
+      };
+    }
+    const batchEl = document.getElementById('alm-batch');
+    const yearEl = document.getElementById('alm-year');
+    if (batchEl && yearEl) {
+      batchEl.oninput = () => {
+        const b = parseInt(batchEl.value, 10);
+        if (b > 0) yearEl.value = AppConfig.resolveAlumniBatchYear('', b).academicYear;
+      };
+      yearEl.onchange = () => {
+        const info = AppConfig.resolveAlumniBatchYear(yearEl.value, 0);
+        if (info.batch > 0) batchEl.value = info.batch;
+        if (info.academicYear) yearEl.value = info.academicYear;
+      };
+    }
+    const form = document.getElementById('form-alumni');
+    if (form) {
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        const batchNum = parseInt(document.getElementById('alm-batch').value, 10) || 0;
+        const yearVal = document.getElementById('alm-year').value.trim();
+        const batchInfo = AppConfig.resolveAlumniBatchYear(yearVal, batchNum);
+        await DB.saveAlumni(document.getElementById('alm-id').value.trim(), {
+          status: document.getElementById('alm-status').value,
+          graduationBatch: batchInfo.batch || batchNum,
+          graduationYear: batchInfo.academicYear || yearVal,
+          nis: document.getElementById('alm-nis').value.trim(),
+          nisn: document.getElementById('alm-nisn').value.trim(),
+          name: document.getElementById('alm-name').value.trim(),
+          gender: document.getElementById('alm-gender').value,
+          destinationSchool: document.getElementById('alm-dest').value.trim(),
+          schoolType: document.getElementById('alm-type').value,
+          entryTrack: document.getElementById('alm-track').value,
+          phone: document.getElementById('alm-phone').value.trim(),
+          email: document.getElementById('alm-email').value.trim(),
+          currentActivity: document.getElementById('alm-activity').value.trim(),
+          achievements: document.getElementById('alm-ach').value.trim(),
+          note: document.getElementById('alm-note').value.trim()
+        });
+        App.closeModal('modal-alumni');
+        await StudentAffairsPages.renderAlumni(container);
+      };
+    }
   }
 };

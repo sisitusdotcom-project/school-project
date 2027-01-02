@@ -1397,6 +1397,35 @@ input[type="radio"] {
         grid-template-columns: minmax(0, 1fr) 108px;
         gap: var(--space-compact)
     }
+    .stu-toolbar-controls {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px
+    }
+    .stu-toolbar-controls>.search-box {
+        grid-column: 1 / -1;
+        width: 100%
+    }
+    .stu-toolbar-controls>.toolbar-select {
+        width: 100%;
+        min-width: 0
+    }
+    .stu-toolbar-controls>.toolbar-select:nth-child(4):last-child {
+        grid-column: 1 / -1
+    }
+    .stu-toolbar-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        width: 100%
+    }
+    .stu-toolbar-actions>.btn {
+        width: 100%;
+        justify-content: center;
+        white-space: nowrap
+    }
+    .stu-toolbar-actions>.btn:only-child {
+        grid-column: 1 / -1
+    }
     .toolbar-row>.btn {
         width: 100%
     }

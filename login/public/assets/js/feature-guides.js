@@ -108,6 +108,12 @@ const FeatureGuides = {
       to: 'Wali Kelas, Guru Mapel & Rapor Siswa',
       usage: 'Atur wali kelas atau klik Mapel untuk memilih mata pelajaran dan guru pengajarnya. Akhir tahun gunakan tombol Kenaikan Kelas.'
     },
+    '#/admin/students': {
+      func: 'Buku induk & daftar lengkap siswa aktif: tambah siswa baru, edit biodata Dapodik/rombel/status mutasi, dan ekspor Excel Dapodik.',
+      from: 'Kesiswaan, Kurikulum, Admin & Profil Orang Tua',
+      to: 'Wali Kelas, E-Rapor, Orang Tua & Dapodik Sekolah',
+      usage: 'Saring berdasarkan kelas, status aktif, atau nama/NIS/NISN, klik Tambah Siswa atau ikon pensil untuk melengkapi data siswa.'
+    },
     '#/admin/students/:id': {
       func: 'Daftar dan biodata siswa di dalam kelas: NIS, NISN, data orang tua, akun wali murid, dan status aktif.',
       from: 'Kesiswaan, Kurikulum & Profil Siswa',
@@ -223,10 +229,10 @@ const FeatureGuides = {
       usage: 'Tinjau usulan siswa dan ubah statusnya menjadi Disetujui agar bagian keuangan dapat menyalurkan bantuannya.'
     },
     '#/student-affairs/alumni': {
-      func: 'Pendataan siswa lulusan kelas 6 beserta sekolah lanjutan (SMP/MTs/Pesantren) yang dituju.',
-      from: 'Tim Kesiswaan & Wali Kelas 6',
-      to: 'Arsip Alumni Sekolah',
-      usage: 'Lengkapi data tahun lulus dan nama sekolah lanjutan siswa kelas 6 atau klik Tambah untuk mencatat alumni.'
+      func: 'Buku induk alumni angkatan ke-1 s/d terbaru beserta penelusuran sekolah lanjutan, otomatis tersinkron ke halaman publik website sekolah.',
+      from: 'Tim Kesiswaan & Promosi Lulusan Kelas 6',
+      to: 'Arsip Sekolah & Halaman Publik Website',
+      usage: 'Saring berdasarkan angkatan atau status, klik Edit untuk melengkapi sekolah lanjutan/aktivitas, atau Unduh Excel. NISN, HP, dan alamat tidak ditampilkan ke publik.'
     },
     '#/admin/characters': {
       func: 'Daftar indikator sikap dan akhlak siswa (ibadah, jujur, disiplin, santun) untuk bahan observasi wali kelas.',
@@ -948,9 +954,9 @@ const FeatureGuides = {
       'Gunakan tombol Cetak PDF atau Ekspor Excel saat menyusun laporan pertanggungjawaban kas.'
     ],
     '#/student-affairs/alumni': [
-      'Pilih kelas 6 atau daftar alumni yang sudah tercatat, lalu klik edit untuk melengkapi sekolah lanjutannya.',
-      'Pilih jenjang lanjutan (SMP, MTs, atau Pesantren) dan tulis nama sekolah tujuan beserta tahun lulusnya.',
-      'Tekan Simpan untuk menyimpannya sebagai data resmi penelusuran alumni sekolah.'
+      'Pilih filter Status atau Angkatan (Ke-1 s/d terbaru) serta jenjang lanjutan untuk melihat daftar alumni.',
+      'Klik Tambah Alumni atau ikon pensil (Edit) untuk melengkapi sekolah lanjutan, aktivitas terkini, maupun prestasinya.',
+      'Data berstatus Lulus otomatis tampil di halaman publik website sekolah tanpa mempublikasikan NISN, nomor HP, email, ataupun alamat.'
     ],
     '#/student-affairs/ppdb': [
       'Periksa daftar formulir pendaftaran siswa baru yang masuk secara online.',

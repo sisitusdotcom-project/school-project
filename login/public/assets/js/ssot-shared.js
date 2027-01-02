@@ -1045,6 +1045,70 @@
       updatedAt: new Date().toISOString()
     };
   }
+  const ALUMNI_SCHOOL_TYPES = Object.freeze([
+    'SMP Negeri / Swasta',
+    'MTs Negeri / Swasta',
+    'Pesantren / Islamic Boarding',
+    'SMA / SMK / MA',
+    'Perguruan Tinggi / Unggulan / Luar Negeri'
+  ]);
+  const ALUMNI_ENTRY_TRACKS = Object.freeze([
+    'Zonasi',
+    'Prestasi Akademik / Non-Akademik',
+    'Afirmasi / KETM',
+    'Tes Masuk Mandiri'
+  ]);
+  function resolveAlumniBatchYear(batchOrYear = '', explicitBatch = 0) {
+    const raw = String(batchOrYear || '').trim();
+    let batchNum = parseInt(explicitBatch, 10) || 0;
+    let academicYear = '';
+    const ym = raw.match(/(20\d{2})\s*[\/\-]\s*(20\d{2})/);
+    if (ym) {
+      const sy = parseInt(ym[1], 10);
+      const ey = parseInt(ym[2], 10);
+      academicYear = `${sy}/${ey}`;
+      if (!batchNum && sy >= 2018) batchNum = (sy - 2018) + 1;
+    } else if (/^20\d{2}$/.test(raw)) {
+      const ey = parseInt(raw, 10);
+      const sy = ey - 1;
+      academicYear = `${sy}/${ey}`;
+      if (!batchNum && sy >= 2018) batchNum = (sy - 2018) + 1;
+    } else if (!batchNum && /^\d{1,3}$/.test(raw)) {
+      batchNum = parseInt(raw, 10) || 0;
+    }
+    if (batchNum > 0 && !academicYear) {
+      const sy = 2017 + batchNum;
+      academicYear = `${sy}/${sy + 1}`;
+    }
+    return {
+      batch: batchNum,
+      academicYear
+    };
+  }
+  function buildPublicAlumniPayload(alumniId = '', alumni = {}) {
+    const batchInfo = resolveAlumniBatchYear(alumni.graduationYear || '', alumni.graduationBatch || 0);
+    const genderRaw = String(alumni.gender || '').trim().toUpperCase();
+    const gender = (genderRaw === 'L' || genderRaw.startsWith('LAKI')) ? 'Laki-laki' : ((genderRaw === 'P' || genderRaw.startsWith('PEREMPUAN')) ? 'Perempuan' : '');
+    const dest = String(alumni.destinationSchool || '').trim();
+    const cleanDest = (dest && dest !== '-' && dest.toLowerCase() !== 'belum terdata') ? dest : '';
+    const activity = String(alumni.currentActivity || '').trim();
+    const cleanActivity = (activity && activity !== '-') ? activity : '';
+    const ach = String(alumni.achievements || '').trim();
+    const cleanAch = (ach && ach !== '-') ? ach : '';
+    return {
+      id: alumniId,
+      nis: normalizeNis(alumni.nis || ''),
+      name: formatPersonTitleCase(alumni.name || ''),
+      gender,
+      graduationBatch: batchInfo.batch || 0,
+      graduationYear: batchInfo.academicYear || String(alumni.graduationYear || '').trim(),
+      schoolType: cleanDest ? String(alumni.schoolType || '').trim() : '',
+      destinationSchool: cleanDest,
+      currentActivity: cleanActivity,
+      achievements: cleanAch,
+      updatedAt: alumni.updatedAt || new Date().toISOString()
+    };
+  }
   function normalizeGraduationYear(raw = '') {
     const s = String(raw || '').trim();
     if (!s || s === '-') return '';
@@ -1185,7 +1249,7 @@
     if (!student || typeof student !== 'object') return false;
     if (student.isActive === false) return false;
     const status = String(student.status || '').trim();
-    return status !== 'Nonaktif' && status !== 'Lulus' && student.classId !== 'ALUMNI';
+    return !['Nonaktif', 'Lulus', 'Alumni', 'Mutasi', 'Keluar'].includes(status) && student.classId !== 'ALUMNI';
   }
   function normalizePeriodYear(year = '2026/2027') {
     return String(year || '2026/2027').trim().replace(/\//g, '-');
@@ -1854,6 +1918,10 @@
     compareGtkHierarchy,
     buildLibraryMemberPayload,
     buildGtkPublicRecord,
+    ALUMNI_SCHOOL_TYPES,
+    ALUMNI_ENTRY_TRACKS,
+    resolveAlumniBatchYear,
+    buildPublicAlumniPayload,
     DEFAULT_PAYROLL_RATES,
     DEFAULT_PAYROLL_GRADE_PRESETS,
     DEFAULT_PAYROLL_STRUCTURAL_PRESETS,

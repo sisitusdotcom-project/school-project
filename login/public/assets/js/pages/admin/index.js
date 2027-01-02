@@ -31,14 +31,14 @@ const attendanceRules = settings.attendanceRules || {};
 const userArr = DB.toArray(users);
 const classArr = DB.toArray(classes);
 const charArr = DB.toArray(chars);
-const studentArr = DB.toArray(students);
+const studentArr = DB.toArray(students).filter(s => AppConfig.isActiveStudent(s));
 const guruCount = userArr.filter(u => AppConfig.isTeacher(u)).length;
 const ortuCount = userArr.filter(u => u.role === AppConfig.ROLES.ORTU).length;
 const summaryCards = [
 { label: 'Pengguna aktif', value: userArr.length, tone: 'primary', icon: 'ph-users' },
 { label: 'Guru', value: guruCount, tone: 'success', icon: 'ph-chalkboard-teacher' },
 { label: 'Kelas', value: classArr.length, tone: 'warning', icon: 'ph-books' },
-{ label: 'Siswa', value: studentArr.length, tone: 'danger', icon: 'ph-student' }
+{ label: 'Siswa Aktif', value: studentArr.length, tone: 'danger', icon: 'ph-student' }
 ];
 container.innerHTML = `
 ${heroHtml}
@@ -526,7 +526,7 @@ const classArr = DB.toArray(classes);
 const isKurikulum = AdminPages._canManage([AppConfig.ROLES.CURRICULUM], ['WAKA_KURIKULUM', 'STAF_KURIKULUM']);
 const guruArr = DB.toArray(users).filter(u => AppConfig.isTeacher(u));
 const subArr = DB.toArray(subjects).sort((a, b) => (a.order || 0) - (b.order || 0));
-const studentArr = DB.toArray(students);
+const studentArr = DB.toArray(students).filter(s => AppConfig.isActiveStudent(s));
 const rows = classArr.length ? classArr.map(c => {
 const teacher = guruArr.find(g => g.id === c.teacherId);
 const count = studentArr.filter(s => s.classId === c.id).length;
@@ -955,57 +955,119 @@ submitBtn.innerHTML = '<i class="ph ph-check"></i> Eksekusi Kenaikan Kelas';
 };
 }
 },
-async renderStudents(container, classId) {
-const classes = await DB.getClasses();
-const cls = classes[classId];
-if (!cls) {
+async renderStudents(container, classId = 'all') {
+const isAllMode = !classId || classId === 'all';
+const [classes, allStudentData, users, nisInfo] = await Promise.all([
+DB.getClasses(),
+isAllMode ? DB.getAllStudents() : DB.getStudentsByClass(classId),
+DB.getAllUsers(),
+DB.getLastNisInfo ? DB.getLastNisInfo().catch(() => ({ lastNis: '-', nextNis: '-' })) : Promise.resolve({ lastNis: '-', nextNis: '-' })
+]);
+const classArr = DB.toArray(classes).filter(c => c && c.active !== false).sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'id', { numeric: true }));
+const classMap = classes || {};
+const cls = !isAllMode ? classMap[classId] : null;
+if (!isAllMode && !cls) {
 container.innerHTML = '<div class="card"><p class="error-text">Kelas tidak ditemukan.</p></div>';
 return;
 }
+if (isAllMode) {
+Router.setTitle('Data Induk Siswa', 'Kelola seluruh biodata siswa aktif, penempatan rombel, status mutasi, serta ekspor Buku Induk.');
+} else {
 Router.setTitle(`Siswa kelas ${cls.name}`, 'Kelola data siswa dan hubungkan dengan akun orang tua.');
+}
 const canManageStu = AdminPages._canManage([AppConfig.ROLES.CURRICULUM, AppConfig.ROLES.STUDENT_AFFAIRS], ['WAKA_KURIKULUM', 'STAF_KURIKULUM', 'WAKA_KESISWAAN', 'STAF_KESISWAAN']);
-const [studentData, users] = await Promise.all([
-DB.getStudentsByClass(classId),
-DB.getAllUsers()
-]);
-const studentArr = DB.toArray(studentData).sort((a,b) => a.name.localeCompare(b.name));
+const canViewClasses = typeof App !== 'undefined' && App.isRouteAllowed('#/admin/classes', Auth.currentRole);
+const studentArr = DB.toArray(allStudentData).sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'id'));
 const ortuArr = DB.toArray(users).filter(u => u.role === AppConfig.ROLES.ORTU);
-const renderTable = () => {
+const getClassName = (cid) => (cid === 'ALUMNI' ? 'Alumni' : ((classMap[cid] && classMap[cid].name) || 'Belum Masuk Rombel'));
+const getFilteredList = () => {
 const q = (document.getElementById('search-student')?.value || '').trim().toLowerCase();
+const clsFilter = document.getElementById('filter-stu-class')?.value || (isAllMode ? '' : classId);
+const statusFilter = document.getElementById('filter-stu-status')?.value || (isAllMode ? 'ACTIVE' : 'ALL');
 const genderFilter = document.getElementById('filter-gender')?.value || '';
-const filtered = studentArr.filter(s => {
-const matchSearch = !q || (s.name || '').toLowerCase().includes(q) || (s.nis || '').toLowerCase().includes(q) || (s.nisn || '').toLowerCase().includes(q) || (s.id || '').toLowerCase().includes(q);
+return studentArr.filter(s => {
+const matchSearch = !q || (s.name || '').toLowerCase().includes(q) || (s.nis || '').toLowerCase().includes(q) || (s.nisn || '').toLowerCase().includes(q) || (s.nik || '').toLowerCase().includes(q) || (s.id || '').toLowerCase().includes(q);
+const matchClass = !clsFilter ? true : (clsFilter === 'UNMAPPED' ? !s.classId || !classMap[s.classId] : s.classId === clsFilter);
+const isStuActive = AppConfig.isActiveStudent(s);
+const matchStatus = statusFilter === 'ACTIVE' ? isStuActive : (statusFilter === 'INACTIVE' ? !isStuActive : true);
 const matchGender = genderFilter ? s.gender === genderFilter : true;
-return matchSearch && matchGender;
+return matchSearch && matchClass && matchStatus && matchGender;
 });
+};
+const renderTable = () => {
+const filtered = getFilteredList();
 const rows = filtered.length ? filtered.map(s => {
 const parent = ortuArr.find(p => p.id === s.parentId);
+const isStuActive = AppConfig.isActiveStudent(s);
+const statusText = s.status || (isStuActive ? 'Aktif' : 'Nonaktif');
+const statusBadgeCls = isStuActive ? 'badge-success' : 'badge-warning';
 return `
 <tr>
-<td>${s.nis || '-'}</td>
+<td><strong>${AppConfig.escapeHtml(s.nis || '-')}</strong><br><small class="text-muted">${AppConfig.escapeHtml(s.nisn || '-')}</small></td>
 <td><strong>${AppConfig.escapeHtml(s.name)}</strong></td>
-<td>${s.gender === 'L' ? 'Laki-laki' : s.gender === 'P' ? 'Perempuan' : '-'}</td>
-<td>${parent ? parent.name : '<span class="text-muted">Belum tertaut</span>'}</td>
+<td><span class="badge badge-outline">${AppConfig.escapeHtml(getClassName(s.classId))}</span></td>
+<td>${s.gender === 'L' ? 'L' : s.gender === 'P' ? 'P' : '-'}</td>
+<td><span class="badge ${statusBadgeCls}">${AppConfig.escapeHtml(statusText)}</span></td>
+<td>${parent ? AppConfig.escapeHtml(parent.name) : '<span class="text-muted">Belum tertaut</span>'}</td>
 ${canManageStu ? `<td class="action-cell">
-<button class="btn btn-outline btn-sm" data-edit-stu="${s.id}"><i class="ph ph-pencil-simple"></i></button>
-<button class="btn btn-danger btn-sm" data-del-stu="${s.id}"><i class="ph ph-trash"></i></button>
+<button class="btn btn-outline btn-sm" data-edit-stu="${s.id}" title="Edit Biodata Siswa"><i class="ph ph-pencil-simple"></i></button>
+<button class="btn btn-danger btn-sm" data-del-stu="${s.id}" title="Hapus Siswa"><i class="ph ph-trash"></i></button>
 </td>` : ''}
 </tr>
 `;
-}).join('') : `<tr><td colspan="${canManageStu ? 5 : 4}" class="text-center text-muted">Tidak ada data siswa ditemukan.</td></tr>`;
+}).join('') : `<tr><td colspan="${canManageStu ? 7 : 6}" class="text-center text-muted">Tidak ada data siswa ditemukan.</td></tr>`;
+const mobileCards = filtered.length ? filtered.map((s, idx) => {
+const isStuActive = AppConfig.isActiveStudent(s);
+const statusText = s.status || (isStuActive ? 'Aktif' : 'Nonaktif');
+const statusBadgeCls = isStuActive ? 'badge-success' : 'badge-warning';
+return `
+<div class="ummi-student-item">
+<div class="ummi-student-item-top">
+<div class="ummi-student-item-title">
+<span class="ummi-student-num">${idx + 1}.</span>
+<strong>${AppConfig.escapeHtml(s.name)}</strong>
+</div>
+<span class="badge ${statusBadgeCls}">${AppConfig.escapeHtml(statusText)}</span>
+</div>
+<div class="ummi-student-item-sub">
+<span>NIS ${AppConfig.escapeHtml(s.nis || '-')} · ${AppConfig.escapeHtml(getClassName(s.classId))} · ${s.gender === 'L' ? 'L' : s.gender === 'P' ? 'P' : '-'}</span>
+</div>
+${canManageStu ? `
+<div class="ummi-student-item-actions">
+<button type="button" class="btn btn-outline btn-xs" data-edit-stu="${s.id}"><i class="ph ph-pencil-simple"></i> Edit</button>
+<button type="button" class="btn btn-danger btn-xs" data-del-stu="${s.id}"><i class="ph ph-trash"></i> Hapus</button>
+</div>
+` : ''}
+</div>
+`;
+}).join('') : '<p class="text-muted text-center empty-state-text">Tidak ada data siswa ditemukan.</p>';
 const tbody = container.querySelector('#tbody-students');
 if (tbody) tbody.innerHTML = rows;
+const mobileList = container.querySelector('#mobile-students-list');
+if (mobileList) mobileList.innerHTML = mobileCards;
+const countEl = document.getElementById('stu-total-count');
+if (countEl) countEl.textContent = `${filtered.length} siswa ditampilkan`;
 container.querySelectorAll('[data-edit-stu]').forEach(btn => {
 btn.onclick = () => {
 const s = studentArr.find(x => x.id === btn.dataset.editStu);
 if (!s) return;
-document.getElementById('stu-modal-title').innerText = 'Edit siswa';
+document.getElementById('stu-modal-title').innerText = `Edit Siswa — ${s.name}`;
 document.getElementById('stu-id').value = s.id;
+document.getElementById('stu-class').value = s.classId || '';
 document.getElementById('stu-nis').value = s.nis || '';
 document.getElementById('stu-nisn').value = s.nisn || '';
-document.getElementById('stu-name').value = s.name;
+document.getElementById('stu-nik').value = s.nik || '';
+document.getElementById('stu-name').value = s.name || '';
 document.getElementById('stu-gender').value = s.gender || 'L';
+document.getElementById('stu-religion').value = s.religion || 'Islam';
+document.getElementById('stu-birthplace').value = s.birthPlace || '';
 document.getElementById('stu-birthdate').value = s.birthDate || '';
+document.getElementById('stu-status').value = s.status || (AppConfig.isActiveStudent(s) ? 'Aktif' : 'Nonaktif');
+document.getElementById('stu-origin').value = s.originSchool || s.previousEducation || '';
+document.getElementById('stu-father').value = s.fatherName || '';
+document.getElementById('stu-mother').value = s.motherName || '';
+document.getElementById('stu-phone').value = s.parentPhone || s.phone || '';
+document.getElementById('stu-address').value = s.address || '';
 document.getElementById('stu-parent').value = s.parentId || '';
 App.openModal('modal-stu');
 };
@@ -1018,33 +1080,52 @@ AdminPages.renderStudents(container, classId);
 };
 });
 };
-const ortuOptions = ortuArr.map(p => `<option value="${p.id}">${AppConfig.escapeHtml(p.name)} (${AppConfig.escapeHtml(p.username)})</option>`).join('');
+const classOpts = classArr.map(c => `<option value="${c.id}">${AppConfig.escapeHtml(c.name)}</option>`).join('');
+const ortuOptions = ortuArr.map(p => `<option value="${p.id}">${AppConfig.escapeHtml(p.name)} (${AppConfig.escapeHtml(p.email || p.username || p.id)})</option>`).join('');
 container.innerHTML = `
-<div class="toolbar-panel"><a href="#/admin/classes" class="btn btn-outline"><i class="ph ph-arrow-left"></i> Kembali ke kelas</a></div>
+${(!isAllMode && canViewClasses) ? '<div class="toolbar-panel"><a href="#/admin/classes" class="btn btn-outline"><i class="ph ph-arrow-left"></i> Kembali ke kelas</a></div>' : ''}
 <div class="card toolbar-panel">
-<div class="toolbar-row">
-<div class="toolbar-controls">
+<div class="toolbar-row stu-toolbar-row">
+<div class="toolbar-controls stu-toolbar-controls">
 <div class="search-box">
 <i class="ph ph-magnifying-glass"></i>
-<input type="text" id="search-student" placeholder="Cari nama atau NIS...">
+<input type="text" id="search-student" placeholder="Cari nama, NIS, NISN, atau NIK...">
 </div>
+${isAllMode ? `<select id="filter-stu-class" class="toolbar-select"><option value="">Semua Kelas</option>${classOpts}<option value="UNMAPPED">Belum Masuk Rombel</option></select>` : ''}
+<select id="filter-stu-status" class="toolbar-select">
+<option value="ACTIVE" ${isAllMode ? 'selected' : ''}>Siswa Aktif</option>
+<option value="INACTIVE">Mutasi / Lulus / Nonaktif</option>
+<option value="ALL" ${!isAllMode ? 'selected' : ''}>Semua Status</option>
+</select>
 <select id="filter-gender" class="toolbar-select">
 <option value="">Semua L/P</option>
 <option value="L">Laki-laki</option>
 <option value="P">Perempuan</option>
 </select>
 </div>
-${canManageStu ? '<button class="btn btn-primary" id="btn-add-stu"><i class="ph ph-plus"></i> Tambah Siswa</button>' : ''}
+<div class="button-group stu-toolbar-actions">
+<button type="button" class="btn btn-outline btn-sm" id="btn-export-stu-xls"><i class="ph ph-file-xls"></i> Unduh Excel</button>
+${canManageStu ? '<button class="btn btn-primary btn-sm" id="btn-add-stu"><i class="ph ph-plus"></i> Tambah Siswa</button>' : ''}
+</div>
 </div>
 </div>
 <div class="card">
-<div class="table-responsive">
-<table class="table"><thead><tr><th>NIS</th><th>Nama Siswa</th><th>L/P</th><th>Orang Tua</th>${canManageStu ? '<th class="table-col-md">Aksi</th>' : ''}</tr></thead>
+<div class="card-header">
+<h3 class="card-title"><i class="ph ph-student"></i> Daftar Siswa</h3>
+<div class="badge-group">
+<span class="badge badge-primary"><i class="ph ph-hash"></i> NIS Terakhir: ${AppConfig.escapeHtml(nisInfo.lastNis || '-')}</span>
+<span class="badge badge-outline">NIS Berikutnya: ${AppConfig.escapeHtml(nisInfo.nextNis || '-')}</span>
+</div>
+</div>
+<div class="ummi-students-desktop table-responsive">
+<table class="table"><thead><tr><th>NIS / NISN</th><th>Nama Siswa</th><th>Kelas</th><th>L/P</th><th>Status</th><th>Orang Tua</th>${canManageStu ? '<th class="table-col-md">Aksi</th>' : ''}</tr></thead>
 <tbody id="tbody-students"></tbody></table>
 </div>
+<div class="ummi-students-mobile" id="mobile-students-list"></div>
+<div class="card-body text-muted small" id="stu-total-count"></div>
 </div>
 <div class="modal-overlay" id="modal-stu">
-<div class="modal">
+<div class="modal modal-lg">
 <div class="modal-header">
 <h3 class="modal-title" id="stu-modal-title">Tambah siswa</h3>
 <button class="btn-icon" data-close-modal="modal-stu"><i class="ph ph-x"></i></button>
@@ -1053,15 +1134,35 @@ ${canManageStu ? '<button class="btn btn-primary" id="btn-add-stu"><i class="ph 
 <div class="modal-body">
 <input type="hidden" id="stu-id">
 <div class="form-split">
-<div class="form-group"><label>NIS</label><input id="stu-nis" required></div>
-<div class="form-group"><label>NISN</label><input id="stu-nisn"></div>
+<div class="form-group"><label>Kelas / Rombel</label><select id="stu-class" required><option value="">— Pilih Kelas —</option>${classOpts}</select></div>
+<div class="form-group"><label>Status Siswa</label><select id="stu-status"><option value="Aktif">Aktif</option><option value="Mutasi Keluar">Mutasi Keluar</option><option value="Lulus">Lulus</option><option value="Nonaktif">Nonaktif</option></select></div>
 </div>
+<div class="form-split">
+<div class="form-group"><label>NIS</label><input id="stu-nis" required><small class="text-muted">NIS terakhir tercatat: <strong>${AppConfig.escapeHtml(nisInfo.lastNis || '-')}</strong> (berikutnya: ${AppConfig.escapeHtml(nisInfo.nextNis || '-')})</small></div>
+<div class="form-group"><label>NISN (10 Digit)</label><input id="stu-nisn" inputmode="numeric" maxlength="10"></div>
+</div>
+<div class="form-split">
+<div class="form-group"><label>NIK Siswa (16 Digit)</label><input id="stu-nik" inputmode="numeric" maxlength="16"></div>
 <div class="form-group"><label>Nama Lengkap</label><input id="stu-name" required></div>
+</div>
 <div class="form-split">
 <div class="form-group"><label>Jenis Kelamin</label><select id="stu-gender"><option value="L">Laki-laki</option><option value="P">Perempuan</option></select></div>
+<div class="form-group"><label>Agama</label><select id="stu-religion"><option value="Islam">Islam</option><option value="Kristen">Kristen</option><option value="Katolik">Katolik</option><option value="Hindu">Hindu</option><option value="Buddha">Buddha</option><option value="Konghucu">Konghucu</option></select></div>
+</div>
+<div class="form-split">
+<div class="form-group"><label>Tempat Lahir</label><input id="stu-birthplace" placeholder="Contoh: Sidoarjo"></div>
 <div class="form-group"><label>Tanggal Lahir (Password Awal: DDMMYYYY)</label><input type="date" id="stu-birthdate" required></div>
 </div>
-<div class="form-group"><label>Tautkan Orang Tua</label><select id="stu-parent"><option value="">— Tidak ditautkan —</option>${ortuOptions}</select></div>
+<div class="form-split">
+<div class="form-group"><label>Sekolah Asal (TK/RA)</label><input id="stu-origin" placeholder="Contoh: TK ABA 1 Sedati"></div>
+<div class="form-group"><label>No. HP / WA Orang Tua</label><input id="stu-phone" inputmode="numeric"></div>
+</div>
+<div class="form-split">
+<div class="form-group"><label>Nama Ayah</label><input id="stu-father"></div>
+<div class="form-group"><label>Nama Ibu</label><input id="stu-mother"></div>
+</div>
+<div class="form-group"><label>Alamat Lengkap</label><input id="stu-address" placeholder="Jalan, RT/RW, Desa/Kelurahan, Kecamatan"></div>
+<div class="form-group"><label>Tautkan Akun Orang Tua (Opsional)</label><select id="stu-parent"><option value="">— Otomatis Akun Siswa (siswa[NIS]@musada.sch.id) —</option>${ortuOptions}</select></div>
 </div>
 <div class="modal-footer">
 <button type="button" class="btn btn-outline" data-close-modal="modal-stu">Batal</button>
@@ -1073,33 +1174,81 @@ ${canManageStu ? '<button class="btn btn-primary" id="btn-add-stu"><i class="ph 
 `;
 renderTable();
 document.getElementById('search-student').addEventListener('input', renderTable);
+document.getElementById('filter-stu-class')?.addEventListener('change', renderTable);
+document.getElementById('filter-stu-status')?.addEventListener('change', renderTable);
 document.getElementById('filter-gender').addEventListener('change', renderTable);
+const btnExportStu = document.getElementById('btn-export-stu-xls');
+if (btnExportStu) {
+btnExportStu.onclick = () => {
+if (typeof XLSX === 'undefined') {
+alert('Library Excel belum dimuat.');
+return;
+}
+const list = getFilteredList();
+if (!list.length) {
+alert('Tidak ada data siswa untuk diekspor.');
+return;
+}
+const rowsData = AppConfig.buildStudentDapodikExportRows ? AppConfig.buildStudentDapodikExportRows(list, classMap, { preserveOrder: true }) : list;
+const ws = XLSX.utils.json_to_sheet(rowsData);
+const wb = XLSX.utils.book_new();
+XLSX.utils.book_append_sheet(wb, ws, 'Data_Induk_Siswa');
+XLSX.writeFile(wb, `Data_Induk_Siswa_${isAllMode ? 'Semua_Kelas' : (cls?.name || classId)}.xlsx`);
+};
+}
 const btnAddStu = document.getElementById('btn-add-stu');
 if (btnAddStu) btnAddStu.onclick = async () => {
 document.getElementById('stu-modal-title').innerText = 'Tambah siswa';
 document.getElementById('stu-id').value = '';
+const selectedClassFilter = document.getElementById('filter-stu-class')?.value || (!isAllMode ? classId : '');
+document.getElementById('stu-class').value = (selectedClassFilter && selectedClassFilter !== 'UNMAPPED') ? selectedClassFilter : '';
 const nextNis = await DB.getNextNis();
 document.getElementById('stu-nis').value = nextNis;
 document.getElementById('stu-nisn').value = '';
+document.getElementById('stu-nik').value = '';
 document.getElementById('stu-name').value = '';
 document.getElementById('stu-gender').value = 'L';
+document.getElementById('stu-religion').value = 'Islam';
+document.getElementById('stu-birthplace').value = '';
 document.getElementById('stu-birthdate').value = '';
+document.getElementById('stu-status').value = 'Aktif';
+document.getElementById('stu-origin').value = '';
+document.getElementById('stu-father').value = '';
+document.getElementById('stu-mother').value = '';
+document.getElementById('stu-phone').value = '';
+document.getElementById('stu-address').value = '';
 document.getElementById('stu-parent').value = '';
 App.openModal('modal-stu');
 };
 document.getElementById('form-stu').onsubmit = async (e) => {
 e.preventDefault();
 const existingId = document.getElementById('stu-id').value;
+const targetClassId = document.getElementById('stu-class').value || (!isAllMode ? classId : '');
+if (!targetClassId) {
+alert('Silakan pilih Kelas / Rombel siswa terlebih dahulu.');
+return;
+}
 const nis = AppConfig.normalizeNis(document.getElementById('stu-nis').value);
 const id = existingId || AppConfig.getStudentUid(nis);
 const parentVal = document.getElementById('stu-parent').value;
+const statusVal = document.getElementById('stu-status').value || 'Aktif';
 const payload = {
-classId: classId,
+classId: targetClassId,
 nis: nis,
 nisn: document.getElementById('stu-nisn').value.trim(),
+nik: document.getElementById('stu-nik').value.trim(),
 name: document.getElementById('stu-name').value.trim(),
 gender: document.getElementById('stu-gender').value,
+religion: document.getElementById('stu-religion').value,
+birthPlace: document.getElementById('stu-birthplace').value.trim(),
 birthDate: document.getElementById('stu-birthdate').value,
+status: statusVal,
+isActive: statusVal === 'Aktif',
+originSchool: document.getElementById('stu-origin').value.trim(),
+fatherName: document.getElementById('stu-father').value.trim(),
+motherName: document.getElementById('stu-mother').value.trim(),
+parentPhone: document.getElementById('stu-phone').value.trim(),
+address: document.getElementById('stu-address').value.trim(),
 ...(parentVal ? { parentId: parentVal } : {})
 };
 try {
